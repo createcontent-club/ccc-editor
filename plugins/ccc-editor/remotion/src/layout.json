@@ -1,0 +1,80 @@
+{
+  "_note": "Zajedničke mere za Python (engine/ccc/dynamic.py, geometry.py) i TSX (Dynamic.tsx). Menja se SAMO ovde.",
+  "stage": 960,
+  "line": 960,
+  "stage3Top": 480,
+  "safeTop": 240,
+  "cardW": 860,
+  "cardFit": {
+    "stat": [
+      898,
+      440
+    ],
+    "headline": [
+      808,
+      250
+    ],
+    "notify": [
+      897,
+      144
+    ],
+    "key": [
+      628,
+      437
+    ],
+    "logo": [
+      700,
+      420
+    ],
+    "search": [
+      860,
+      260
+    ],
+    "keyrow": [
+      880,
+      260
+    ],
+    "reels": [
+      854,
+      480
+    ],
+    "igheader": [
+      840,
+      216
+    ],
+    "payments": [
+      820,
+      482
+    ],
+    "comment": [
+      756,
+      104
+    ],
+    "follow": [
+      440,
+      640
+    ],
+    "followbtn": [
+      640,
+      250
+    ],
+    "balance": [
+      720,
+      200
+    ],
+    "profiles": [
+      840,
+      216
+    ],
+    "pill": [
+      700,
+      100
+    ],
+    "hire": [
+      820,
+      202
+    ]
+  },
+  "counter": 1.0,
+  "splitGap": 46
+}

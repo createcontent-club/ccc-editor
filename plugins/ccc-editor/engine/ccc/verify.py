@@ -20,6 +20,12 @@ from .media import decode_mono
 from .project import MODELS
 
 
+NUM_WORDS = {"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+             "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "thirty", "forty",
+             "fifty", "sixty", "seventy", "eighty", "ninety", "hundred", "thousand", "million", "billion", "dollars", "dollar",
+             "percent", "and", "a", "k", "bucks", "point"}
+
+
 def _n(t: str) -> str:
     return re.sub(r"[^a-z0-9]", "", t.lower())
 
@@ -132,7 +138,9 @@ def listen(job, p: dict, retime: bool = True) -> list[str]:
     singles_txt: dict[int, str] = {}
     unheard: list[set[int]] = []
     moved = 0
-    joined = {_n(w["text"]) for w in kept if re.search(r"\w-\w", w["text"])}
+    # reči koje Whisper u slušanju deli na dva dela: "talked-about" → "talked" + "about", "$1,400" → "$1" + ",400"
+    # (actor-dyn 24.11.: lažno "ponovljeno $1 ,400" na namernom ponavljanju broja)
+    joined = {_n(w["text"]) for w in kept if re.search(r"\w-\w|\d[,.]\d", w["text"])}
 
     def merge_hyphens(heard):  # "talked-about" u tekstu = "talked" + "about" u slušanju → jedna reč
         # i obrnuto: u tekstu "glass box", a čuje se "glass-box" (test: lažno "box idea themselves se ne čuju")
@@ -172,6 +180,8 @@ def listen(job, p: dict, retime: bool = True) -> list[str]:
                     if ne - ns >= 0.05 and (abs(ns - w["start"]) > 0.08 or abs(ne - w["end"]) > 0.08):
                         w["start"], w["end"] = round(ns, 3), round(ne, 3)
                         moved += 1
+            elif op == "replace" and any(re.search(r"\d", x) for x in A[i1:i2]) and all(x in NUM_WORDS or re.fullmatch(r"\d+", x) for x in B[j1:j2] if x):
+                pass  # broj iz teksta izgovoren rečima ("$1,400" = "fourteen hundred dollars", actor-dyn 24.11.): nije ponavljanje
             elif op == "insert" or (op == "replace" and j2 - j1 > i2 - i1):
                 extra = B[j1:j2]
                 # čuje se nešto čega nema u tekstu: ako ponavlja reči odmah pre/posle → zaostali pokušaj
@@ -269,4 +279,38 @@ def lost_retakes(p: dict) -> list[str]:
             out.append(f"retake {d['from']}–{d['to']} \"{txt[:70]}\" je izbačen, a nijedna njegova verzija nije zadržana "
                        f"u blizini (najsličnije {best:.0%}) — da li je to stvarno ponovljeno? Zadrži poslednju potpunu "
                        "verziju (ccc keep)")
+    return out
+
+
+def unheard_speech(job, p: dict) -> list[str]:
+    """Glas između dve susedne zadržane reči koji nije nijedna reč (Petar 27.11., aazar-trial-2 0:51: "Kylie leads, Kylie
+    leads with": Whisper je čuo jedno "Kylie leads", a u razmaku od 0.5 s između "Kylie" i "leads" je stajalo prvo
+    "leads" pa drugo "Kylie" → u videu "Kylie leads Kylie leads"). Razmak ≥ 0.3 s u istom segmentu sa ≥ 0.25 s glasa
+    (≥ 25 dB iznad najtiše tačke razmaka) = verovatno ponovljen pokušaj koji transkript nema → `ccc listen`."""
+    from .energy import HOP, Energy
+    from .media import decode_mono
+    src = job.dir / "source-audio.wav"
+    if not src.exists():
+        return []
+    db = Energy(decode_mono(src)).db
+    segs = [(s["srcStart"], s["srcEnd"]) for s in p["segments"]]
+    kw = sorted(kept_words(p), key=lambda w: w["start"])
+    out = []
+    for a, b in zip(kw, kw[1:]):
+        g0, g1 = a["end"], b["start"]
+        if g1 - g0 < 0.3:
+            continue
+        # razmak je u rezu (segmenti spojeni preko rupa ≤ 50 ms: Whisper granica često padne baš na sitan rez)
+        inside = sorted((max(s, g0), min(e, g1)) for s, e in segs if s < g1 and e > g0)
+        cov = sum(e - s for s, e in inside)
+        if cov < (g1 - g0) - 0.06:
+            continue
+        seg = db[int(g0 / HOP):int(g1 / HOP)]
+        if len(seg) < 5:
+            continue
+        voiced = float((seg > seg.min() + 25).sum()) * HOP
+        if voiced >= 0.25:
+            out.append(f"između {a['id']} \"{a['text']}\" i {b['id']} \"{b['text']}\" ({g0:.2f}–{g1:.2f} s izvora) je {voiced:.2f} s "
+                       f"glasa koji nije nijedna reč, a ostaje u rezu: verovatno ponovljen pokušaj koji transkript nema. "
+                       f"Proveri: ccc listen {p['name']} {g0 - 0.6:.2f} {g1 + 0.6:.2f}")
     return out

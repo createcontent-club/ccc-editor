@@ -87,7 +87,8 @@ const StackHook: React.FC<{hook: HookSpec; frame: number; fps: number; mult?: nu
               display: 'flex',
               justifyContent: 'center',
               zIndex: 10 + i, // donji oblik preko gornjeg (zalazi preko njegove ivice)
-              opacity: Math.min(1, s * 3),
+              // Hook je na ekranu od PRVOG frejma (Petar 22.11., dyn-meta s01; principles.md 55): pokret sme, nevidljiv ne
+              opacity: 1,
               transform: `translateY(${(1 - s) * 18}px) scale(${0.86 + 0.14 * s})`,
             }}
           >

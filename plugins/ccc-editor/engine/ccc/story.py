@@ -80,9 +80,16 @@ def _mentions(kept: list[dict], phrases: list[str]) -> set[str]:
 def research(job) -> dict:
     f = job.dir / "research.json"
     try:
-        return json.loads(f.read_text()) if f.exists() else {}
+        r = json.loads(f.read_text()) if f.exists() else {}
     except json.JSONDecodeError:
         return {}
+    if not isinstance(r, dict):
+        return {}
+    # forbes 26.11.: "subject" zapisan kao tekst (ne objekat) je rušio proveru priče → tekst = ime teme
+    if isinstance(r.get("subject"), str):
+        r["subject"] = {"name": r["subject"], "type": "topic", "match": []}
+    r["entities"] = [e for e in (r.get("entities") or []) if isinstance(e, dict)]
+    return r
 
 
 def signature(items: list[dict]) -> list[str]:
@@ -123,7 +130,33 @@ def _app_of(e: dict, it: dict) -> bool:
     return any(n in hay for n in names)
 
 
-def story_warnings(job, p: dict, items: list[dict]) -> list[str]:
+ICON_HERO_MAX = 2    # PLAN §27 V1: ikonica kao glavni vizual scene, najviše po videu
+SPLIT_TEMPLATE_MAX = 3   # Split v2: najviše ovoliko šablonskih kartica gore (sistem vizual se broji jednom)
+REAL_UI_MIN = 0.6    # PLAN §27 V1: udeo momenata sa pravim materijalom ili pravim UI-jem (i za savetodavne videe)
+
+
+def icon_hero(it: dict) -> bool:
+    """Moment kome je ikonica (ne prava stvar) glavni vizual: key sa ikonicom, flow/notify/scene samo od ikonica, filter.
+    Kartica uz lice (Dynamic scena 1) se ne broji."""
+    if it.get("scene") == 1:
+        return False
+    k, d = it["kind"], it.get("data") or {}
+    if k == "key":
+        return bool(d.get("icon")) and not _files(d)
+    if k == "flow":
+        nodes = d.get("nodes") or []
+        return bool(nodes) and not any(isinstance(n, dict) and n.get("file") for n in nodes)
+    if k == "notify":
+        its = d.get("items") or []
+        return bool(its) and not any(isinstance(n, dict) and n.get("file") for n in its)
+    if k == "scene":
+        acts = d.get("actors") or []
+        return bool(acts) and not any(isinstance(a, dict) and a.get("file") for a in acts)
+    return k == "filter"
+
+
+def story_warnings(job, p: dict, items: list[dict], first: dict | None = None) -> list[str]:
+    """`first` = moment otvaranja kad nije items[0] (Dynamic: video počinje govornikom, `talk`, a items su samo vizuali)."""
     from .visuals import _out_time
     out: list[str] = []
     if not items:
@@ -191,7 +224,8 @@ def story_warnings(job, p: dict, items: list[dict]) -> list[str]:
     # 1b) hook (principles.md 30–34, recenzija aazar-trial-1 v1): otvaranje = KO/ŠTA je tema, prepoznatljivo od prvog
     # frejma; poređenje ("X vs Y", dve strane sa slikama) = obe strane u kadru istovremeno (faceoff).
     HOOK_S = 12.0
-    first = items[0]
+    open_given = first is not None
+    first = first if open_given else items[0]
 
     def pics(e: dict) -> set[str]:  # lica / proizvodi / snimci — ne logo i ne stranica
         return {a for a in (e.get("assets") or []) if isinstance(a, str) and not a.startswith(("web-logo-", "web-shot-")) and a not in _shots}
@@ -242,16 +276,21 @@ def story_warnings(job, p: dict, items: list[dict]) -> list[str]:
               "headline": "tekst", "key": "tekst"}
     for i in range(1, len(items)):
         a, b = FAMILY.get(items[i - 1]["kind"]), FAMILY.get(items[i]["kind"])
-        if a and a == b and items[i - 1]["kind"] != items[i]["kind"] and "steps" not in (items[i - 1]["kind"], items[i]["kind"]):
+        # Dynamic: promena scene ili govornik između njih (talk) već menja izgled
+        same_look = items[i - 1].get("scene") == items[i].get("scene") and abs(items[i]["start"] - items[i - 1]["end"]) < 0.05
+        if a and a == b and same_look and items[i - 1]["kind"] != items[i]["kind"] and "steps" not in (items[i - 1]["kind"], items[i]["kind"]):
             out.append(f"momenti {i} i {i + 1} ({items[i - 1]['kind']} → {items[i]['kind']}) izgledaju isto ({a} pa {a}) — "
                        "gledalac to čita kao istu scenu i skroluje dalje (principles.md 41); jedan od njih drugačije, "
                        "najbolje pravim materijalom ili `scene`")
 
-    # 2) raznovrsnost unutar videa
-    kinds = [it["kind"] for it in items]
+    # 2) raznovrsnost unutar videa. Callback (identična kartica koja se vraća kad se ideja ponovi, `"callback": true` u
+    # planu) ne broji se kao ponavljanje (principles.md 79, odluka d12; reference: 17 od 20 reelova).
+    kinds = [(it["kind"] + "#callback") if it.get("callback") else it["kind"] for it in items]
     # framework (steps) se namerno vraća za svaki korak — njega vodi provera pokrivenosti (3b c), ne ograničenje ponavljanja
+    def touch(a: int, b: int) -> bool:  # stvarno jedan za drugim (Dynamic: govornik `talk` između ih razdvaja)
+        return abs(items[b]["start"] - items[a]["end"]) < 0.05
     for i in range(1, len(items)):
-        if kinds[i] == kinds[i - 1] and kinds[i] in TEMPLATES and kinds[i] != "steps":
+        if kinds[i] == kinds[i - 1] and kinds[i] in TEMPLATES and kinds[i] != "steps" and touch(i - 1, i):
             out.append(f"momenti {i} i {i + 1} su oba '{kinds[i]}' zaredom — drugi oblik za jedan od njih")
     for k in sorted(set(kinds) & TEMPLATES - {"steps"}):
         n = kinds.count(k)
@@ -265,7 +304,7 @@ def story_warnings(job, p: dict, items: list[dict]) -> list[str]:
     if len(mt) > 4:
         out.append(f"'mediatext' je {len(mt)}× u videu (najviše 4) — deo prikaži drugačije (pun snimak/slika, kartica osobe, broj u natpisu)")
     for a_, b_ in zip(mt, mt[1:]):
-        if b_ == a_ + 1:
+        if b_ == a_ + 1 and touch(a_, b_):
             out.append(f"momenti {a_ + 1} i {b_ + 1} su oba 'mediatext' zaredom — drugi oblik za jedan od njih")
         elif (items[a_].get("data") or {}).get("side", "left") == (items[b_].get("data") or {}).get("side", "left"):
             out.append(f"'mediatext' u momentima {a_ + 1} i {b_ + 1} je na istoj strani — promeni side (left/right) da se ne ponavlja")
@@ -306,7 +345,9 @@ def story_warnings(job, p: dict, items: list[dict]) -> list[str]:
             continue
         told.add(frozenset(logos))
         hook_hit = [w for w in _mentions(kept, e.get("match") or []) if in_item(w) == 0]
-        if hook_hit and not (_files(items[0].get("data")) & logos) and not _app_of(e, items[0]):
+        if open_given:  # Dynamic: hook = reči dok traje moment otvaranja
+            hook_hit = [w for w in _mentions(kept, e.get("match") or []) if t_of.get(w if isinstance(w, str) else w["id"], 1e9) < first["end"]]
+        if hook_hit and not (_files(first.get("data")) & logos) and not _app_of(e, first):
             out.append(f"hook (moment 1) pominje '{e.get('name')}', a njegov logo nije u hook animaciji — alat/platforma "
                        f"iz hooka mora biti jasno vidljiv ceo ({', '.join(sorted(logos))})")
     # (b) screenshot samo kad je stranica TO o čemu se govori — ne kao ukras ni "dokaz da postoji"
@@ -316,9 +357,9 @@ def story_warnings(job, p: dict, items: list[dict]) -> list[str]:
     except Exception:  # noqa: BLE001 — bez zapisa porekla nema ni screenshot-ova
         shots = set()
     # hook se nikad ne gradi na screenshot-u (previše statičan, recenzija v2 s01) — pokret: pravi snimak ili custom animacija
-    if items and (items[0]["kind"] in ("screenshot", "news") or (_files(items[0].get("data")) & shots)
-                  or (items[0]["kind"] == "post" and (items[0].get("data") or {}).get("file"))):
-        out.append(f"hook (moment 1, {items[0]['kind']}) je screenshot/statična stranica — hook mora imati pokret: pravi "
+    if items and (first["kind"] in ("screenshot", "news") or (_files(first.get("data")) & shots)
+                  or (first["kind"] == "post" and (first.get("data") or {}).get("file"))):
+        out.append(f"hook (moment 1, {first['kind']}) je screenshot/statična stranica — hook mora imati pokret: pravi "
                    "snimak teme ili custom animacija koja dramatizuje rečenicu (logo alata unutra)")
     try:
         from .web import sources as _src
@@ -334,7 +375,7 @@ def story_warnings(job, p: dict, items: list[dict]) -> list[str]:
         if it["kind"] == "screenshot" and (_all_src.get(str(d.get("file"))) or {}).get("partial"):
             out.append(f"moment {i + 1} (screenshot): fokus screenshot-a je isečen (fraza veća od ekrana) — snimi ponovo sa "
                        "frazom koja staje (naslov, jedna rečenica), pa pogledaj kadar (principles.md 51)")
-        live_page = it["kind"] == "app" and d.get("app") == "web"  # živa stranica JE ta stranica (kursor, marker, skrol)
+        live_page = it["kind"] in ("app", "payments", "igheader", "reels", "follow", "balance", "profiles", "outliers", "calendar") and d.get("app") == "web"  # živa stranica JE ta stranica (kursor, marker, skrol)
         if it["kind"] != "screenshot" and not live_page:
             out.append(f"moment {i + 1} ({it['kind']}) koristi screenshot stranice ({', '.join(sorted(used))}) kao sliku uz tekst — "
                        "screenshot ne daje kontekst kad nije TO o čemu se govori; prikaži ideju (logo + animacija)")
@@ -382,17 +423,57 @@ def story_warnings(job, p: dict, items: list[dict]) -> list[str]:
         ln = it["end"] - it["start"]
         d = it.get("data") or {}
         # hook (prvih 12 s) je namerno brz, a preokret (`fx`) je udarac, ne prelaz (ai-actor-0-r2: "she doesn't exist")
-        if ln < 2.0 and it["kind"] != "comment" and not (it["kind"] == "app" and d.get("cont")) \
+        if ln < 2.0 and it["kind"] != "comment" and not (it["kind"] in ("app", "payments", "igheader", "reels", "follow", "balance", "profiles", "outliers", "calendar") and d.get("cont")) \
                 and it["start"] >= HOOK_S and not d.get("fx"):
             out.append(f"moment {i + 1} ({it['kind']}, {it['start']:.1f}s) traje {ln:.1f}s — kratka prelazna rečenica nema "
                        "svoj vizual: spoji je sa prethodnim momentom ili je nastavi (`cont`) (principles.md 50)")
+
+    # 3b2) PLAN §27, V1 (Petar 22.11.: "videi liče jedni na druge"): konkretizuj pre šablona (principles.md 64).
+    #  (f) ikonica sme da bude detalj, ne glavni vizual scene: najviše ICON_HERO_MAX takvih momenata po videu
+    #      (kartica uz lice u Dynamic sceni 1 se ne broji: tamo je govornik glavni vizual);
+    #  (g) i savetodavni video ("tips", framework) ima bar 60% pravog materijala ili pravog UI-ja.
+    heroes = [i + 1 for i, it in enumerate(items) if icon_hero(it)]
+    if len(heroes) > ICON_HERO_MAX:
+        out.append(f"ikonica je glavni vizual u {len(heroes)} momenata ({', '.join(map(str, heroes))}; najviše {ICON_HERO_MAX}) — "
+                   "konkretizuj (principles.md 64): gde se ovo vidi na telefonu, u alatu ili u stvarnom svetu? pravi UI "
+                   "(app: instagram stories/story/reel/dm/inbox/insights, iphone, gmail, stripe…), pravi materijal ili "
+                   "`scene` sa pravim stvarima; ikonica samo kao detalj unutar toga")
+    if len(items) >= 5:
+        ui_real = [i for i, it in enumerate(items) if (it["kind"] in REAL and _files(it.get("data"))) or it["kind"] in ("app", "payments", "igheader", "reels", "follow", "balance", "profiles", "outliers", "calendar")
+                   or (it["kind"] == "scene" and _files(it.get("data")))]
+        share_all = len(ui_real) / len(items)
+        if share_all < REAL_UI_MIN:
+            out.append(f"pravi materijal ili pravi UI je u {len(ui_real)}/{len(items)} momenata ({share_all:.0%}, cilj ≥ "
+                       f"{REAL_UI_MIN:.0%}) — i savet/framework se konkretizuje (principles.md 64): rezultat, poruka, "
+                       "objava, uvid ili alat u kom se to dešava, a ne kartica sa tekstom")
+
+    # 3b3) Split v2 (reference R19, R20: 0 šablonskih kartica gore): gornja polovina je pravi UI ili pravi materijal;
+    #      šablon (tekst/ikonice) najviše SPLIT_TEMPLATE_MAX puta. Sistem vizual koji se vraća sa novim stanjem (isti
+    #      framework, callback) broji se jednom (principles.md 86).
+    if (p.get("layout") or {}).get("type") == "split" and len(items) >= 5:
+        from .visuals import TEMPLATE_KINDS
+        seen_sys, tmpl = set(), []
+        for i, it in enumerate(items):
+            if it["kind"] not in TEMPLATE_KINDS or it["kind"] in ("comment", "resource") or _files(it.get("data")):
+                continue
+            d = it.get("data") or {}
+            key = (it["kind"], str(d.get("title") or "")) if it["kind"] in ("steps", "checklist", "week", "calendar") else None
+            if it.get("callback") or (key and key in seen_sys):
+                continue
+            if key:
+                seen_sys.add(key)
+            tmpl.append(i + 1)
+        if len(tmpl) > SPLIT_TEMPLATE_MAX:
+            out.append(f"Split: šablonske kartice gore u {len(tmpl)} momenata ({', '.join(map(str, tmpl))}; najviše "
+                       f"{SPLIT_TEMPLATE_MAX}) — reference (R19, R20) gore drže pravi ekran alata ili pravi materijal, a jedan "
+                       "sistem vizual (kalendar, dashboard, profil, framework) se vraća sa novim stanjem (principles.md 86)")
 
     # 3c) recenzija ai-actor-0 v1 → pravila za svaki video (skills/ccc-edit/principles.md 15–21)
     # (e) video o konkretnoj osobi/proizvodu/događaju: gornja polovina je PRVENSTVENO pravi materijal
     concrete = bool(subj.get("name")) or any(e.get("type") in ("person", "character", "product", "event") for e in ents)
     if concrete and len(items) >= 6:
         real = [i for i, it in enumerate(items) if (it["kind"] in REAL and _files(it.get("data")))
-                or it["kind"] == "app"]  # verna rekreacija alata = pravi materijal (principles.md 45)
+                or it["kind"] in ("app", "payments", "igheader", "reels", "follow", "balance", "profiles", "outliers", "calendar")]  # verna rekreacija alata = pravi materijal (principles.md 45)
         share = len(real) / len(items)
         if share < 0.5:
             out.append(f"video je o nečem konkretnom ('{subj.get('name') or ents[0].get('name')}'), a pravi materijal je u samo "
@@ -423,7 +504,7 @@ def story_warnings(job, p: dict, items: list[dict]) -> list[str]:
     except Exception:  # noqa: BLE001
         wsrc = {}
     for i, it in enumerate(items):
-        live_page = it["kind"] == "app" and d.get("app") == "web"  # živa stranica JE ta stranica (kursor, marker, skrol)
+        live_page = it["kind"] in ("app", "payments", "igheader", "reels", "follow", "balance", "profiles", "outliers", "calendar") and d.get("app") == "web"  # živa stranica JE ta stranica (kursor, marker, skrol)
         if it["kind"] != "screenshot" and not live_page:
             continue
         d = it.get("data") or {}

@@ -1,6 +1,6 @@
 import {Img, staticFile} from 'remotion';
 import * as Ph from '@phosphor-icons/react';
-import {W, H, PW, PH, Pal, Rect, St, Skin, ease, T, txt, RED, rgba, ui, abs, POP, Caret, arrivals, slotY} from './appCore';
+import {W, H, PW, PH, Pal, Rect, St, Skin, ease, T, txt, RED, rgba, ui, abs, POP, Caret, arrivals, slotY, countAt} from './appCore';
 import {AppIcon, GmailMark} from './appIcons';
 
 /**
@@ -26,11 +26,33 @@ const gmail: Skin = {
   autoZoom: (st) => {
     const z: {to: string; T: number; scale?: number}[] = [];
     if (st.d.compose) z.push({to: 'draft', T: T(st.d.compose, 1e9) + 0.1, scale: 1.75});
-    if (st.d.send) z.push({to: 'main', T: T(st.d.send, 1e9) + 0.35, scale: 1.72});
+    // posle slanja: na sanduče samo kad ima mejlova; prazno sanduče = prazan kadar i isečen "Message sent"
+    // (forbes 26.11.) → kamera na potvrdu slanja
+    if (st.d.send) z.push((st.d.emails ?? []).length ? {to: 'main', T: T(st.d.send, 1e9) + 0.35, scale: 1.72}
+      : {to: 'toast', T: T(st.d.send, 1e9) + 0.3, scale: 2.2});
     return z;
+  },
+  // Petar 27.11. (forbes v3 1:03): slanje mejla u splitu = SAMO prozor nacrta, ništa okolo (clean); posle slanja kadar
+  // klizne na potvrdu "Message sent" (isto sama)
+  soloRect: (st, a) => {
+    if (!st.comp) return null;
+    const em = (st.d.emails ?? []).slice(0, 8);
+    if (em.length && !st.d.compose) {
+      // sanduče (prijave stižu): samo kartica liste sa zaglavljem, raste kako redovi stižu (forbes v3 1:12, 109)
+      const P = 60, shown = arrivals(em, st.t).reduce((s, x) => s + x.k, 0);
+      return {x: 200 - P, y: 110 - P, w: 690 + 2 * P, h: GM_TOP - 110 + em.length * GM_ROW + 2 * P,
+        bottom: GM_TOP + shown * GM_ROW + P} as Rect & {bottom: number};
+    }
+    if (!st.d.compose || em.length) return null;
+    const P = 56, dr = {x: DRAFT.x - P, y: DRAFT.y - P, w: DRAFT.w + 2 * P, h: DRAFT.h + 2 * P};
+    if (!st.d.send) return dr;
+    const tp = 40, to = {x: a.toast.x - tp, y: a.toast.y - tp, w: a.toast.w + 2 * tp, h: a.toast.h + 2 * tp};
+    const k = ease(st.t, T(st.d.send, 1e9) + 0.15, 0.6);
+    return {x: dr.x + (to.x - dr.x) * k, y: dr.y + (to.y - dr.y) * k, w: dr.w + (to.w - dr.w) * k, h: dr.h + (to.h - dr.h) * k};
   },
   anchors: (st) => {
     const a: Record<string, Rect> = {
+      header: {x: 200, y: 110, w: 690, h: 46},
       compose: {x: 16, y: 114, w: 156, h: 58}, inbox: {x: 8, y: 188, w: 184, h: 40}, search: {x: 232, y: 54, w: 520, h: 46},
       list: {x: 200, y: GM_TOP, w: 700, h: 8 * GM_ROW}, sidebar: {x: 0, y: 104, w: 200, h: 496},
       draft: DRAFT, input: {x: DRAFT.x + 16, y: DRAFT.y + 140, w: DRAFT.w - 32, h: 200}, send: {x: DRAFT.x + 18, y: DRAFT.y + DRAFT.h - 58, w: 96, h: 42},
@@ -44,13 +66,18 @@ const gmail: Skin = {
     const d = st.d, p = st.pal, t = st.t;
     const list = arrivals(d.emails ?? [], t).slice(0, 8);
     const unreadN = (d.emails ?? []).filter((e: any) => e?.unread !== false && (typeof e?.atT !== 'number' || t >= e.atT)).length;
-    const inboxN = d.count != null ? Number(String(txt(d.count)).replace(/,/g, '')) + 0 : unreadN;
+    // broj u sandučetu se vrti kad je `count` {start, to, at} (forbes v3 1:12: hiljade prijava stižu)
+    const inboxN = d.count != null ? Math.round(countAt(d.count, t, 0.3)) : unreadN;
     const cT = d.compose ? T(d.compose, 1e9) : 1e9;
     const sendT = d.send ? T(d.send, 1e9) : 1e9;
     const ck = ease(t, cT, 0.4) * (1 - ease(t, sendT, 0.35));
     const toast = ease(t, sendT + 0.2, 0.35) * (1 - ease(t, sendT + 2.6, 0.4));
+    const soloCompose = Boolean(st.solo && d.compose);
+    // sanduče samo (split): krupnija slova, da se na telefonu čita (≥ 24 px posle razmere, principles.md 69)
+    const fz = st.solo ? 1.42 : 1;
     return (
       <>
+        {st.solo ? null : (<>
         <div style={{position: 'absolute', left: 0, top: 44, width: W, height: 60, display: 'flex', alignItems: 'center', gap: 16, paddingLeft: 24}}>
           <Ph.List size={28} color={p.mut} />
           <GmailMark size={38} />
@@ -71,9 +98,21 @@ const gmail: Skin = {
             {i === 0 && inboxN > 0 ? <span style={{...ui(700, 16, p.ink), marginRight: 14}}>{inboxN.toLocaleString('en-US')}</span> : null}
           </div>
         ))}
-        <div style={{position: 'absolute', left: 200, top: 110, width: 690, height: GM_TOP - 110 + 8 * GM_ROW, borderRadius: 16, background: p.card}} />
+        </>)}
+        {soloCompose ? null : (<>
+        <div style={{position: 'absolute', left: 200, top: 110, width: 690, borderRadius: 16, background: p.card,
+          height: GM_TOP - 110 + (st.solo ? Math.max(0.01, list.reduce((s0, x) => s0 + x.k, 0)) : 8) * GM_ROW,
+          boxShadow: st.solo ? '0 18px 50px rgba(20,30,60,0.14), 0 0 0 1px rgba(0,0,0,0.05)' : undefined}} />
         <div style={{position: 'absolute', left: 216, top: 118, display: 'flex', gap: 24, alignItems: 'center'}}>
           <Ph.Square size={22} color={p.mut} /><Ph.ArrowClockwise size={22} color={p.mut} /><Ph.DotsThreeVertical size={22} color={p.mut} />
+          {/* komponenta (split): bočna traka se ne vidi, pa broj sandučeta ide u zaglavlje liste */}
+          {st.comp && inboxN > 0 ? (
+            <span style={{display: 'flex', alignItems: 'center', gap: 10, marginLeft: 6}}>
+              <span style={ui(700, 20 * fz, p.ink)}>Inbox</span>
+              <span style={{padding: '3px 12px', borderRadius: 12, background: '#D3E3FD', ...ui(700, 18 * fz, '#0B57D0'), fontVariantNumeric: 'tabular-nums'}}>
+                {inboxN.toLocaleString('en-US')} unread</span>
+            </span>
+          ) : null}
         </div>
         {list.map((x, idx) => {
           const e = x.r ?? {};
@@ -85,17 +124,18 @@ const gmail: Skin = {
             <div key={x.i} style={{position: 'absolute', left: 200, top: y, width: 690, height: GM_ROW, display: 'flex', alignItems: 'center', gap: 16, paddingLeft: 16,
               boxSizing: 'border-box', borderBottom: `1px solid ${p.line}`, background: fresh > 0 ? rgba(st.acc, 0.16 * fresh) : unread ? p.card : (st.dark ? '#262626' : '#F2F6FC'),
               opacity: x.k, transform: `translateY(${(1 - x.k) * -16}px)`}}>
-              <Ph.Square size={20} color={p.mut} />
-              <Ph.Star size={20} weight={e.star ? 'fill' : 'regular'} color={e.star ? '#F4B400' : p.mut} />
-              <span style={{...ui(unread ? 700 : 500, 18, bad ? RED : p.ink), width: 150, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>{txt(e.from)}</span>
-              <span style={{flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', ...ui(400, 18, p.mut)}}>
-                {txt(e.label) ? <span style={{padding: '2px 8px', borderRadius: 6, marginRight: 8, background: rgba(st.acc, 0.22), ...ui(700, 14, p.ink)}}>{txt(e.label)}</span> : null}
+              {st.solo ? null : <Ph.Square size={20} color={p.mut} />}
+              {st.solo ? null : <Ph.Star size={20} weight={e.star ? 'fill' : 'regular'} color={e.star ? '#F4B400' : p.mut} />}
+              <span style={{...ui(unread ? 700 : 500, 18 * fz, bad ? RED : p.ink), width: st.solo ? 175 : 150, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>{txt(e.from)}</span>
+              <span style={{flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', ...ui(400, 18 * fz, p.mut)}}>
+                {txt(e.label) ? <span style={{padding: '2px 8px', borderRadius: 6, marginRight: 8, background: rgba(st.acc, 0.22), ...ui(700, 14 * fz, p.ink)}}>{txt(e.label)}</span> : null}
                 <span style={{fontWeight: unread ? 700 : 500, color: bad ? RED : p.ink}}>{txt(e.subject)}</span>{txt(e.snippet) ? ` - ${txt(e.snippet)}` : ''}
               </span>
-              <span style={{...ui(unread ? 700 : 500, 15, p.ink), width: 66, textAlign: 'right', marginRight: 16}}>{txt(e.time) || (x.T >= 0 ? 'now' : '9:12 AM')}</span>
+              <span style={{...ui(unread ? 700 : 500, 15 * fz, p.ink), width: 66 * fz, textAlign: 'right', marginRight: 16}}>{txt(e.time) || (x.T >= 0 ? 'now' : '9:12 AM')}</span>
             </div>
           );
         })}
+        </>)}
         {ck > 0 ? (
           <div style={{...abs(DRAFT), borderRadius: '14px 14px 0 0', background: p.card, boxShadow: '0 12px 40px rgba(0,0,0,0.28)', overflow: 'hidden', zIndex: 10,
             opacity: Math.min(1, ck * 1.4), transform: `translateY(${(1 - ck) * 120}px)`}}>

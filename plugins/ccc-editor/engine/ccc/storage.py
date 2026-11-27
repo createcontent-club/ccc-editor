@@ -15,9 +15,12 @@ from pathlib import Path
 from .project import PUBLIC_JOBS, WORK, Job, same_source
 
 # Teški fajlovi koji se prave ponovo iz originala (normalize → zvuk/slika, audio fix, render).
-HEAVY_PUBLIC = ("video.mp4", "video-wide.mp4", "video-reframe.mp4", "voice.wav")
+# video-split.mp4 (Dynamic scena 2 iz horizontalnog snimka) i mix.wav (zvučni efekti) se prave sami pri sledećem build-u;
+# privremeni reframe fajlovi imaju režim u imenu (revizija 24.11.: `ccc clean` ih nije brisao, nekoliko GB)
+HEAVY_PUBLIC = ("video.mp4", "video-wide.mp4", "video-split.mp4", "video-reframe-full.mp4", "video-reframe-split.mp4",
+                "video-reframe.mp4", "voice.wav", "mix.wav")
 HEAVY_WORK = ("final.mp4", "final.part.mp4", "preview.mp4", "source-audio.wav", "source-audio-fixed.wav",
-              "voice-unnormalized.wav", "render-props.json")
+              "voice-unnormalized.wav", "mix-unnormalized.wav", "render-props.json")
 HEAVY_DIRS = ("ab", "stills")
 AUTO_CLEAN_DAYS = 14
 GB = 1024 ** 3
@@ -139,7 +142,7 @@ def ensure_media(job: Job, p: dict) -> bool:
         raise SystemExit(f"CCC_SOURCE_MISSING: the video at {src} gives {norm['fps']} fps, the project was made "
                          f"at {p['fps']} fps — it is not the same recording.")
     p.pop("reframe", None)
-    if info["width"] > info["height"]:  # horizontalan snimak: original → video-wide.mp4, Split Screen dobija reframe
+    if info["width"] >= info["height"]:  # horizontalan/kvadratan (probe uračunava rotaciju): reframe po formatu
         from .__main__ import _speaker_video
         _speaker_video(job, p)
     if p.get("audio"):  # audio fix je bio uključen → obrađen izvor ponovo

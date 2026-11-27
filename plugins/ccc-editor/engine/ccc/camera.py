@@ -25,6 +25,29 @@ MIN_SHOT = 0.4      # s — najkraći razmak između dve promene kadra (da slika
 JUMP_MIN, JUMP_RATIO = 2.0, 2.5
 PUSH, PUSH_MIN = 0.03, 3.0
 PUNCH_STEPS = (PUNCH, 1.08, WIDE)  # bliži kadar kad sidro na bradi ne može: manji zum, pa širi (nikad pad izvoza)
+
+
+def source_upscale(p: dict) -> float:
+    """Koliko je izvor već uvećan do 1080 px širine (reframe prozor ili izvor uži od 1080): punch-in na već uvećanoj
+    slici je omekšava (revizija 24.11.: 720p horizontalan → ×2.7, pa punch 15% → ×3.1)."""
+    rf = p.get("reframe") or {}
+    if rf.get("scale"):
+        return float(rf["scale"])
+    src = p.get("source") or {}
+    w, h = src.get("width") or 1080, src.get("height") or 1920
+    if src.get("rotation") in (90, 270) and w > h:
+        w, h = h, w
+    return 1080 / max(1, min(w, h * 9 / 16))
+
+
+def punch_steps(p: dict) -> tuple[float, ...]:
+    """Punch-in po kvalitetu izvora: oštar izvor 15%, već uvećan ×1.5–2.2 najviše 8%, jače uvećan 5%."""
+    up = source_upscale(p)
+    if up >= 2.2:
+        return (1.05, WIDE)
+    if up >= 1.5:
+        return (1.08, WIDE)
+    return PUNCH_STEPS
 FACE_TOP_MIN = 40   # px: vrh okvira lica (≈ obrve) ostaje u kadru i pri najvećem zumu (kosa sme da se iseče)
 MOUTH = 0.22        # × visina lica iznad brade ≈ usta (titl nikad preko usta)
 
@@ -116,7 +139,7 @@ def build(job, p: dict) -> list[dict]:
             ox, cy = 540, default.get("chin", 1000) - default.get("face_h", 280) / 2
         t0, t1 = spans[sh[0]][0], spans[sh[-1]][1]
         push = PUSH if t1 - t0 >= PUSH_MIN else 0.0
-        steps = PUNCH_STEPS if k % 2 else (WIDE,)
+        steps = punch_steps(p) if k % 2 else (WIDE,)
         base, oy = _fit(steps, push, chin, top, cy, cap_top)
         for i in sh:
             a, b = spans[i]
@@ -127,7 +150,7 @@ def build(job, p: dict) -> list[dict]:
                          # lice ovog kadra (za proveru i hook): brada, vrh okvira lica, teme (procena), visina lica
                          "chin": round(chin), "top": round(top), "head": round(head), "fh": round(fh),
                          "hair": bool(hairs) or "hair_top" in default,
-                         "t0": round(a, 3), "want": PUNCH if k % 2 else WIDE})
+                         "t0": round(a, 3), "want": punch_steps(p)[0] if k % 2 else WIDE})
     return plan
 
 
@@ -145,6 +168,8 @@ def _fit(steps, push: float, chin: float, top: float, cy: float, cap_top: float 
         if limit is not None and chin > oy:
             need = (s * chin - limit) / (s - 1)        # brada' = oy + s·(brada − oy) ≤ limit
             oy = min(max(cy, need), max(chin, cy))     # sidro nikad ispod brade
+            if oy + s * (chin - oy) > limit + 1:      # ni sa sidrom na bradi ne staje: manji zum (revizija 24.11.:
+                continue                               # titl je ležao na bradi, a provera je pisala "dozvoljeno")
         if oy + s * (top - oy) >= FACE_TOP_MIN:       # lice (bar od obrva) ostaje u kadru
             return base, oy
     return WIDE, cy
@@ -175,7 +200,7 @@ def summary(plan: list[dict]) -> str:
     shots = {}
     for c in plan:
         shots.setdefault(c["shot"], []).append(c)
-    n_punch = sum(1 for cs in shots.values() if cs[0]["from"] >= PUNCH - 1e-6)
+    n_punch = sum(1 for cs in shots.values() if cs[0]["from"] > WIDE + 1e-6)  # bliži kadar (punch po kvalitetu izvora)
     pushes = sum(1 for cs in shots.values() if cs[-1]["to"] - cs[0]["from"] > 1e-3)
     eased = sum(1 for cs in shots.values() if cs[0].get("want", 0) - cs[0]["from"] > 1e-3)
     return (f"{len(shots)} kadrova ({n_punch} bliži, {len(shots) - n_punch} širi), push-in u {pushes}"
@@ -201,7 +226,13 @@ def chin_touches(p: dict, cap_top: float) -> tuple[list[dict], list[dict]]:
     """(kadrovi gde brada dodiruje titl, kadrovi gde bi titl prekrio usta) — po kadru, pri najvećem zumu."""
     face = p["face"]
     touch, mouth = {}, {}
+    s1 = None  # Dynamic: titl ispod brade postoji samo u sceni 1 (u sceni 2 je na liniji): humanoid-dyn 24.11.
+    if (p.get("layout") or {}).get("type") == "dynamic":
+        from .dynamic import spans
+        s1 = [(x["start"], x["end"]) for x in spans(p) if x["scene"] == 1]
     for c in p.get("camera") or []:
+        if s1 is not None and not any(a - 0.05 <= c.get("t0", 0) < b for a, b in s1):
+            continue
         chin = c.get("chin", face["chin"])
         fh = c.get("fh", face.get("face_h", 280))
         if zoomed(c, chin) > cap_top:

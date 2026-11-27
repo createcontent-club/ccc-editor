@@ -89,7 +89,7 @@ def _open_image(f: Path) -> Image.Image:
     return im
 
 
-PREP_V = 4  # verzija pripreme (deo ključa keša): 2 = isecanje "slike u slici" (inner_panel); 3 = screenshot se ne seče
+PREP_V = 5  # verzija pripreme (5 = zamućene strane samo u širokoj slici) (deo ključa keša): 2 = isecanje "slike u slici" (inner_panel); 3 = screenshot se ne seče
 
 
 def inner_panel(im: Image.Image) -> tuple[int, int] | None:
@@ -109,6 +109,10 @@ def inner_panel(im: Image.Image) -> tuple[int, int] | None:
         x1 = w - 1 - int(np.argmin(flat[::-1]))
         if 0.2 <= (x1 - x0) / w <= 0.85:
             return round(x0 * sc), round((x1 + 1) * sc)
+    # zamućene strane (snimak uspravnog kadra u širokom) postoje samo u ŠIROKOJ slici; kvadratni portret (test-24-10:
+    # avatar Scott Leese-a 320×320) je bio isečen na traku 92 px oko brade
+    if im.width < im.height * 1.1:
+        return None
     s = np.median(np.abs(np.diff(g, axis=1)), axis=0)
     base = float(np.median(s)) + 1e-3
     best, bx, tol = 0.0, None, max(2, w // 60)
@@ -180,6 +184,33 @@ def _face(img: Path) -> dict:
     except json.JSONDecodeError:
         f = None
     return {"face": f} if f else {}
+
+
+def around_color(path, rect: dict) -> str | None:  # None = pozadina oko dela nije jednobojna
+    """Boja pozadine OKO istaknutog dela slike (Petar 22.11., dyn-meta s13; principles.md 59): iza slike stoji oblik te
+    boje, a deo koji se ne ističe se utapa u njega (manja vidljivost). Meri se prsten oko pravougaonika, ne ivica slike:
+    plava naslovna strana sa belim dnom daje plavu, beo članak belu."""
+    try:
+        im = Image.open(path).convert("RGB")
+    except Exception:  # noqa: BLE001
+        return None
+    x, y, w, h = (int(rect.get(k, 0)) for k in ("x", "y", "w", "h"))
+    if w <= 0 or h <= 0:
+        return None
+    m = max(40, int(0.45 * h))
+    W, H = im.size
+    box = (max(0, x - m), max(0, y - m), min(W, x + w + m), min(H, y + h + m))
+    crop = im.crop(box)
+    crop.thumbnail((200, 200))
+    sx, sy = crop.width / max(1, box[2] - box[0]), crop.height / max(1, box[3] - box[1])
+    ix0, iy0, ix1, iy1 = (x - box[0]) * sx, (y - box[1]) * sy, (x + w - box[0]) * sx, (y + h - box[1]) * sy
+    px = [crop.getpixel((i, j)) for j in range(crop.height) for i in range(crop.width)
+          if not (ix0 <= i <= ix1 and iy0 <= j <= iy1)]
+    if not px:
+        return None
+    med = tuple(sorted(c[k] for c in px)[len(px) // 2] for k in range(3))
+    close = sum(1 for c in px if sum(abs(c[k] - med[k]) for k in range(3)) <= 45) / len(px)
+    return ("#%02X%02X%02X" % med) if close >= 0.75 else None  # nije jednobojno oko dela → "podizanje" (lift)
 
 
 def _edge(im: Image.Image) -> dict:

@@ -117,13 +117,14 @@ def plan(prof: dict) -> dict:
 
 
 # ------------------------------------------------------------------ primena
-def _normalize(src: Path, dst: Path, total: float) -> dict:
-    """Pojačanje do -14 LUFS + limiter; drugi prolaz ispravlja ostatak posle limitera."""
+def _normalize(src: Path, dst: Path, total: float, latency: bool = False) -> dict:
+    """Pojačanje do -14 LUFS + limiter; drugi prolaz ispravlja ostatak posle limitera.
+    latency=True: limiter ne pomera zvuk (miks sa efektima, sfx.py: glas je već jednom prošao limiter)."""
     gain = TARGET_LUFS - loudness(src)["lufs"]
     limit = 10 ** (LIMIT_DB / 20)
     for _ in range(2):
         run("ffmpeg", "-hide_banner", "-y", "-i", str(src), "-af",
-            f"volume={gain:.2f}dB,alimiter=limit={limit:.4f}:attack=5:release=50:level=0,atrim=0:{total:.5f}",
+            f"volume={gain:.2f}dB,alimiter=limit={limit:.4f}:attack=5:release=50:level=0{':latency=1' if latency else ''},atrim=0:{total:.5f}",
             "-ar", "48000", "-c:a", "pcm_s24le", str(dst))
         m = loudness(dst)
         if abs(m["lufs"] - TARGET_LUFS) <= 0.3:

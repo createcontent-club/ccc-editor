@@ -32,7 +32,9 @@ def make_sheet(job, p: dict, items: list[dict]) -> Path:
             # dva kadra po momentu: sredina (šta se dešava) + kraj (konačni kadar posle svih taktova, pre izlaza)
             for tag, t in (("a", s0 + (s1 - s0) * 0.55), ("b", max(s0 + 0.1, s1 - 0.15))):
                 k += 1
-                base = f"crop=iw:{SPLIT_LINE}:0:0,scale={CELL_W}:-2"
+                # Split: gornja polovina; Dynamic: ceo kadar (scena 1/2/3 se vidi cela)
+                base = (f"scale={CELL_W}:-2" if (p.get("layout") or {}).get("type") == "dynamic"
+                        else f"crop=iw:{SPLIT_LINE}:0:0,scale={CELL_W}:-2")
                 vf = base
                 if font.exists():
                     label = f"{n}{tag} · {it['kind']} · {t:.1f}s"

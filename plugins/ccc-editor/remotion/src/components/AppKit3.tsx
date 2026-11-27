@@ -1,5 +1,6 @@
 import React from 'react';
-import {Img, OffthreadVideo, staticFile} from 'remotion';
+import {Img, staticFile} from 'remotion';
+import {Vid} from './Vid';
 import * as Ph from '@phosphor-icons/react';
 import {
   W, H, PW, PH, Pal, Rect, Skin, ease, T, txt, RED, rgba, ui, abs, POP, Caret, countAt, fmtIG, fmtNum, arrivals, slotY,
@@ -299,7 +300,7 @@ const capcut: Skin = {
             {i === 0 ? <Ph.Subtitles size={18} /> : i === 1 ? <Ph.TextAa size={18} /> : <Ph.MagicWand size={18} />}{s}</div>;
         })}
         <div style={abs(CC_PREV, {borderRadius: 12, overflow: 'hidden', background: src ? '#000' : `linear-gradient(170deg, ${rgba(st.acc, 0.7)}, #111)`})}>
-          {src ? (d.mkind === 'video' || (d.media && d.media.mkind === 'video') ? <OffthreadVideo src={staticFile(src)} muted style={{width: '100%', height: '100%', objectFit: 'cover'}} />
+          {src ? (d.mkind === 'video' || (d.media && d.media.mkind === 'video') ? <Vid src={staticFile(src)} muted style={{width: '100%', height: '100%', objectFit: 'cover'}} />
             : <Img src={staticFile(src)} style={{width: '100%', height: '100%', objectFit: 'cover'}} />) : <Ph.User size={110} weight="fill" color="rgba(255,255,255,0.35)" style={{position: 'absolute', left: 55, top: 110}} />}
           {cap && capK > 0 ? (
             <div style={{position: 'absolute', left: 10, right: 10, top: 196, textAlign: 'center', ...ui(900, 22, '#fff', 1.15), textShadow: '0 2px 6px rgba(0,0,0,0.7)'}}>
@@ -492,7 +493,7 @@ const tiktok: Skin = {
     return (
       <>
         <div style={{position: 'absolute', inset: 0, background: src ? '#000' : `linear-gradient(170deg, ${rgba(st.acc, 0.55)} 0%, #121212 60%)`}}>
-          {src ? (isVid ? <OffthreadVideo src={staticFile(src)} muted style={{width: '100%', height: '100%', objectFit: 'cover'}} />
+          {src ? (isVid ? <Vid src={staticFile(src)} muted style={{width: '100%', height: '100%', objectFit: 'cover'}} />
             : <Img src={staticFile(src)} style={{width: '100%', height: '100%', objectFit: 'cover'}} />) : null}
           <div style={{position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,0.25) 0%, transparent 25%, transparent 60%, rgba(0,0,0,0.55) 100%)'}} />
         </div>

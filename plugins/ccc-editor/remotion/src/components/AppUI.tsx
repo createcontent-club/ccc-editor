@@ -1,8 +1,9 @@
 import React from 'react';
+import {MOTION, reflowK} from '../motion';
 import {Easing, interpolate} from 'remotion';
 import * as Ph from '@phosphor-icons/react';
 import {SERIF_FONT} from '../style';
-import {P, Rect, Pal, W, H, GLIDE, ease, T, txt, RED, rgba, ui, center, abs, St, Skin, Caret, typedAt, ReplyText, UserBubble} from './appCore';
+import {P, Rect, Pal, W, H, GLIDE, ease, T, txt, RED, rgba, ui, center, abs, St, Skin, Caret, typedAt, ReplyText, UserBubble, fitReport} from './appCore';
 import {ClaudeMark, OpenAIMark, NotionMark, SheetsMark} from './appIcons';
 import {PHONE_SKINS, PhoneChrome, Touch} from './AppPhone';
 import {DESK_SKINS} from './AppDesk';
@@ -362,6 +363,16 @@ const sheets: Skin = {
 
 const SKINS: Record<string, Skin> = {claude, chatgpt, notion, sheets, ...PHONE_SKINS, ...DESK_SKINS, ...DESK2_SKINS, ...KIT3_SKINS, ...SPEC_SKINS};
 
+/** Pozadina aplikacije (ista paleta kao AppMoment): okolina UI-ja u splitu je TAČNO te boje, pa UI i okolina budu jedna
+ *  celina (Dynamic scena 2 i Split Screen, principles.md 66). */
+export const appBg = (d: any): string => {
+  const app = d.app === 'custom' ? 'custom' : SKINS[d.app] ? d.app : 'claude';
+  const skin = app === 'custom' ? customSkin(d) : SKINS[app];
+  const dark = d.theme === 'dark' && app !== 'sheets';
+  const pal = (skin.pal ?? (PAL as any)[app])?.[dark ? 'dark' : 'light'] as Pal | undefined;
+  return pal?.bg && pal.bg.startsWith('#') ? pal.bg : (dark ? '#000000' : '#FFFFFF');
+};
+
 // ------------------------------------------------------------------ zajednički slojevi
 const Cursor: React.FC<{x: number; y: number; click: number; s: number}> = ({x, y, click, s}) => (
   <div style={{position: 'absolute', left: x, top: y, zIndex: 60, pointerEvents: 'none'}}>
@@ -480,8 +491,109 @@ const Note: React.FC<{st: St; text: string; x: number; y: number; k: number; dim
     ...ui(600, 24, st.pal.ink, 1.3)}}>{text}</div>
 );
 
+// ------------------------------------------------------------------ fit: deo UI-ja o kome se govori (PLAN §28)
+const union = (rs: Rect[]): Rect => {
+  const x0 = Math.min(...rs.map((r) => r.x)), y0 = Math.min(...rs.map((r) => r.y));
+  const x1 = Math.max(...rs.map((r) => r.x + r.w)), y1 = Math.max(...rs.map((r) => r.y + r.h));
+  return {x: x0, y: y0, w: x1 - x0, h: y1 - y0};
+};
+/** Pravougaonik "komponente" (konačna veličina, za razmeru) + gde je SADA dno sadržaja: kartica stoji uz titl i raste
+ *  naviše kako stižu poruke/redovi (Petar 22.11., dyn-meta s12). `focus` iz plana = ime dela. */
+export const fitRect = (skin: any, st: any, a: Record<string, Rect>, d: any, FW: number, FH: number, t: number): {r: Rect; bottom: number; p?: number; focus?: {r: Rect; k: number; cover?: boolean} | null} => {
+  // samo prozor radnje (principles.md 109): kadar je taj prozor sa mestom za njegovu senku, ništa okolo se ne crta
+  const so = st.solo && skin.soloRect ? skin.soloRect(st, a) : null;
+  if (so) return {r: so, bottom: (so as any).bottom ?? so.y + so.h, p: 0, focus: null};
+  // bez ograničenja na ivicu ekrana aplikacije: senka kartice uz ivicu treba svoje mesto (principles.md 71)
+  const pad = (r: Rect, p = 14): Rect => ({x: r.x - p, y: r.y - p, w: r.w + 2 * p, h: r.h + 2 * p});
+  const whole = (r: Rect, p = 0) => ({r, bottom: r.y + r.h, p});
+  if (typeof d.focus === 'string' && a[d.focus]) return whole(pad(a[d.focus]), 14);
+  // redovi koji stižu: dno = poslednji red koji je već ušao (glatko)
+  const grow = (head: Rect[], pre: string, list: any[], p = 14, lead = 0.05) => {
+    const rs = list.map((_, j) => a[`${pre}${j}`]).filter(Boolean) as Rect[];
+    if (!rs.length) return whole(pad(union(head), p), p);
+    const r = pad(union([...head, ...rs]), p);
+    let cur = head.length ? Math.max(...head.map((h) => h.y + h.h)) : rs[0].y;
+    // red koji još nije stigao ne zauzima mesto (ranije je vrh njegovog mesta pomerao dno naniže: velik razmak do titla,
+    // Petar 22.11. v7 s04); red koji ulazi raste od dna prethodnog do svog dna
+    let prevEnd = cur;
+    rs.forEach((q, j) => {
+      const x = list[j];
+      // sistem pokreta (principles.md 70): prvo se napravi mesto (reflow 0.3 s, gotov u trenutku ulaza), pa red ulazi
+      // u to mesto na svoju reč; red nikad ne stoji preko titla dok ulazi
+      const k = typeof x?.atT === 'number' ? reflowK(t, x.atT - lead - MOTION.reflow) : 1;
+      if (k > 0) cur = Math.max(cur, prevEnd + (q.y + q.h - prevEnd) * k);
+      prevEnd = Math.max(prevEnd, q.y + q.h);
+    });
+    return {r, bottom: Math.min(r.y + r.h, cur + p), p};
+  };
+  // Desktop aplikacija sa zumom (Split na novom sistemu, PLAN §29.3): okvir kartice prati kameru, glatko se sužava sa
+  // celog prozora na deo o kome se govori (meni, kartica, nacrt); ništa nije isečeno ivicom pozornice (principles.md 66, 71)
+  if (skin.frame !== 'phone') {
+    const zs: {to: string; T: number}[] = ((d.zoom ?? []) as any[]).map((z) => ({to: String(z?.to), T: typeof z?.atT === 'number' ? z.atT : -10}));
+    if (!d.zoom && skin.autoZoom) zs.push(...skin.autoZoom(st, a).map((z: any) => ({to: String(z.to), T: z.T})));
+    if (d.card && a.card && !zs.some((z) => z.to === 'card')) zs.push({to: 'card', T: T(d.card, 0) + 0.15});
+    const live = zs.filter((z) => a[z.to]).sort((x, y) => x.T - y.T);
+    if (live.length) {
+      let R: Rect = a.window ?? {x: 0, y: 0, w: FW, h: FH};
+      let focus: {r: Rect; k: number; cover?: boolean} | null = null;
+      for (const z of live) {
+        // zum zakazan na samom početku momenta: prvo se element smiri ceo (~0.35 s), tek onda kamera klizi na deo
+        // (revizija 24.11.: prozor je klizio na meni dok je još ulazio)
+        // kartica preko prozora (card) JESTE element: odmah na nju; deo unutar prozora (meni, polje): tek kad se smiri
+        const k = z.to === 'card' && z.T < 0.6 ? 1 : ease(t, Math.max(z.T - 0.1, 0.35), 0.95, GLIDE);
+        // kursor u kadru: više mesta oko dela (kursor se ne seče ivicom); u seamless okolini taj prostor se ne vidi
+        const P = pad(a[z.to], d.cursor === false ? 18 : 44);
+        R = {x: R.x + (P.x - R.x) * k, y: R.y + (P.y - R.y) * k, w: R.w + (P.w - R.w) * k, h: R.h + (P.h - R.h) * k};
+        if (k > 0) focus = {r: a[z.to], k, cover: z.to === 'card'};  // kartica leži preko prozora i pokriva ga
+      }
+      return {...whole(R), focus};
+    }
+  }
+  const app = d.app, sc = d.screen ?? 'profile';
+  // Google samo pretraga: logo + polje + predlozi (bez ostatka prazne stranice), mesto za senku polja
+  if (app === 'google' && sc === 'home') return whole(pad(union([a.logo, a.search, ...((d.suggest ?? []).length ? [a.suggest] : [])]), 30), 30);
+  if (app === 'instagram') {
+    // red priča + oznaka; okvir ima mesta i za sjaj i uvećanje istaknute priče (Petar 22.11., dyn-meta v7 s07: ništa isečeno,
+    // ni glow). Zaglavlje i objava se u ovom kadru ne crtaju (st.comp), pa okvir sme preko njihovog mesta.
+    if (sc === 'stories') {
+      // dno raste kad se pojavi oznaka ispod istaknute priče (do tada nema praznog mesta između reda i titla, principles.md 65)
+      const ringK = d.spotlight ? ease(t, T(d.spotlight, 1e9) + 0.5, 0.5) : 0;
+      return {r: {x: -44, y: 62, w: FW + 88, h: 247}, bottom: 215 + 50 * ringK + 44, p: 44};
+    }
+    if (sc === 'dm') return grow([a.header], 'msg', (d.messages ?? []).slice(0, 8), 10, 0.8);  // mesto i za "kuca…"
+    if (sc === 'inbox') return grow([a.header], 'row', (d.threads ?? []).slice(0, 8));
+    if (sc === 'insights') return grow([a.metric, ...(d.chart === false ? [] : [a.chart])], 'row', d.rows ?? []);
+    if (sc === 'profile') {
+      // profil sa gridom objava (outlieri, pregledi): okvir obuhvata i grid, a zum na grid ga glatko sužava na objave
+      // (p6-dyn 24.11.: komponenta je crtala samo zaglavlje, grid sa 2.4M/1.1M/860K se nije video)
+      const g = (d.grid ?? []).length && a.grid ? a.grid : null;
+      // mesto i za sjaj istaknutih objava (~24 px), a pri zumu ceo red tabova iznad grida (ikonice se ne seku)
+      let R = pad(g ? union([a.profile, g]) : a.profile, g ? 30 : 14);
+      const zg = ((d.zoom ?? []) as any[]).find((z) => z?.to === 'grid' && typeof z?.atT === 'number');
+      if (g && zg) {
+        const k = ease(t, zg.atT - 0.1, 0.95, GLIDE), P = {x: g.x - 30, y: g.y - 60, w: g.w + 60, h: g.h + 90};
+        R = {x: R.x + (P.x - R.x) * k, y: R.y + (P.y - R.y) * k, w: R.w + (P.w - R.w) * k, h: R.h + (P.h - R.h) * k};
+      }
+      return whole(R, g ? 30 : 14);
+    }
+    if (sc === 'story' && d.sheet) return whole(a.sheet);  // lista gledalaca (izlazi odozdo), cela, bez dela priče iznad
+    return whole({x: -14, y: -14, w: FW + 28, h: FH + 28});
+  }
+  // pad 40: senka kartica notifikacija (0 10px 30px) ostaje cela u okviru (principles.md 71)
+  if (app === 'iphone') return grow([], 'n', (d.notifications ?? []).slice(0, 5), 40);
+  const list = (d.rows ?? d.emails ?? d.payments ?? []).slice(0, 8);
+  if (a.list && list.length) return grow([...(a.header ? [a.header] : [])], 'row', list);
+  return whole(a.window ?? {x: 0, y: 0, w: FW, h: FH});
+};
+
 // ------------------------------------------------------------------ moment
-export const AppMoment: React.FC<P> = ({d, t, dur, acc, dark, height}) => {
+/** Ostatak UI-ja oko dela u fokusu: utišan na ~20% (kao stil čitanja, principles.md 96), ne odsečen. Utišavanje ide
+ *  ISPRED kamere (puno u prvoj petini pokreta): dok prozor prelazi ivice pozornice, ostatak je već utišan (forbes 62.07). */
+const DIM_REST = 0.8;
+/** Rupa fokusa je šira od dela za ceo trag njegove senke (dizajn px), ivica je meka. */
+const FOCUS_PAD = 48;
+
+export const AppMoment: React.FC<P> = ({d, t, dur, acc, dark, height, safeTop = 240, fit, fitAlign = 'center', bare: bareUi, seamless}) => {
   // živa stranica: telefonski screenshot (uspravan) ide u telefon, desktop u pregledač
   const app = d.app === 'web' && d.w && d.h && d.h > d.w * 1.3 ? 'webphone' : d.app === 'custom' ? 'custom' : SKINS[d.app] ? d.app : 'claude';
   // custom = bilo koji alat: šablon (chat | list | dashboard) sa imenom, bojom i logom iz plana (faza B)
@@ -490,16 +602,19 @@ export const AppMoment: React.FC<P> = ({d, t, dur, acc, dark, height}) => {
   const phone = skin.frame === 'phone';
   // Podrazumevano svetla tema aplikacije (najprepoznatljivija); `theme: "dark"` za tamnu varijantu.
   const useDark = d.theme === 'dark' && app !== 'sheets';
-  const pal = (skin.pal ?? (PAL as any)[app])[useDark ? 'dark' : 'light'] as Pal;
+  // bare (scena 4, Petar 22.11. v6): samo elementi UI-ja (kartice, baloni, redovi) na NAŠOJ pozadini, bez pozadine aplikacije
+  const pal0 = (skin.pal ?? (PAL as any)[app])[bareUi ? 'dark' : useDark ? 'dark' : 'light'] as Pal;
+  const pal = bareUi ? {...pal0, bg: 'transparent', rail: 'transparent'} : pal0;
   const typ = typedAt(d.input, t);
   const sendT = d.send ? T(d.send, 1e9) : 1e9;
   const sendP = ease(t, sendT, 0.6);
   const tabs: any[] = phone ? [] : d.tabs ?? [];
   let activeTab = Math.max(0, tabs.findIndex((x) => x?.active));
   tabs.forEach((x, i) => { if (typeof x?.atT === 'number' && t >= x.atT) activeTab = i; });
-  const st: St = {t, d, acc, dark: useDark, pal, app,
+  const st: St = {t, d, acc, dark: useDark || Boolean(bareUi), pal, app, bare: Boolean(bareUi), comp: Boolean(fit) && d.frame !== 'device', stageDark: dark,
     typed: sendP > 0.05 ? '' : typ.s, typing: typ.on, caret: typ.on && sendP <= 0.05, sendP, sent: txt(d.input), tabs, activeTab};
   const a = skin.anchors(st);
+  st.solo = Boolean(st.comp && skin.soloRect && skin.soloRect(st, a));
 
   // meni
   const menu = d.menu;
@@ -549,7 +664,7 @@ export const AppMoment: React.FC<P> = ({d, t, dur, acc, dark, height}) => {
   if (d.input && app === 'sheets') { const p0 = center(a.input); keys.push({...p0, T: T(d.input, 0.4) - 0.05, click: true}); }
   if (d.send && (a.send ?? a.input)) { const p0 = center(a.send ?? a.input); keys.push({...p0, T: sendT, click: true}); }
   tabs.forEach((x, i) => { if (typeof x?.atT === 'number') keys.push({...center(tabR(i)), T: x.atT, click: true}); });
-  for (const k of (a.__taps as any) ?? []) keys.push(k as Key);  // skin: automatski tap (npr. Follow, otvaranje DM-a)
+  for (const k of (st.solo ? [] : (a.__taps as any) ?? [])) keys.push(k as Key);  // solo: dugme Compose se ne vidi  // skin: automatski tap (npr. Follow, otvaranje DM-a)
   delete (a as any).__taps;
   for (const c of (d.cursor ?? []) as any[]) {
     const p0 = pt(c.to);
@@ -566,7 +681,10 @@ export const AppMoment: React.FC<P> = ({d, t, dur, acc, dark, height}) => {
   if (!d.zoom && skin.autoZoom) zooms.push(...skin.autoZoom(st, a));
   if (card && !zooms.some((z) => z.to === 'card') && (card.center || !d.zoom)) zooms.push({to: 'card', T: T(card, 0) + 0.15});
   const b0 = skin.base ? skin.base(st, a) : {x: FW / 2, y: FH / 2, s: 0.9};
-  let view = {x: b0.x, y: b0.y, s: b0.s, cy: phone ? height / 2 : Math.min(height / 2 + 50, 592)};
+  // Svetao telefonski ekran (Instagram) ide od ivice do ivice: bela pozornica umesto crnog okvira, a kadar je centriran u
+  // delu ispod gornje UI zone (Petar 22.11., dyn-meta s10/s11; principles.md 60).
+  const edge = !fit && phone && !useDark && app === 'instagram' && !['story', 'reel'].includes(d.screen);  // priča/reel su crni ekrani u telefonu
+  let view = {x: b0.x, y: b0.y, s: b0.s, cy: edge ? (safeTop + height) / 2 : phone ? height / 2 : Math.min(height / 2 + 50, 592)};
   const maxZ = skin.maxZoom ?? 2.3;
   for (const z of zooms.sort((x, y) => x.T - y.T)) {
     const r = a[String(z.to)] ?? null;
@@ -580,9 +698,58 @@ export const AppMoment: React.FC<P> = ({d, t, dur, acc, dark, height}) => {
   }
   const drift = 1 + 0.018 * interpolate(t, [0, Math.max(0.6, dur)], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
   const pin = d.cont ? 1 : ease(t, 0, 0.5);
-  const s = view.s * drift * (0.95 + 0.05 * pin);
+  let s = view.s * drift * (0.95 + 0.05 * pin);
   const CX = 540, CY = view.cy;
-  const tx = CX - view.x * s, ty = CY - view.y * s;
+  let tx = CX - view.x * s, ty = CY - view.y * s;
+  // FIT (PLAN §28, Petar 22.11.): ceo element, nikad isečen levo/desno ni zamagljen, uz donju ivicu (blizu titla/linije);
+  // kad sadržaj raste (poruke, redovi), kartica raste naviše.
+  const mode = fit ? (d.frame === 'device' || d.frame === 'component' ? d.frame : fit) : null;
+  // deo o kome se govori (zum desktop aplikacije u fit-u): sve oko njega se utapa u boju aplikacije dok se okvir sužava,
+  // pa ivica okvira nikad ne preseca vidljiv tekst (principles.md 59, 71)
+  let focusFade: {r: Rect; k: number; cover?: boolean} | null = null;
+  const fadeTo = seamless || pal.bg;  // u boju okoline kad je UI bez okvira (seamless), inače u boju aplikacije
+  let clip: string | undefined;
+  if (mode) {
+    const fr0 = mode === 'device' ? {r: phone ? {x: -14, y: -14, w: FW + 28, h: FH + 28} : {x: 0, y: 0, w: FW, h: FH}, bottom: 0}
+      : fitRect(skin, st, a, d, FW, FH, t);
+    const R = fr0.r;
+    focusFade = mode === 'component' ? ((fr0 as any).focus ?? null) : null;
+    const curB = mode === 'device' ? R.y + R.h : fr0.bottom;
+    const top = safeTop + 24, bottom = height - 36;
+    // sredina površine (principles.md 103): ista kao za šablone gornjeg dela (sigurna zona do ~120 px iznad linije)
+    const cy = (safeTop + Math.max(safeTop + 200, height - 120)) / 2;
+    // veće i u sredini (Petar 22.11. v6: "vizual da pokriva više prostora", "bliže centru"), uvek ceo
+    const capS = mode === 'device' ? 1.6 : 3.0;
+    // group (Dynamic scena 4): element sam u sredini ekrana, bez titla ispod (principles.md 73)
+    const room = fitAlign === 'group' ? 1540 - 240 : bottom - top;
+    const fs = Math.min(960 / R.w, room / R.h, capS) * (0.97 + 0.03 * pin);
+    s = fs;
+    const Hf = R.h * s;
+    // grupa = element + razmak + titl (CAP4_GAP do centra titla + pola titla ~42), u sredini ekrana
+    const elTop = fitAlign === 'group' ? Math.max(240, (240 + 1540) / 2 - Hf / 2) : top + (room - Hf) / 2;
+    // titl meri od vidljivog dna sadržaja (bez unutrašnjeg odmaka okvira)
+    if (fitAlign === 'group') fitReport.bottom = elTop + Hf - ((fr0 as any).p ?? 0) * s;
+    tx = 540 - (R.x + R.w / 2) * s;
+    if (fitAlign === 'group') ty = elTop + Hf - curB * s;  // dno konačnog elementa fiksno; novi delovi guraju sadržaj naviše
+    else {
+      // gornji deo splita (Petar 27.11., forbes 1:09): VIDLJIVI deo je uvek u sredini površine; kad stigne nov red
+      // (notifikacija, poruka), grupa glatko klizne za pola njegove visine; nikad iznad sigurne zone ni na titl
+      const vis = (curB - R.y) * s;
+      const vTop = Math.min(bottom - vis, Math.max(top - 24, cy - vis / 2));
+      ty = vTop - R.y * s;
+    }
+    // tačno okvir komponente: šire bi otkrilo susedne delove UI-ja (proba 22.11.: odsečeni komadi menija i zaglavlja);
+    // mesto za senke i sjaj daje sam okvir (pad u fitRect), principles.md 71
+    // seamless: bez zaobljenja (okolina je iste boje, okvir kartice bi se video kao "placeholder")
+    // fokus na deo (zum desktop aplikacije, Petar 27.11., forbes 1:04; principles.md 96, 104): kamera ide na deo, ali
+    // ništa se ne seče okvirom: ceo prozor ostaje (okvir = prozor), ostatak se utiša na ~20%, sme preko ivica pozornice
+    const Rc = focusFade && skin.frame !== 'phone' ? (a.window ?? {x: 0, y: 0, w: FW, h: FH}) : R;
+    const cB = focusFade && skin.frame !== 'phone' ? Rc.y + Rc.h : curB;
+    // iPhone obaveštenja u komponenti: van kartica se ništa ne crta (zaključan ekran je skriven), pa nema okvira koji bi
+    // sekao senke kartica dok red ulazi (Petar 27.11., forbes v2 1:07, principles.md 107)
+    if (mode === 'component' && (app === 'iphone' || st.solo)) clip = undefined;
+    else if (mode === 'component') clip = `inset(${Rc.y}px ${FW - (Rc.x + Rc.w)}px ${FH - cB}px ${Rc.x}px${seamless ? '' : ` round ${phone ? 28 : 18}px`})`;
+  }
   // REC okvir je u prostoru ekrana: oko vidljivog dela prozora (pri zoom-u = okvir kadra), nikad zalutala linija
   const fr = {l: Math.max(14, tx - 8), t: Math.max(14, ty - 8), r: Math.min(1066, tx + FW * s + 8), b: Math.min(height - 14, ty + FH * s + 8)};
 
@@ -601,14 +768,16 @@ export const AppMoment: React.FC<P> = ({d, t, dur, acc, dark, height}) => {
 
   return (
     <div style={{position: 'absolute', inset: 0, opacity: pin}}>
-      <div style={{position: 'absolute', left: 0, top: 0, width: FW, height: FH, transformOrigin: '0 0',
+      {edge ? <div style={{position: 'absolute', inset: 0, background: pal.bg}} /> : null}
+      <div style={{position: 'absolute', left: 0, top: 0, width: FW, height: FH, transformOrigin: '0 0', clipPath: clip,
+        filter: clip && !seamless ? 'drop-shadow(0 18px 40px rgba(0,0,0,0.22))' : undefined,
         transform: `translate(${tx}px, ${ty}px) scale(${s})`}}>
         {phone ? (
-          <PhoneChrome st={st} dark={dark} filter={dimFilter}><skin.Body st={st} a={a} /></PhoneChrome>
+          <PhoneChrome st={st} dark={dark} filter={dimFilter} bare={edge || mode === 'component'}><skin.Body st={st} a={a} /></PhoneChrome>
         ) : (
-          <div style={{position: 'absolute', inset: 0, borderRadius: 22, overflow: 'hidden', background: pal.bg, filter: dimFilter,
-            boxShadow: dark ? '0 40px 90px rgba(0,0,0,0.6), 0 0 0 1.5px rgba(255,255,255,0.08)' : '0 40px 90px rgba(20,20,40,0.22), 0 0 0 1.5px rgba(0,0,0,0.06)'}}>
-            {skin.chrome === false ? null : (
+          <div style={{position: 'absolute', inset: 0, borderRadius: 22, overflow: st.solo ? 'visible' : 'hidden', background: st.solo ? 'transparent' : pal.bg, filter: dimFilter,
+            boxShadow: st.solo ? undefined : dark ? '0 40px 90px rgba(0,0,0,0.6), 0 0 0 1.5px rgba(255,255,255,0.08)' : '0 40px 90px rgba(20,20,40,0.22), 0 0 0 1.5px rgba(0,0,0,0.06)'}}>
+            {skin.chrome === false || st.solo ? null : (
               <>
                 <div style={{position: 'absolute', left: 0, top: 0, width: FW, height: 44, background: tabs.length ? (st.dark ? '#1B1B1A' : '#E9E8E4') : pal.bg,
                   borderBottom: `1px solid ${pal.line}`}} />
@@ -640,6 +809,13 @@ export const AppMoment: React.FC<P> = ({d, t, dur, acc, dark, height}) => {
             ) : null}
           </div>
         )}
+        {focusFade ? (
+          // rupa ima mesta za senku dela u fokusu i meku ivicu (Petar 27.11., forbes v2 1:03: tvrda ivica rupe je sekla senku
+          // nacrta) — senka nikad ne sme biti isečena (principles.md 107)
+          <div data-ccc-fade={DIM_REST * Math.min(1, focusFade.k * 5)} data-ccc-dim="1" data-ccc-cover={focusFade.cover ? '1' : undefined} style={{position: 'absolute',
+            left: focusFade.r.x - FOCUS_PAD, top: focusFade.r.y - FOCUS_PAD, width: focusFade.r.w + 2 * FOCUS_PAD, height: focusFade.r.h + 2 * FOCUS_PAD, borderRadius: FOCUS_PAD,
+            boxShadow: `0 0 ${FOCUS_PAD * 1.6}px 3000px ${fadeTo.startsWith('#') ? rgba(fadeTo, DIM_REST * Math.min(1, focusFade.k * 5)) : 'transparent'}`, pointerEvents: 'none'}} />
+        ) : null}
         {mk > 0 ? <Menu st={st} r={menuR} items={items} hl={hl} hlT={hlT} badge={menu.badge} k={mk} /> : null}
         {card && t >= T(card, 0) - 0.05 ? <SkillCard st={st} r={a.card} /> : null}
         {notes.map((n, i) => {

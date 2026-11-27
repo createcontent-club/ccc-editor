@@ -109,7 +109,7 @@ class Job:
             try:
                 p = json.loads(bak.read_text())
             except (OSError, json.JSONDecodeError, UnicodeDecodeError):
-                raise SystemExit(f"CCC_PROJECT_DAMAGED: {self.file} is damaged and has no usable backup — start over "
+                raise SystemExit(f"CCC_PROJECT_DAMAGED: {self.file} is damaged and has no usable backup: start over "
                                  "with `ccc prepare <video> --force`.")
             self.file.with_name("project.json.damaged").write_bytes(self.file.read_bytes())
             print("! project.json je bio oštećen — vraćena poslednja dobra verzija (project.json.bak)", flush=True)

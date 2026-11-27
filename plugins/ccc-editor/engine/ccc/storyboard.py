@@ -52,7 +52,7 @@ def summary(k: str, d: dict) -> str:
     if k == "posts":
         return " + ".join(x.get("file") or x.get("platform", "") for x in d.get("items", []))
     if k == "logo":
-        return (" · ".join(x.get("name", "") for x in d.get("logos", [])) or d.get("name", "")) \
+        return (" · ".join(_t(x.get("name", "")) for x in d.get("logos", [])) or _t(d.get("name", ""))) \
             + (f" · {_t(d.get('sub'))}" if d.get("sub") else "")
     if k == "headline":
         return " ".join(_t(w) for w in d.get("words", [])) + (f" · {_t(d.get('sub'))}" if d.get("sub") else "")
@@ -92,10 +92,11 @@ def _scenes(p: dict) -> list[dict]:
     words = [dict(w, o=_out_time(p, w["start"])) for w in p["words"] if w["id"] not in removed]
     words = [w for w in words if w["o"] is not None]
     total = sum(s["vFrames"] for s in p["segments"]) / p["fps"]
-    if (p.get("layout") or {}).get("type") == "split" and p.get("visuals"):
+    if (p.get("layout") or {}).get("type") in ("split", "dynamic") and p.get("visuals"):
         items, _ = timeline(p)
         raw = [{"kind": it["kind"], "start": it["start"], "end": it["end"], "data": it.get("data") or {},
-                "why": it.get("why") or "", "from": it.get("from")} for it in items]
+                "why": it.get("why") or "", "from": it.get("from"),
+                **({"scene": it.get("scene")} if "scene" in it else {})} for it in items]
     else:  # rečenica po rečenica (do . ? !)
         raw, cur = [], []
         for w in words:
@@ -115,8 +116,8 @@ def _scenes(p: dict) -> list[dict]:
         s0, s1 = it["start"], it["end"]
         said = " ".join(w["text"] for w in words if s0 - 0.01 <= w["o"] < s1 - 0.01)
         out.append({"id": f"s{n:02d}", "n": n, "kind": it["kind"], "start": round(s0, 2), "end": round(s1, 2),
-                    "said": said, "what": summary(it["kind"], it["data"]), "why": it["why"], "from": it["from"],
-                    "data": it["data"]})
+                    "said": said, "what": "samo govornik (bez vizuala)" if it["kind"] == "talk" else summary(it["kind"], it["data"]), "why": it["why"], "from": it["from"],
+                    "data": it["data"], **({"dscene": it["scene"]} if it.get("scene") else {})})
     return out
 
 
@@ -128,7 +129,8 @@ def make(job, p: dict, label: str | None = None) -> dict:
     if not video.exists():
         raise SystemExit(f"Nema {video} — prvo ccc build {job.name}")
     base = job.dir / "storyboard"
-    nums = [int(d.name[1:]) for d in base.glob("v*") if d.name[1:].isdigit()] if base.exists() else []
+    # prazan vN od pada usred pravljenja se ne broji i ponovo se koristi (forbes 27.11.: pad je ostavio prazne v4–v6)
+    nums = [int(d.name[1:]) for d in base.glob("v*") if d.name[1:].isdigit() and (d / "meta.json").exists()] if base.exists() else []
     v = max(nums, default=0) + 1
     out = base / f"v{v}"
     (out / "fr").mkdir(parents=True, exist_ok=True)
@@ -140,7 +142,9 @@ def make(job, p: dict, label: str | None = None) -> dict:
         for k, tt in (("a", s0 + min(0.45, dd * 0.2)), ("b", s0 + dd * 0.55), ("c", max(s0 + 0.1, s1 - 0.12))):
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{tt:.2f}", "-i", str(video), "-frames:v", "1",
                             "-vf", "scale=270:480", "-q:v", "5", str(out / "fr" / f"s{s['n']}{k}.jpg")], check=True)
-        rows.append({"id": s["id"], "n": s["n"], "kind": KIND.get(s["kind"], s["kind"]),
+        sc = {1: "S1 govornik", 2: "S2 split", 3: "S3 ceo ekran"}.get(s.get("dscene"))  # Dynamic Edit: scena
+        rows.append({"id": s["id"], "n": s["n"], "kind": (f"{sc} · " if sc else "") + ("samo govornik" if s["kind"] == "talk"
+                                                                                     else KIND.get(s["kind"], s["kind"])),
                      "t": f"{mmss(s0)}–{mmss(s1)}", "dur": round(dd, 1), "said": s["said"], "hook": s["n"] == 1 and bool(p.get("hook")),
                      "what": s["what"] + (f"\nZašto: {s['why']}" if s["why"] else "")})
     shutil.copy(video, out / "video.mp4")
@@ -228,7 +232,8 @@ def save_feedback(job, notes_file: Path, version: int | None = None) -> dict:
                "artifact": meta.get("artifact"), "scene": sid, "verdict": n["verdict"], "comment": n["comment"]}
         if s:
             rec.update({"kind": s["kind"], "t": f"{mmss(s['start'])}–{mmss(s['end'])}", "dur": round(s["end"] - s["start"], 2),
-                        "said": s["said"], "what": s["what"], "why": s["why"], "data": s["data"]})
+                        "said": s["said"], "what": s["what"], "why": s["why"], "data": s["data"],
+                        **({"dynamic_scene": s["dscene"]} if s.get("dscene") else {})})
         elif sid != "general":
             continue
         recs.append(rec)

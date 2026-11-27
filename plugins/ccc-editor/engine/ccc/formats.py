@@ -33,10 +33,11 @@ from .fonts import IDS as FONT_IDS, SETS as FONT_SETS
 
 HOOK_STYLES = ["box", "serif", "color", "stack"]
 HOOK_POSITIONS = ["below", "above"]
-FORMAT_ONLY = {"hook.positions": ["line"]}  # vrednosti koje Basic ne nudi, ali format sme da zaključa
+FORMAT_ONLY = {"hook.positions": ["line", "auto"]}  # vrednosti koje Basic ne nudi, ali format sme da zaključa
 DEV = bool(os.environ.get("CCC_DEV"))       # razvoj: "soon" formati se mogu editovati (klijenti ne)
 CAPTION_STYLES = ["clean", "karaoke", "box", "minimal"]
 CAMERA_MODES = ["zoom", "static"]
+VISUAL_LAYOUTS = ("split", "dynamic")  # formati sa planom vizuala (visuals.py)
 PACING_MODES = ["fast", "chill"]
 
 BASIC = {
@@ -52,7 +53,8 @@ NAMES = {
     "hook.styles": {"box": "TikTok Box hook", "serif": "Editorial Serif hook", "color": "Color Block hook",
                     "stack": "Stacked hook"},
     "hook.positions": {"below": "hook below the captions", "above": "hook above your head",
-                       "line": "hook on the split line, then captions there"},
+                       "line": "hook on the split line, then captions there",
+                       "auto": "hook placed by the opening scene"},
     "captions.styles": {"clean": "Clean captions", "karaoke": "Karaoke captions", "box": "Box Fill captions",
                         "minimal": "Minimal captions"},
     "camera.modes": {"zoom": "zoom on jump cuts", "static": "static camera"},
@@ -62,7 +64,7 @@ NAMES = {
 
 
 def fmt(id: str, title: str, tagline: str, *, status: str = "soon", from_basic: dict | None = None,
-        own: list[str] | None = None, includes: list[str] | None = None, layout: str = "full") -> dict:
+        own: list[str] | None = None, includes: list[str] | None = None, layout: str = "full", dev: bool = False) -> dict:
     """Napravi format: Basic elementi sa pravilima ovog formata + njegovi sopstveni elementi."""
     rules = from_basic or {}
     unknown = set(rules) - set(BASIC)
@@ -86,7 +88,7 @@ def fmt(id: str, title: str, tagline: str, *, status: str = "soon", from_basic: 
             el[k] = v
         elements[name] = el
     return {"id": id, "title": title, "tagline": tagline, "status": status, "elements": elements,
-            "own": own or [], "includes": includes or [], "layout": layout}
+            "own": own or [], "includes": includes or [], "layout": layout, "dev": dev}
 
 
 # ------------------------------------------------------------------ registar (redosled = redosled u meniju)
@@ -105,6 +107,15 @@ FORMATS: list[dict] = [
         own=["50/50 split: visuals on top, you below", "top half filled automatically (or with your files)"],
         includes=["50/50 split", "Animated visuals", "Real logos & headlines", "Your screenshots", "Captions"],
         layout="split"),
+    # Dynamic Edit (PLAN §26): talking head kroz 3 scene (govornik + kartica, split, ceo ekran), hard cut između njih.
+    # Hook prati otvaranje (scena 1 → ispod titla, scena 2 → na liniji), pa ga klijent ne bira; Serif kao u Split-u
+    # (ne staje na liniju). Zum samo u sceni 1. Opcije vizuala kao Split Screen. "soon" dok se gradi (razvoj: CCC_DEV).
+    fmt("dynamic", "Dynamic Edit",
+        "Your talking-head video that keeps moving: you on camera, visuals under your captions, split and full-screen scenes.",
+        from_basic={"hook": {"styles": ["box", "color", "stack"], "positions": ["auto"]}},
+        own=["three scenes: you + card, split, full screen", "visuals filled automatically (or with your files)"],
+        includes=["Scene changes", "Animated visuals", "Real logos & headlines", "Your screenshots", "Captions"],
+        status="ready", layout="dynamic"),  # Petar 27.11.: dostupan klijentima od 0.25.0
     # Sledeći formati: dok se grade stoje kao "soon" (kartica Coming soon); kad su gotovi → status="ready".
     fmt("tier-list", "Tier List",
         "Rank anything from S to F on screen while you talk. The format people can't help commenting on."),
@@ -133,11 +144,11 @@ def fixed(f: dict) -> list[str]:
 
 
 def menu() -> list[dict]:
-    return [{k: f[k] for k in ("id", "title", "tagline", "status", "includes")} for f in FORMATS]
+    return [{k: f[k] for k in ("id", "title", "tagline", "status", "includes")} for f in FORMATS if DEV or not f["dev"]]
 
 
 CHOICE_KEYS = ("format", "hook_text", "hook_style", "hook_position", "caption_style", "font", "color", "camera",
-               "pacing", "top_style", "web", "links", "assets")
+               "pacing", "top_style", "web", "links", "assets", "sfx")
 
 
 def carry_over(cur: dict, new_format: str) -> dict:
@@ -158,7 +169,10 @@ def carry_over(cur: dict, new_format: str) -> dict:
             if v in allowed[k]:
                 out[k] = v
         elif k in ("top_style", "web", "links", "assets"):
-            if f.get("layout") == "split":
+            if f.get("layout") in VISUAL_LAYOUTS:
+                out[k] = v
+        elif k == "sfx":
+            if f.get("layout") == "dynamic":
                 out[k] = v
         elif k == "hook_text" and el.get("hook") or k == "color":
             out[k] = v
@@ -212,7 +226,7 @@ def validate(d: dict) -> dict:
     font = pick(d.get("font"), fnt["choices"], "font.choices") if fnt else "ccc"
 
     top_style, split_extra = None, {}
-    if f.get("layout") == "split":  # Split Screen: stil gornje polovine
+    if f.get("layout") in VISUAL_LAYOUTS:  # Split Screen / Dynamic: stil vizuala, pravi vizuali, linkovi
         top_style = d.get("top_style") or "dark"
         if top_style not in ("dark", "light"):
             raise ValueError("Top half style must be Dark or Light.")
@@ -229,6 +243,10 @@ def validate(d: dict) -> dict:
         if bad:
             raise ValueError(f"That's not a full link: {bad[0][:60]} — paste the full link (copy it from the address bar)")
         split_extra = {"top_style": top_style, "web": web, "links": links[:20]}
+    if f.get("layout") == "dynamic":
+        # Zvučni efekti (PLAN §29.2): podrazumevano uključeni; klijent može da ih isključi u Style Menu-ju
+        sv = d.get("sfx", "on")
+        split_extra["sfx"] = "off" if sv is False or str(sv).strip().lower() in ("off", "no", "false", "0") else "on"
 
     color = None
     if d.get("color"):

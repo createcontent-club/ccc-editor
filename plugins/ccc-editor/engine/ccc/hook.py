@@ -1,6 +1,6 @@
 """Text hook — tekst unosi klijent PRE editovanja, stil bira u upitniku.
 
-Zajednička pravila (svi stilovi): prvo slovo veliko, nestaje naglo na rezu oko 3.4 s; pozicija je izbor
+Zajednička pravila (svi stilovi): prvo slovo veliko, nestaje na kraju prve rečenice (1.6 do 4 s, principles.md 72), na rezu kad je blizu; pozicija je izbor
 klijenta — ispod titla (podrazumevano) ili iznad glave — uz prelaz na drugu ako izabrana nema mesta;
 predugačak hook se prijavljuje.
 Stilovi (izgled je u remotion/src/components/Hook.tsx):
@@ -36,8 +36,34 @@ STYLES = {
 GAP = 36                         # razmak hook ↔ titl / hook ↔ teme
 HOOK_SMALL = 0.85                # hook iznad glave bez mesta u punoj veličini se smanjuje (Remotion: hook.scale)
 SAFE_TOP, SAFE_BOTTOM = 220, 1540  # IG/TikTok UI zone (px na 1920)
-END_DEFAULT = 3.44               # referenca: hook nestaje naglo na 3.44 s
+END_DEFAULT = 3.44               # referenca: hook nestaje naglo na 3.44 s (kad prva rečenica ne da kraj)
 END_WINDOW = (3.0, 4.0)          # …ako u ovom prozoru postoji rez, hook nestaje baš na njemu
+END_MIN, END_MAX = 1.6, 4.0      # principles.md 72: hook traje koliko prva rečenica / tvrdnja (reference: medijana 2.8 s)
+END_SNAP = 0.4                   # kraj hooka se lepi za jump cut ovoliko blizu (promena kadra u istom frejmu)
+
+
+def first_claim_end(p: dict) -> float | None:
+    """Kraj prve rečenice (ili tvrdnje do zareza) u vremenu gotovog videa, iz titlova (principles.md 72).
+    Rečenica: poslednja reč sa . ? ! u [END_MIN, END_MAX]; inače granica zareza u [END_WINDOW]; inače None."""
+    words = {w["id"]: (w.get("text") or "") for w in p.get("words") or []}
+    caps = p.get("captions") or []
+    ends: list[tuple[float, str]] = []
+    for c in caps:
+        for i, wid in enumerate(c.get("words") or []):
+            t = words.get(wid, "").strip()
+            if not t or t[-1] not in ".?!,;:":
+                continue
+            wt = c.get("wt") or []
+            # kraj reči: početak sledeće reči u titlu, ili kraj titla
+            e = wt[i + 1]["start"] if i + 1 < len(wt) else c["end"]
+            ends.append((float(e), t[-1]))
+    for e, ch in ends:
+        if ch in ".?!" and END_MIN <= e <= END_MAX:
+            return e
+        if ch in ".?!" and e > END_MAX:
+            break
+    clause = [e for e, ch in ends if END_WINDOW[0] <= e <= END_WINDOW[1]]
+    return max(clause) if clause else None
 
 
 def _font(st: dict, fid: str | None = None) -> tuple[ImageFont.FreeTypeFont, float]:
@@ -199,8 +225,14 @@ def build(p: dict, text: str, style: str = "box", color: str | None = None, plac
     for g in p["segments"][:-1]:
         f += g["vFrames"]
         cuts.append(f / fps)
-    in_window = [c for c in cuts if END_WINDOW[0] <= c <= END_WINDOW[1]]
-    end = min(in_window, key=lambda c: abs(c - END_DEFAULT)) if in_window else round(END_DEFAULT * fps) / fps
+    claim = first_claim_end(p)
+    if claim is not None:
+        # kraj prve rečenice; jump cut u blizini → hook nestaje na rezu (promena kadriranja u istom frejmu)
+        near = [c for c in cuts if abs(c - claim) <= END_SNAP and END_MIN <= c <= END_MAX + END_SNAP]
+        end = min(near, key=lambda c: abs(c - claim)) if near else round(claim * fps) / fps
+    else:
+        in_window = [c for c in cuts if END_WINDOW[0] <= c <= END_WINDOW[1]]
+        end = min(in_window, key=lambda c: abs(c - END_DEFAULT)) if in_window else round(END_DEFAULT * fps) / fps
     text = sentence_case(text.strip())
     # "|" je samo znak za prelom u Stacked stilu; u ostalim stilovima bi se video na ekranu ("How to grow | without")
     # — npr. kad klijent sa Stacked pređe na Box (QA 0.8.0). Novi redovi i višestruki razmaci → jedan razmak.
@@ -220,6 +252,9 @@ def build(p: dict, text: str, style: str = "box", color: str | None = None, plac
     if placement == "line":  # Split Screen: centar hooka na liniji podele; titlovi tu kreću posle hooka
         line = (p.get("layout") or {}).get("line", 960)
         y = line - height / 2
+        if style == "stack" and len(lines) == 2:
+            # Stacked: spoj gornjeg i donjeg reda tačno na liniji podele (Petar 22.11., dyn-meta s01), ne centar bloka
+            y = line - (extra["heights"][0] - extra["overlap"] / 2)
         where = "na liniji podele"
         if y < SAFE_TOP or y + height > SAFE_BOTTOM:
             where = "NEMA MESTA — hook je predugačak"

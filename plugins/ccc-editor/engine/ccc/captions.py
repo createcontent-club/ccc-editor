@@ -6,7 +6,7 @@ Izmereno na referenci:
   - titl se pojavljuje na početku prve reči i nestaje na kraju poslednje (između titlova
     ostaju prazni frejmovi ako govornik ćuti);
   - centar titla je 0.095 × visina lica ispod brade.
-Stil i animacija (Inter SemiBold 58 px, meka senka, fade+blur ulaz ~4 frejma, trenutan izlaz)
+Stil i animacija (Inter SemiBold 67 px (58 +15%, 26.11.), meka senka, fade+blur ulaz ~4 frejma, trenutan izlaz)
 su u remotion/src/components/Captions.tsx.
 """
 from __future__ import annotations
@@ -22,18 +22,18 @@ from .project import ROOT
 
 # Stilovi titlova (izgled je u remotion/src/components/Captions.tsx). Pravila podele po stilu:
 STYLES = {
-    # Stil 1 "Clean" — po referenci: Inter SemiBold 58 px, meka senka, blur-in.
-    "clean": {"max_words": 4, "max_chars": 16, "target": 13, "half_h": 36},
+    # Stil 1 "Clean" — po referenci: Inter SemiBold 67 px (58 +15%, 26.11.), meka senka, blur-in.
+    "clean": {"max_words": 4, "max_chars": 16, "target": 13, "half_h": 39},
     # Stil 2 "Karaoke" — isti izgled kao Stil 1, samo druga animacija (pop + aktivna reč žuta).
-    "karaoke": {"max_words": 4, "max_chars": 16, "target": 13, "half_h": 36},
+    "karaoke": {"max_words": 4, "max_chars": 16, "target": 13, "half_h": 39},
     # Stil 4 "Minimal Contrast" — isti tekst, jedna glavna reč u Inter Bold, ostalo Inter Light.
-    "minimal": {"max_words": 4, "max_chars": 16, "target": 13, "half_h": 36},
+    "minimal": {"max_words": 4, "max_chars": 16, "target": 13, "half_h": 39},
     # Stil 3 "Box Fill" — isti tekst na crnom boksu (85%); reči se pune 20% → 100% dok se izgovaraju; tvrd prelaz.
     # Boks je viši od reda teksta (padding 16/18 px) → veća polovina visine za hook/proveru.
-    "box": {"max_words": 4, "max_chars": 16, "target": 13, "half_h": 54},
+    "box": {"max_words": 4, "max_chars": 16, "target": 13, "half_h": 56},
 }
 BREAK_AFTER = (",", ".", "?", "!", ":", ";", "—")
-BELOW_CHIN = 0.30   # × visina lica: centar titla ispod brade (referenca 0.095 → tvoja korekcija: dalje od brade)
+BELOW_CHIN = 0.25   # × visina lica: centar titla ispod brade (referenca 0.095 → korekcija: dalje; 27.11. forbes 00:16: "za nijansu bliže", 0.30 → 0.25)
 
 
 def half_h(p: dict) -> int:
@@ -156,6 +156,40 @@ def _key_for(c: list[dict], shown: list, overrides: dict) -> int:
     return key_word([d for _, d in shown])
 
 
+CAP_MIN = 0.3          # s: kraći titl samo bljesne i ne može da se pročita (revizija 24.11.: "and you're" 0.16 s)
+MERGE_EXTRA_CHARS = 6  # spojen titl sme biti malo duži od max_chars (bolje duži red nego nečitljiv bljesak)
+
+
+def _merge_flashes(chunks: list[list[dict]], st: dict) -> list[list[dict]]:
+    """Titl koji bi trajao < CAP_MIN (do početka sledećeg) spaja se sa susednim, ako zajedno ostanu kratki;
+    nikad preko reza ili promene scene (`_newline`)."""
+    def chars(ws):
+        return len(" ".join(display(w["text"]) for w in ws))
+
+    def dur(i):
+        end = chunks[i + 1][0]["o_start"] if i + 1 < len(chunks) else chunks[i][-1]["o_end"]
+        return end - chunks[i][0]["o_start"]
+
+    limit = st["max_chars"] + MERGE_EXTRA_CHARS
+    changed = True
+    while changed:
+        changed = False
+        for i in range(len(chunks)):
+            if dur(i) >= CAP_MIN:
+                continue
+            nxt = i + 1 < len(chunks) and not chunks[i + 1][0].get("_newline") and chars(chunks[i] + chunks[i + 1]) <= limit
+            prv = i > 0 and not chunks[i][0].get("_newline") and chars(chunks[i - 1] + chunks[i]) <= limit
+            if nxt and (not prv or chars(chunks[i + 1]) <= chars(chunks[i - 1])):
+                chunks[i:i + 2] = [chunks[i] + chunks[i + 1]]
+            elif prv:
+                chunks[i - 1:i + 1] = [chunks[i - 1] + chunks[i]]
+            else:
+                continue
+            changed = True
+            break
+    return chunks
+
+
 def build(p: dict, voice_runs: list[tuple[float, float]], style: str = "clean") -> list[dict]:
     st = STYLES[style]
     removed = {w for r in p["removed"] for w in r["words"]}
@@ -174,8 +208,15 @@ def build(p: dict, voice_runs: list[tuple[float, float]], style: str = "clean") 
     for a, b in zip(kept, kept[1:]):
         if b["u"] != a["u"]:
             b["_newline"] = True
+    if (p.get("layout") or {}).get("type") == "dynamic" and (p.get("visuals") or {}).get("items"):
+        from .dynamic import breaks  # promena scene → nov titl (titl ne skače sa mesta na mesto usred reda)
+        cut = breaks(p)
+        for w in kept[1:]:
+            if w["id"] in cut:
+                w["_newline"] = True
+    chunks = _merge_flashes(chunk(kept, st), st)
     caps = []
-    for c in chunk(kept, st):
+    for c in chunks:
         shown = [(w, display(w["text"])) for w in c]
         shown = [(w, d) for w, d in shown if d]
         caps.append({"text": " ".join(d for _, d in shown), "words": [w["id"] for w in c],
@@ -314,13 +355,18 @@ def split_place(p: dict) -> None:
         if lo <= hi:
             crop = min(crop, hi)
     lay["cropY"] = int(max(0, min(1920 - half, round(crop))))
-    p["captionY"] = line
+    if lay.get("type") == "dynamic" and "split" in ((p.get("reframe") or {}).get("modes") or []):
+        # horizontalan izvor: scena 2 koristi poseban kadar (video-split.mp4) sa govornikom u donjoj polovini
+        lay["cropY"] = 1920 - half
+        lay["splitVideo"] = p["media"]["video"].rsplit("/", 1)[0] + "/video-split.mp4"
+    if lay.get("type") == "split":  # Dynamic: captionY ostaje pravilo 0.24 (scena 1), titl scene 2 je na liniji
+        p["captionY"] = line
 
 
-def to_output_y(p: dict, y: float) -> float:
-    """y u izvornom kadru → y na ekranu (Split Screen pomera govornika u donju polovinu)."""
+def to_output_y(p: dict, y: float, scene: int | None = None) -> float:
+    """y u izvornom kadru → y na ekranu (Split Screen i scena 2 Dynamic-a pomeraju govornika u donju polovinu)."""
     lay = p.get("layout") or {}
-    if lay.get("type") == "split":
+    if lay.get("type") == "split" or (lay.get("type") == "dynamic" and scene == 2):
         return y - lay.get("cropY", 0) + lay["line"]
     return y
 

@@ -6,7 +6,13 @@ import {CAPTION_FONT, useFontSpec} from '../style';
 const easeOutCubic = (p: number) => 1 - Math.pow(1 - p, 3);
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
-const rowStyle = (y: number): React.CSSProperties => ({
+/** boxed = crna providna podloga iza titla (scene preko celog ekrana, Petar 22.11.: titl se čita na bilo kojoj pozadini). */
+const rowStyle = (y: number, boxed = false): React.CSSProperties => (boxed ? {
+  // vodoravno centriranje bez transform-a (stil titla sam postavlja transform: translateY(-50%) scale(…))
+  position: 'absolute', top: y, left: 0, right: 0, marginLeft: 'auto', marginRight: 'auto', width: 'max-content',
+  transform: 'translateY(-50%)', textAlign: 'center', whiteSpace: 'nowrap',
+  lineHeight: 1, background: 'rgba(0,0,0,0.58)', padding: '14px 26px 16px', borderRadius: 18,
+} : {
   position: 'absolute',
   top: y,
   left: 0,
@@ -16,17 +22,18 @@ const rowStyle = (y: number): React.CSSProperties => ({
   whiteSpace: 'nowrap',
   lineHeight: 1,
 });
+const BoxedCtx = React.createContext(false);
 
 /**
  * STIL 1 "Clean" — po referenci (references/captions/, prvih 5 s), izmereno frejm po frejm:
- *  Inter SemiBold 58 px, tracking -45, beli, bez interpunkcije i naglasaka, meka senka;
+ *  Inter SemiBold 64 px (bilo 58, +15% 26.11., pa -5% 27.11.), tracking -45, beli, bez interpunkcije i naglasaka, meka senka;
  *  ULAZ fade + blur ~4 frejma (25% → 80% → 95% → 100%), bez pomeranja; IZLAZ trenutan.
  */
 /** Izgled svih titlova (Stil 1, odobren). Kontura (stroke) se na titlovima NIKAD ne koristi. */
 const CAPTION_LOOK: React.CSSProperties = {
   fontFamily: CAPTION_FONT,
   fontWeight: 600,
-  fontSize: 58,
+  fontSize: 64, // 58 × 1.15 × 0.95: Petar 26.11. +15% (test-24-10), 27.11. "za nijansu manji" (-5%, forbes)
   letterSpacing: '-0.045em', // tracking -45
   color: '#FFFFFF',
   textShadow: '0 4px 12px rgba(0,0,0,0.5), 0 1px 3px rgba(0,0,0,0.35)',
@@ -42,7 +49,7 @@ const Clean: React.FC<{chunk: CaptionChunk; t: number; y: number}> = ({chunk, t,
   return (
     <div
       style={{
-        ...rowStyle(y),
+        ...rowStyle(y, React.useContext(BoxedCtx)),
         ...look,
         opacity: 0.3 + 0.7 * e,
         filter: blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : undefined,
@@ -81,7 +88,7 @@ const Karaoke: React.FC<{chunk: CaptionChunk; t: number; y: number; fps: number;
   return (
     <div
       style={{
-        ...rowStyle(y),
+        ...rowStyle(y, React.useContext(BoxedCtx)),
         ...look,
         transform: `translateY(-50%) scale(${enter})`,
       }}
@@ -101,6 +108,9 @@ const Karaoke: React.FC<{chunk: CaptionChunk; t: number; y: number; fps: number;
               display: 'inline-block',
               margin: '0 0.15em', // razmak = obična razmaknica + mesta za "pop" aktivne reči
               color: on ? accent : '#FFFFFF',
+              // aktivna reč u boji brenda preko kože/tople pozadine se gubi (revizija 24.11.): gušća meka senka tik uz
+              // slova samo dok je reč u boji (nije kontura: bez stroke-a, samo tamni oreol)
+              ...(on ? {textShadow: '0 0 3px rgba(0,0,0,0.7), 0 0 10px rgba(0,0,0,0.55), 0 4px 12px rgba(0,0,0,0.5)'} : {}),
               transform: `scale(${pop})`,
             }}
           >
@@ -117,7 +127,8 @@ const Karaoke: React.FC<{chunk: CaptionChunk; t: number; y: number; fps: number;
  *  85% neprozirnosti; neizgovorene reči su na 20% neprozirnosti, a reči se "pune" do 100% jedna po
  *  jedna tačno kad su izgovorene (i ostaju pune); BEZ animacije pojavljivanja — tvrd prelaz između titlova.
  */
-const BOX_BG = 'rgba(0, 0, 0, 0.85)';
+// 0.85 → 0.72 → 0.62 (Petar 27.11., forbes v4: crna podloga pretamna, pa "još malo svetlije"; svuda gde se box koristi; principles.md 102)
+const BOX_BG = 'rgba(0, 0, 0, 0.62)';
 const DIM = 0.2;
 const BoxFill: React.FC<{chunk: CaptionChunk; t: number; y: number; fps: number}> = ({chunk, t, y, fps}) => {
   const look = useLook();
@@ -164,7 +175,7 @@ const Minimal: React.FC<{chunk: CaptionChunk; t: number; y: number}> = ({chunk, 
   return (
     <div
       style={{
-        ...rowStyle(y),
+        ...rowStyle(y, React.useContext(BoxedCtx)),
         ...look,
         opacity: 0.3 + 0.7 * e,
         filter: blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : undefined,
@@ -180,13 +191,14 @@ const Minimal: React.FC<{chunk: CaptionChunk; t: number; y: number}> = ({chunk, 
   );
 };
 
-export const Captions: React.FC<{captions: CaptionChunk[]; y: number; style?: CaptionStyle; accent?: string; from?: number; srcFps?: number}> = ({
+export const Captions: React.FC<{captions: CaptionChunk[]; y: number; style?: CaptionStyle; accent?: string; from?: number; srcFps?: number; own?: number}> = ({
   captions,
   y,
   style = 'clean',
   accent = DEFAULT_ACCENT,
   from = 0,
   srcFps,
+  own,
 }) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -196,8 +208,12 @@ export const Captions: React.FC<{captions: CaptionChunk[]; y: number; style?: Ca
   if (!found) return null;
   // Titl koji je počeo dok je hook bio na ekranu ulazi u trenutku kad hook nestane (sa animacijom ulaska).
   const chunk = from > 0 && found.start < from ? {...found, start: from} : found;
+  if ((chunk as any).hide) return null;  // principles.md 73: pun ekran sa UI-jem/stranicom/grafikom bez titla
+  if (chunk.y != null && chunk.y < 0 && !own) return null;  // Dynamic scena 4: titl crta scena (prati element)
+  y = own ?? chunk.y ?? y; // Dynamic Edit: svaki titl nosi poziciju svoje scene
   return (
     <AbsoluteFill>
+      <BoxedCtx.Provider value={Boolean((chunk as any).boxed) && style !== 'box'}>
       {style === 'karaoke' ? (
         <Karaoke chunk={chunk} t={t} y={y} fps={srcFps ?? fps} accent={accent} />
       ) : style === 'box' ? (
@@ -207,6 +223,7 @@ export const Captions: React.FC<{captions: CaptionChunk[]; y: number; style?: Ca
       ) : (
         <Clean chunk={chunk} t={t} y={y} />
       )}
+      </BoxedCtx.Provider>
     </AbsoluteFill>
   );
 };

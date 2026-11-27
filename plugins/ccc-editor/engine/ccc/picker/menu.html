@@ -194,8 +194,15 @@ async function setupChooser(fmts) {
     const q = C.questions[i];
     box.innerHTML = `<h3>${esc(q.q)}</h3><p class="hint">${esc(q.hint)}</p>
       <div class="yn"><button type="button" data-a="yes">Yes</button><button type="button" data-a="no">No</button></div>`;
-    box.querySelector('[data-a="yes"]').onclick = () => result("split-screen");
-    box.querySelector('[data-a="no"]').onclick = () => (i + 1 < C.questions.length ? ask(i + 1) : result("basic"));
+    // cilj odgovora: "q:<id>" = sledeće pitanje, inače format (nedostupan format → Split Screen); stari help.json bez
+    // yes/no radi kao ranije (da → Split, ne → sledeće pitanje ili Basic)
+    const go = (to, dflt) => {
+      to = to || dflt;
+      if (to.startsWith("q:")) { const j = C.questions.findIndex(x => x.id === to.slice(2)); return j >= 0 ? ask(j) : result("basic"); }
+      return result(ready.includes(to) ? to : "split-screen");
+    };
+    box.querySelector('[data-a="yes"]').onclick = () => go(q.yes, "split-screen");
+    box.querySelector('[data-a="no"]').onclick = () => go(q.no, i + 1 < C.questions.length ? "q:" + C.questions[i + 1].id : "basic");
     box.querySelector('[data-a="yes"]').focus();
   };
   btn.onclick = () => {

@@ -2,6 +2,8 @@ import React from 'react';
 import {CalculateMetadataFunction, Composition} from 'remotion';
 import {CccEdit, segmentFrames} from './CccEdit';
 import type {EditProps} from './types';
+import {DynamicMock} from './DynamicMock';
+import type {MockProps} from './DynamicMock';
 
 // fpsMult: render sa više frejmova od izvora (npr. 25 → 50) da animacije budu glatke; svaki frejm snimka se
 // prikazuje više puta, a sve što je u sekundama (titlovi, hook, vizuali) koristi pun broj frejmova.
@@ -47,5 +49,9 @@ export const RemotionRoot: React.FC = () => (
       defaultProps={editDefaults} calculateMetadata={metadata} />
     <Composition id="CccTest" component={CccEdit} width={1080} height={1920} fps={30} durationInFrames={1}
       defaultProps={testProps} calculateMetadata={metadata} />
+    {/* Dynamic Edit faza 1: probni kadrovi scena (tools/dynamic_mock.py), samo razvoj */}
+    <Composition id="DynamicMock" component={DynamicMock} width={1080} height={1920} fps={30} durationInFrames={1}
+      defaultProps={{...editDefaults, scene: 1, stage: {style: 'dark', accent: '#FFE600', items: []}} as MockProps}
+      calculateMetadata={metadata as any} />
   </>
 );

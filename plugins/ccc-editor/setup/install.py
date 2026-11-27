@@ -70,7 +70,9 @@ MODELS = {
 }
 WHISPER = {"repo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo", "revision": "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
            "model.bin": (1617884929, "e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da")}
-REMOTION_FILES = ["package.json", "package-lock.json", ".npmrc", "tsconfig.json", "remotion.config.ts"]
+# probe.mjs: geometrijska provera (engine/ccc/geometry.py) se pokreće iz HOME/remotion — bez njega provera nikad ne radi
+# kod klijenta (revizija 24.11.); node traži @remotion/* pakete od mesta fajla, pa mora biti pored node_modules
+REMOTION_FILES = ["package.json", "package-lock.json", ".npmrc", "tsconfig.json", "remotion.config.ts", "probe.mjs"]
 GB = 1024 ** 3
 
 
@@ -432,7 +434,7 @@ def missing_parts(home: Path) -> list[str]:
     if not whisper_ok(home / "tools" / "models" / "whisper" / "large-v3-turbo"):
         out.append("speech model")
     rem = home / "remotion"
-    if not (rem / "node_modules" / "remotion").exists() or not (rem / "src").exists():
+    if not (rem / "node_modules" / "remotion").exists() or not (rem / "src").exists() or not (rem / "probe.mjs").exists():
         out.append("video engine")
     if not any((rem / "node_modules" / ".remotion").glob("chrome-headless-shell*")):
         out.append("render browser")

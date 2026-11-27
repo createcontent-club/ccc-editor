@@ -1,5 +1,6 @@
 import React from 'react';
 import {Img, staticFile} from 'remotion';
+import {MOTION} from '../motion';
 import * as Ph from '@phosphor-icons/react';
 import {
   W, H, Pal, Rect, St, Skin, ease, T, txt, RED, rgba, ui, abs, POP, Caret, arrivals, slotY, countAt, fmtNum, ReplyText, UserBubble,
@@ -147,7 +148,10 @@ export const listApp = (c: ListSpec): Skin => ({
           display: 'flex', alignItems: 'center', paddingLeft: 14, gap: 12, ...ui(700, 14, p.mut)}}>
           {c.cols.map((col) => <span key={col.key} style={{width: col.w, flex: col.w ? 'none' : 1, textAlign: col.right ? 'right' : 'left'}}>{col.label ?? col.key}</span>)}
         </div>
-        <div style={{position: 'absolute', left: 214, top: L_TOP, width: 670, height: 7 * L_ROW, background: p.card}} />
+        {/* komponenta (fit): panel prati redove i ima svoje zaobljeno dno, ne nastavlja se prazan do ivice okvira
+            (geometrijska proba 22.11., principles.md 71) */}
+        <div style={{position: 'absolute', left: 214, top: L_TOP, width: 670, background: p.card,
+          height: st.comp ? Math.max(L_ROW, slotY(rows, rows.length, L_ROW)) : 7 * L_ROW, borderRadius: st.comp ? '0 0 10px 10px' : 0}} />
         {rows.map((x, idx) => {
           const r = x.r ?? {};
           const y = L_TOP + slotY(rows, idx, L_ROW);
@@ -155,7 +159,7 @@ export const listApp = (c: ListSpec): Skin => ({
           const bad = r.tone === 'bad', good = r.tone === 'good';
           return (
             <div key={x.i} style={{position: 'absolute', left: 214, top: y, width: 670, height: L_ROW, display: 'flex', alignItems: 'center', gap: 12, paddingLeft: 14, boxSizing: 'border-box',
-              borderBottom: `1px solid ${p.line}`, opacity: x.k, transform: `translateY(${(1 - x.k) * -14}px)`,
+              borderBottom: `1px solid ${p.line}`, opacity: x.k, transform: `translateY(${(1 - x.k) * (st.comp ? 0 : MOTION.dy)}px)`,
               background: fresh > 0 ? rgba(st.acc, 0.14 * fresh) : good ? rgba(st.acc, 0.1) : undefined, boxShadow: good ? `inset 4px 0 0 ${st.acc}` : bad ? `inset 4px 0 0 ${RED}` : undefined}}>
               {c.cols.map((col) => {
                 const v = txt(r[col.key]);
@@ -238,7 +242,7 @@ export const dashApp = (c: DashSpec): Skin => ({
           const ebad = e.tone === 'bad';
           return (
             <div key={x.i} style={{position: 'absolute', left: 214, top: y, width: 660, height: DR, display: 'flex', alignItems: 'center', gap: 18, paddingLeft: 10, boxSizing: 'border-box',
-              borderBottom: `1px solid ${p.line}`, opacity: x.k, transform: `translateY(${(1 - x.k) * -14}px)`, background: fresh > 0 ? rgba(c.accent, 0.1 * fresh) : undefined}}>
+              borderBottom: `1px solid ${p.line}`, opacity: x.k, transform: `translateY(${(1 - x.k) * (st.comp ? 0 : MOTION.dy)}px)`, background: fresh > 0 ? rgba(c.accent, 0.1 * fresh) : undefined}}>
               {cols.map((col, j) => <span key={col.key} style={{width: col.w || undefined, flex: col.w ? 'none' : 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                 ...ui(col.bold ? 700 : 500, col.bold ? 19 : 17, col.bold ? (ebad ? RED : p.ink) : p.mut)}}>{txt(e[col.key])}</span>).concat(
                 <span key="chip" style={{padding: '2px 10px', borderRadius: 6, background: ebad ? rgba(RED, 0.14) : rgba(c.accent, 0.18), ...ui(700, 14, ebad ? RED : inkOf(c.accent))}}>{txt(e.status) || c.chip}</span>,

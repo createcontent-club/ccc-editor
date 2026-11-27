@@ -15,7 +15,7 @@ unset PYTHONHOME  # nasleđen PYTHONHOME (Anaconda, stari instaleri) bi pokvario
 if   [ -x "$HOME_DIR/.venv/bin/python" ];         then PY="$HOME_DIR/.venv/bin/python"
 elif [ -x "$HOME_DIR/.venv/Scripts/python.exe" ]; then PY="$HOME_DIR/.venv/Scripts/python.exe"
 else
-  echo "CCC_NOT_INSTALLED: the editor isn't set up on this computer yet — run setup first." >&2
+  echo "CCC_NOT_INSTALLED: the editor isn't set up on this computer yet: run setup first." >&2
   exit 3
 fi
 

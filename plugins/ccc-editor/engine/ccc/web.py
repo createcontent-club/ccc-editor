@@ -24,6 +24,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -133,9 +134,24 @@ def _svg_to_png(svg: Path, out: Path, width: int = 1200, color: str | None = Non
 # ------------------------------------------------------------------ fetch
 def _download(url: str) -> tuple[bytes, str]:
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "image/*,*/*;q=0.8", "Accept-Language": "en-US,en"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        ctype = (r.headers.get("Content-Type") or "").split(";")[0].strip().lower()
-        data = r.read(MAX_BYTES + 1)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            ctype = (r.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            data = r.read(MAX_BYTES + 1)
+    except urllib.error.HTTPError as err:
+        # Wikimedia (24.11., ramp-dyn) vraća 429 svakom HTTP/1.1 klijentu (Python), a HTTP/2 (curl) prolazi;
+        # i drugi CDN-ovi ponekad odbiju Python — isti zahtev još jednom preko curl-a (ima ga i Windows 10+)
+        if err.code not in (403, 429) or not shutil.which("curl"):
+            raise
+        tmp = Path(tempfile.mkdtemp(prefix="ccc-dl-"))
+        try:
+            r2 = subprocess.run(["curl", "-sL", "--fail", "--max-time", "60", "-A", UA, "-H", "Accept: image/*,*/*;q=0.8",
+                                 "-o", str(tmp / "f"), "-w", "%{content_type}", url], capture_output=True, text=True)
+            if r2.returncode != 0 or not (tmp / "f").exists():
+                raise
+            data, ctype = (tmp / "f").read_bytes(), r2.stdout.split(";")[0].strip().lower()
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
     if len(data) > MAX_BYTES:
         raise SystemExit("Fajl je veći od 40 MB — preskočeno.")
     return data, ctype
@@ -261,6 +277,14 @@ def _site_logo_urls(domain: str, brand: str = "") -> list[tuple[str, str]]:
         href = (re.search(r'href=["\']([^"\']+)', tag, re.I) or [None, ""])[1]
         if href and ("apple-touch-icon" in rel or "mask-icon" in rel or (rel.strip() in ("icon", "shortcut icon") and ".svg" in href)):
             out.append((urllib.parse.urljoin(base, html.unescape(href)), f"site ({rel})"))
+    # favicon (png ili /favicon.ico) kao poslednji izvor znaka sajta: čip izvora "favicon + domen" (Petar 22.11., dyn-meta v7 s14)
+    for tag in re.findall(r"<link[^>]+>", page, re.I):
+        rel = (re.search(r'rel=["\']([^"\']+)', tag, re.I) or [None, ""])[1].lower()
+        href = (re.search(r'href=["\']([^"\']+)', tag, re.I) or [None, ""])[1]
+        if href and rel.strip() in ("icon", "shortcut icon") and ".svg" not in href:
+            out.append((urllib.parse.urljoin(base, html.unescape(href)), f"site favicon ({rel})"))
+    if not any("favicon" in s for _, s in out):
+        out.append((urllib.parse.urljoin(base, "favicon.ico"), "site favicon (/favicon.ico)"))
     words = _brand_words(brand) if brand else []
     for tag in re.findall(r"<img[^>]+>", page, re.I):
         # samo slika koja NOSI ime brenda (alt/src) — ne logoi klijenata iz "trusted by" traka
@@ -268,7 +292,7 @@ def _site_logo_urls(domain: str, brand: str = "") -> list[tuple[str, str]]:
             src = (re.search(r'src=["\']([^"\']+)', tag, re.I) or [None, ""])[1]
             if src and not src.startswith("data:"):
                 out.append((urllib.parse.urljoin(base, html.unescape(src)), "site (logo image)"))
-    return out[:4]
+    return out[:5]
 
 
 def _wikimedia_logo_urls(brand: str) -> list[tuple[str, str]]:
@@ -421,7 +445,16 @@ def research_summary(job) -> str:
         got = [n for n, s in src.items() if s.get("client_link") == u]
         lines.append(f"  link klijenta (nivo 1 — iskoristi ga): {u}" + (f" → {', '.join(got)}" if got else " → još nije preuzet"))
     if f.exists():
-        r = json.loads(f.read_text())
+        from .story import research as _load
+        raw = json.loads(f.read_text())
+        r = _load(job)
+        # pogrešan oblik ne sme da prođe ćutke (forbes 26.11.: subject kao tekst, "ideal" umesto "want", bez status/assets)
+        if isinstance(raw.get("subject"), str):
+            lines.append('! subject je tekst — treba objekat {"name", "type", "match", "want", "status", "assets"}')
+        bad = [e.get("name", "?") for e in r.get("entities", []) if not e.get("want") or not e.get("status")]
+        if bad:
+            lines.append(f"! bez want/status: {', '.join(bad)} — svaki entitet: want (footage/photo/logo/…) + status "
+                         "(found/not found/asked client/client file) + assets")
         for e in r.get("entities", []):
             st = e.get("status", "?")
             mark = {"found": "✓", "not found": "✗", "skipped": "·"}.get(st, "?")
@@ -460,7 +493,9 @@ def _label(kind: str, d: dict, key: str, s: dict) -> str:
     fn = str((d.get(key) or {}).get("file") if isinstance(d.get(key), dict) else d.get(key) or "")
     if fn.startswith("web-logo-") and key != "avatar" and kind != "news":
         brand = fn[len("web-logo-"):].rsplit(".", 1)[0].replace("-", " ").strip().title()
-        return f"{(d.get('name') if kind == 'logo' else '') or brand} logo"
+        nm = d.get('name') if kind == 'logo' else ''
+        nm = nm.get('text') if isinstance(nm, dict) else nm  # name: {text, at} (principles.md 110)
+        return f"{nm or brand} logo"
     if key == "avatar":
         return f"{d.get('name') or 'author'} profile photo"
     if key == "logo" and kind == "news":

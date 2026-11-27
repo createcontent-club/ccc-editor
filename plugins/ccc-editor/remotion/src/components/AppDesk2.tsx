@@ -493,6 +493,14 @@ const google: Skin = {
   pal: {light: light('#FFFFFF', '#202124', '#4D5156', '#DADCE0', '#F1F3F4'), dark: light('#202124', '#E8EAED', '#BDC1C6', '#3C4043', '#303134')},
   base: () => ({x: 430, y: 300, s: 1.35}),
   anchors: (st) => {
+    if (st.d.screen === 'home') {
+      // samo pretraga (Petar 27.11., forbes 0:55): početna strana — logo, polje, upit se kuca, predlozi ispod polja
+      const n = Math.min(5, (st.d.suggest ?? []).length);
+      const a: Record<string, Rect> = {window: {x: 0, y: 0, w: W, h: H}, logo: {x: 300, y: 96, w: 300, h: 96},
+        search: {x: 130, y: 226, w: 640, h: 64}, input: {x: 130, y: 226, w: 640, h: 64}, suggest: {x: 130, y: 290, w: 640, h: n * 54 + 12}};
+      for (let i = 0; i < n; i++) a[`sug${i}`] = {x: 130, y: 296 + i * 54, w: 640, h: 54};
+      return a;
+    }
     const ov = st.d.overview ? 1 : 0;
     const a: Record<string, Rect> = {window: {x: 0, y: 0, w: W, h: H}, search: {x: 150, y: 54, w: 600, h: 50}, input: {x: 150, y: 54, w: 600, h: 50},
       overview: {x: 150, y: G_TOP - 18, w: 660, h: 150}, results: {x: 150, y: G_TOP + ov * 160, w: 660, h: 300}};
@@ -501,7 +509,42 @@ const google: Skin = {
   },
   Body: ({st, a}) => {
     const p = st.pal, d = st.d, t = st.t;
-    const q = st.typed || (st.typing ? '' : txt(d.input) || txt(d.query));
+    // upit se ne vidi pre nego što se otkuca (Petar 27.11., forbes v2 00:53): do početka kucanja polje je prazno
+    const T0 = d.input ? T(d.input, 0.4) : 0;
+    const q = !d.input ? txt(d.query) : t < T0 ? '' : st.typed || (st.typing ? '' : txt(d.input));
+    if (d.screen === 'home') {
+      const sug: any[] = (d.suggest ?? []).slice(0, 5);
+      // predlozi stižu kad je upit otkucan (ili na svoju reč), jedan za drugim; izabrani se istakne na reč
+      const typedEnd = d.input ? T0 + Math.min(1.5, Math.max(0.5, txt(d.input).length * 0.05)) : 0.3;  // kao typedAt
+      const open = sug.length ? ease(t, typedEnd + 0.05, 0.3) : 0;
+      return (
+        <>
+          <div style={{...abs(a.logo), display: 'flex', justifyContent: 'center', alignItems: 'center'}}><GLogo size={84} /></div>
+          <div style={abs({...a.search, h: a.search.h + (a.suggest.h - 6) * open}, {borderRadius: open > 0.02 ? 28 : 32, background: p.card,
+            boxShadow: `0 2px 10px rgba(32,33,36,${0.22 + 0.06 * open})`, border: `1px solid ${p.line}`})} />
+          <div style={{...abs(a.search), display: 'flex', alignItems: 'center', paddingLeft: 24, gap: 16}}>
+            <Ph.MagnifyingGlass size={26} color={p.mut} />
+            <span style={{...ui(400, 26, q ? p.ink : p.mut), flex: 1, whiteSpace: 'nowrap', overflow: 'hidden'}}>{q || (st.typing ? '' : 'Search Google or type a URL')}<Caret st={st} size={26} color={p.ink} /></span>
+            <Ph.Microphone size={26} color="#4285F4" weight="fill" style={{marginRight: 22}} />
+          </div>
+          {open > 0.02 ? <div style={{position: 'absolute', left: a.search.x + 20, top: a.search.y + a.search.h, width: a.search.w - 40, borderTop: `1px solid ${p.line}`, opacity: open}} /> : null}
+          {sug.map((x, i) => {
+            const r = a[`sug${i}`];
+            const at = typeof x?.atT === 'number' ? x.atT : typedEnd + 0.1 + i * 0.09;
+            const k = ease(t, at, 0.3);
+            const pick = x?.pick || x?.tone === 'good';
+            const hk = pick ? ease(t, typeof x?.pickT === 'number' ? x.pickT : at + 0.6, 0.35) : 0;
+            return (
+              <div key={i} style={{...abs(r), display: 'flex', alignItems: 'center', gap: 18, paddingLeft: 24, opacity: k, transform: `translateY(${(1 - k) * 8}px)`,
+                background: hk > 0 ? rgba('#1A73E8', 0.1 * hk) : undefined}}>
+                <Ph.MagnifyingGlass size={22} color={p.mut} />
+                <span style={{...ui(hk > 0.5 ? 600 : 400, 24, p.ink), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>{txt(x)}</span>
+              </div>
+            );
+          })}
+        </>
+      );
+    }
     const res: any[] = d.results ?? [];
     const ov = d.overview;
     const ovT = ov ? T(ov, 0.6) : 1e9;

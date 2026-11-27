@@ -115,7 +115,25 @@ def run(job, p: dict, timeout: float = 1800, open_browser: bool = True,
             except (OSError, ValueError, KeyError, TypeError):
                 return (p.get("source") or {}).get("duration")
 
+        def _trusted(self, post: bool) -> bool:
+            """Samo naša stranica (revizija 24.11.): Host mora biti naša lokalna adresa (DNS rebinding: tuđi domen koji
+            pokazuje na 127.0.0.1), a POST sme samo sa naše stranice (Origin/Sec-Fetch-Site: CSRF sa otvorene tuđe
+            stranice ne sme da briše ili šalje fajlove). Bez Origin-a (curl, samotest) POST je dozvoljen."""
+            port = self.server.server_address[1]
+            ok_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+            if (self.headers.get("Host") or "").lower() not in ok_hosts:
+                return False
+            if self.headers.get("Sec-Fetch-Site", "").lower() == "cross-site":
+                return False
+            if post:
+                origin = (self.headers.get("Origin") or "").lower()
+                if origin and origin not in {f"http://{h}" for h in ok_hosts}:
+                    return False
+            return True
+
         def do_GET(self):
+            if not self._trusted(False):
+                return self._send(403, b"forbidden", "text/plain")
             seen.set()
             path = self.path.split("?", 1)[0]
             if path == "/api/ui":
@@ -169,6 +187,11 @@ def run(job, p: dict, timeout: float = 1800, open_browser: bool = True,
             self._send(404, b"not found", "text/plain")
 
         def do_POST(self):
+            if not self._trusted(True):
+                n = int(self.headers.get("Content-Length", 0) or 0)
+                if 0 < n <= 1 << 20:
+                    self.rfile.read(n)
+                return self._send(403, b"forbidden", "text/plain")
             path, _, query = self.path.partition("?")
             if path == "/api/ui":  # {"key": "tour_format", "value": true}
                 try:
@@ -224,7 +247,7 @@ def run(job, p: dict, timeout: float = 1800, open_browser: bool = True,
             try:
                 data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
                 result.update(formats.validate(data))
-                if formats.get(data.get("format"))["layout"] == "split":  # fajlovi + napomene klijenta
+                if formats.get(data.get("format"))["layout"] in formats.VISUAL_LAYOUTS:  # fajlovi + napomene klijenta
                     d = job.dir / "assets"
                     result["assets"] = [{"file": Path(str(x.get("file", ""))).name, "note": str(x.get("note") or "")[:300]}
                                         for x in data.get("assets") or [] if (d / Path(str(x.get("file", ""))).name).is_file()]

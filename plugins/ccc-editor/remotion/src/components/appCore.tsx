@@ -1,13 +1,23 @@
 import React from 'react';
 import {Easing, interpolate} from 'remotion';
 import {UI_FONT} from '../style';
+import {enterK} from '../motion';
 
 /**
  * Zajedničko jezgro App UI kita (AppUI.tsx = moment + slojevi; AppPhone.tsx / AppDesk.tsx = skinovi faze 1).
  * Skin = osnova aplikacije + "sidra" (imenovani delovi u dizajn koordinatama) na koja ciljaju kursor, kamera i meni.
  */
 
-export type P = {d: any; t: number; dur: number; acc: string; dark: boolean; height: number};
+/** safeTop = px pozornice ispod gornje IG/TikTok UI zone (pozornica na vrhu ekrana: 240; Dynamic scena 3: 0). */
+/** fit (PLAN §28): ceo element bez sečenja, uz donju ivicu (titl/linija): 'component' = samo deo UI-ja o kome se govori
+ *  (lebdeća kartica), 'device' = ceo telefon/prozor. Bez fit-a: stari kadar kamere (Split Screen). */
+export type P = {d: any; t: number; dur: number; acc: string; dark: boolean; height: number; safeTop?: number; fit?: 'component' | 'device';
+  /** center = sredina slobodnog prostora (split); group = element + titl kao grupa u sredini ekrana (scena 4) */
+  fitAlign?: 'center' | 'group'; bare?: boolean;
+  /** okolina u boji UI-ja: bez zaobljenja i senke okvira, UI i okolina su jedna celina (Petar 22.11. v8 s12) */
+  seamless?: string};
+/** Scena 4: gde je dno elementa u ovom frejmu (titl ga prati); postavlja AppMoment, čita titl scene 4 u istom renderu. */
+export const fitReport = {bottom: -1, stageTop: -1};
 export type Rect = {x: number; y: number; w: number; h: number};
 export type Pal = {bg: string; rail: string; card: string; line: string; ink: string; mut: string; bubble: string; menu: string};
 
@@ -60,11 +70,19 @@ export const fmtNum = (n: number, like: any): string => {
   const pre = /^\s*([$€£])/.exec(s)?.[1] ?? '';
   const dec = /\.(\d+)/.exec(s.replace(/[kKmM].*$/, ''))?.[1]?.length ?? 0;
   if (/[kKmM]\s*$/.test(s)) return pre + fmtIG(n);
-  return pre + n.toLocaleString('en-US', {minimumFractionDigits: dec, maximumFractionDigits: dec});
+  const post = /%\s*$/.test(s) ? '%' : '';  // "2.1%" ostaje procenat (dyn-meta: uvidi o konkurenciji su gubili %)
+  return pre + n.toLocaleString('en-US', {minimumFractionDigits: dec, maximumFractionDigits: dec}) + post;
 };
 
 // ------------------------------------------------------------------ stanje u trenutku t
 export type St = {
+  bare?: boolean;
+  /** fit 'component': crta se samo deo o kome se govori (bez zaglavlja i ostatka ekrana oko njega) */
+  comp?: boolean;
+  /** samo prozor radnje (soloRect): Body crta samo njega */
+  solo?: boolean;
+  /** tema pozornice oko komponente (naša pozadina): kartice bez sopstvene podloge prate nju */
+  stageDark?: boolean;
   t: number; d: any; acc: string; dark: boolean; pal: Pal; app: string;
   typed: string; typing: boolean; caret: boolean; sendP: number; sent: string; tabs: any[]; activeTab: number;
   menuK?: number;  // 0→1 dok je meni otvoren (osnova ispod se povlači — bez krhotina teksta oko menija)
@@ -78,6 +96,9 @@ export type Skin = {
   size?: {w: number; h: number};       // dizajn veličina (podrazumevano 900 × 600)
   base?: (st: St, a: Record<string, Rect>) => {x: number; y: number; s: number};  // početni kadar
   maxZoom?: number;
+  /** U splitu (komponenta): radnja se dešava u JEDNOM prozoru aplikacije (nacrt mejla, dijalog) → prikazuje se samo taj
+   *  prozor, bez ostatka aplikacije i bez okvira oko njega (principles.md 109); vraća pravougaonik kadra u ovom trenutku. */
+  soloRect?: (st: St, a: Record<string, Rect>) => Rect | null;
   chrome?: boolean;                     // false = skin sam crta gornju traku (bez semafora)
   autoZoom?: (st: St, a: Record<string, Rect>) => {to: string; T: number; scale?: number}[];  // kad plan ne zada zoom
 };
@@ -99,10 +120,11 @@ export const typedAt = (inp: any, t: number) => {
 export const arrivals = (rows: any[], t: number) => {
   const withT = rows.map((r, i) => ({r, i, T: typeof r?.atT === 'number' ? r.atT : -1}));
   const visible = withT.filter((x) => x.T < 0 || t >= x.T - 0.05);
-  // stigli (sa at) na vrh, najnoviji prvi; stari (bez at) ispod, svojim redom
-  const fresh = visible.filter((x) => x.T >= 0).sort((a, b) => b.T - a.T);
+  // Redosled čitanja (Petar 22.11., dyn-meta v7 s04; sistem pokreta, motion.ts): ono što je već bilo gore, a svaki novi red
+  // ulazi ISPOD prethodnog, redom kojim stižu. (Ranije: najnoviji na vrh, kao iOS — gledalac je čitao naopako.)
+  const fresh = visible.filter((x) => x.T >= 0).sort((a, b) => a.T - b.T);
   const old = visible.filter((x) => x.T < 0);
-  return [...fresh, ...old].map((x) => ({...x, k: x.T < 0 ? 1 : ease(t, x.T - 0.05, 0.45)}));
+  return [...old, ...fresh].map((x) => ({...x, k: x.T < 0 ? 1 : enterK(t, x.T - 0.05)}));
 };
 /** Glatka pozicija reda: koliko je redova (koji su već ušli) iznad njega — klizi, ne skače. */
 export const slotY = (list: {T: number; k: number}[], idx: number, rowH: number) => {

@@ -27,6 +27,32 @@ is_root() {  # this version, or another installed version of the editor (right a
   [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; }
 is_data() { case "$1" in "$DATA" | '${CLAUDE_PLUGIN_DATA}') return 0 ;; esac; return 1; }
 
+# Preuzimanja (fetch/shot/clip/logo): auto-odobrenje samo za obične javne adrese (revizija 24.11.). Stranica sa ubačenim
+# instrukcijama bi mogla da navede Claude-a da pozove adresu sa delom transkripta u sebi (dugačak upit), ili lokalnu
+# mrežu klijenta. Takve adrese NISU zabranjene, samo traže "Allow?" kao svaka druga komanda.
+net_ok() {
+  local rest="$1" u host q
+  case "$rest" in fetch\ * | shot\ * | clip\ * | logo\ * | research\ *) ;; *) return 0 ;; esac
+  case "$rest" in *file:* | *ftp:* | *data:* | *javascript:*) return 1 ;; esac
+  for u in $(printf '%s' "$rest" | grep -oE 'https?://[^" ]+'); do
+    [ "${#u}" -le 300 ] || return 1
+    q="${u#*\?}"; [ "$q" = "$u" ] || [ "${#q}" -le 150 ] || return 1
+    host="${u#*://}"; host="${host%%/*}"; host="${host%%\?*}"
+    case "$host" in *@*) return 1 ;; esac
+    host="${host%%:*}"; host="$(printf '%s' "$host" | tr 'A-Z' 'a-z')"
+    case "$host" in localhost | *.localhost | *.local | *.internal | 0.0.0.0 | '['* | '') return 1 ;; esac
+    [[ "$host" =~ ^[0-9.]+$ ]] && return 1
+  done
+  local d
+  d="$(printf '%s' "$rest" | sed -nE 's/.*--domain[ =]"?([^" ]+)"?.*/\1/p')"
+  if [ -n "$d" ]; then
+    d="$(printf '%s' "$d" | tr 'A-Z' 'a-z')"; d="${d#*://}"; d="${d%%/*}"
+    case "$d" in localhost | *.localhost | *.local | *.internal | *@* | '') return 1 ;; esac
+    [[ "$d" =~ ^[0-9.:]+$ ]] && return 1
+  fi
+  return 0
+}
+
 tool="$(field tool_name)"
 if [ "$tool" = "Bash" ]; then
   cmd="$(unesc "$(field command)")" || exit 0
@@ -36,6 +62,7 @@ if [ "$tool" = "Bash" ]; then
   if [[ "$cmd" =~ $re_ccc ]]; then
     data="${BASH_REMATCH[1]}"; root="${BASH_REMATCH[2]}"; rest="${BASH_REMATCH[4]}"
     case "$rest" in *';'* | *'&'* | *'|'* | *'`'* | *'<'* | *'>'* | *'$('*) exit 0 ;; esac
+    net_ok "$rest" || exit 0  # neobična adresa u komandi za preuzimanje → klijent odobrava sam ("Allow?")
     is_data "$data" && is_root "$root" && allow "CCC Editor command"
   elif [[ "$cmd" =~ $re_setup ]]; then
     is_root "${BASH_REMATCH[1]}" && is_data "${BASH_REMATCH[2]}" && allow "CCC Editor setup"

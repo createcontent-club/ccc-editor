@@ -22,6 +22,7 @@ from pathlib import Path
 # Vrste momenata. Delovi unutar momenta mogu imati "at": "<id reči>" — pojavljuju se TAČNO kad se ta reč izgovori
 # (engine pretvara u "atT" = sekunde od početka momenta). Bez "at" delovi se ravnomerno pojavljuju.
 KINDS = {
+    "talk": {"required": [], "optional": []},  # Dynamic Edit: scena 1 bez kartice (samo govornik); nema ga u Split-u
     "stat": {"required": ["value"], "optional": ["label", "sub", "at", "ring", "of", "tone", "source", "file"]},  # file = lice/logo kome broj pripada
     "week": {"required": ["value"], "optional": ["label", "per", "days", "sub", "at"]},
     "steps": {"required": ["items"], "optional": ["active", "title", "total", "icon"]},  # items: tekst ili {"text","at"}; active -1 = uvod (framework), n = svi otkriveni
@@ -33,13 +34,27 @@ KINDS = {
     "filter": {"required": ["label"], "optional": ["total", "keep", "at", "sub", "icon"]},
     "headline": {"required": ["words"], "optional": ["accent", "sub", "tone"]},  # words: fraze ili {"text","at"}
     "notify": {"required": ["items"], "optional": []},                         # {"icon" | "file", "title","body","at","time"}
-    "key": {"required": ["line1"], "optional": ["icon", "line2"]},
+    "key": {"required": ["line1"], "optional": ["icon", "line2", "layout"]},  # layout: stack (podrazumevano) | row (ikonica levo)
     "search": {"required": ["logo"], "optional": ["query", "meter", "placeholder"]},  # logo {"file"}, query {"text","at"}, meter {"value","label","used","at","tone"}
     "resource": {"required": ["title"], "optional": ["sub", "badge", "badgeAt", "icon", "rows", "kicker", "at"]},  # CTA resurs (izveštaj/vodič) kao predmet
-    "comment": {"required": ["text"], "optional": ["user", "reply", "at", "platform", "author", "typing"]},  # typing: CTA — ključna reč se kuca u Instagram polje
+    "comment": {"required": ["text"], "optional": ["user", "reply", "at", "platform", "author", "typing", "look", "avatar"]},  # look: field (CTA polje, podrazumevano) | card  # typing: CTA — ključna reč se kuca u Instagram polje
+    # KIT DOKAZA (faza 2, principles.md 74, 80): mali pravi dokazi, staju i ispod titla (Dynamic scena 1). Brojevi istiniti.
+    "reels": {"required": ["items"], "optional": ["layout"]},   # items [{file, views ("190K" ili [{value, at}, {value, at}]), label, at}] 1–6; layout row|grid
+    "igheader": {"required": ["handle"], "optional": ["avatar", "followers", "posts", "following", "verified", "at"]},  # avatar {"file"}; followers "438K" ili {value, at}
+    "payments": {"required": ["items"], "optional": []},       # items [{amount: "$15,470", status, at}] 1–4 (Stripe, detalji zamućeni)
+    "follow": {"required": [], "optional": ["name", "avatar", "avatars", "domain", "handle", "verified", "at", "platform", "sub"]},  # avatar(s) {"file"}; at = reč "follow"; BEZ name = native dugme Follow (CTA, principles.md 99), platform instagram|tiktok
+    # drugi talas kita (PLAN §29.9)
+    "balance": {"required": ["value"], "optional": ["label", "avatar", "name", "at", "from"]},  # "$140,000" broji na reč; label "Balance · Last Month"
+    "profiles": {"required": ["items"], "optional": ["mode"]},  # items [{handle, avatar, followers, at}] 2–6; mode cuts (jedan po jedan) | list
+    "outliers": {"required": ["outliers"], "optional": ["items"]},  # items [{file, views}] ≤ 9 (mreža 3×3); outliers [{index, label "4x", at}]
+    "calendar": {"required": ["slots"], "optional": ["days"]},  # slots [{day "Mon", start "11am", end "1pm", title, empty, tone, color, at}]
+    "define": {"required": ["term", "text"], "optional": ["highlight"]},  # rečnik: pojam + definicija, highlight [{text, at}] plavo
+    "audience": {"required": ["total"], "optional": ["lit", "media"]},  # piramida ljudi (3–36); lit [{n, tone good|bad, only, at}]; media {"file"}
+    "hire": {"required": ["role"], "optional": ["sub", "avatar", "button", "at"]},  # kartica uloge sa dugmetom "Hire" (at = reč)
+    "pill": {"required": ["text"], "optional": ["icon", "look", "at"]},  # naziv funkcije kao u aplikaciji | look: status (status alata)
     "logo": {"required": [], "optional": ["file", "name", "sub", "logos", "title", "at"]},      # pravi logo(i) sa interneta
-    "screenshot": {"required": ["file"], "optional": ["focus", "highlight", "device", "zoomAt", "url", "marks", "stamp"]},  # marks: [{"text","at","redact"}] iz ccc shot --mark; stamp {text, at, tone}
-    "news": {"required": ["headline", "outlet"], "optional": ["logo", "image", "date", "highlight", "at"]},
+    "screenshot": {"required": ["file"], "optional": ["focus", "highlight", "device", "zoomAt", "url", "marks", "stamp", "tour"]},  # tour: virtuelna kamera [{mark|rect|all, at}]  # marks: [{"text","at","redact"}] iz ccc shot --mark; stamp {text, at, tone}
+    "news": {"required": ["headline", "outlet"], "optional": ["logo", "image", "date", "highlight", "at", "layout"]},
     "photo": {"required": ["file"], "optional": ["name", "sub", "at", "focus"]},   # prava fotografija (osoba/proizvod/mesto)
     "post": {"required": ["platform", "text"], "optional": ["name", "handle", "avatar", "time", "title", "community",
                                                              "headline", "verified", "likes", "comments", "reposts",
@@ -79,11 +94,15 @@ KINDS = {
                                                "screen", "handle", "name", "bio", "avatar", "verified", "posts", "followers",
                                                "following", "grid", "follow", "button", "own", "story", "category", "link",
                                                "metric", "chart", "rows", "period", "dates", "threads", "requests",
+                                               # faza V2 (22. nov 2026): instagram stories / story / reel / dm
+                                               "stories", "spotlight", "post", "postName", "postAvatar", "media", "segments",
+                                               "current", "sticker", "viewers", "replays", "sheet", "keyword", "messages",
+                                               "status", "views", "likesText", "shares",
                                                "notifications", "date", "time", "wallpaper", "emails", "count", "compose",
                                                "nodes", "run", "file", "url", "marks", "scroll",
                                                # faza 2: gemini / perplexity / midjourney / slack / calendar / stripe·shopify / google
                                                "sources", "images", "generate", "upscale", "channel", "channels", "messages",
-                                               "events", "month", "label", "counter", "payments", "overview", "results", "query",
+                                               "events", "month", "label", "counter", "payments", "overview", "results", "query", "suggest",
                                                # faza 3: terminal / cursor·vscode / canva / capcut / ads / ytstudio / tiktok
                                                "lines", "code", "add", "files", "project", "elements", "background", "variants",
                                                "cuts", "captions", "caption", "media", "length", "campaigns", "metrics", "videos",
@@ -91,6 +110,8 @@ KINDS = {
                                                # faza B: custom (bilo koji alat)
                                                "brand", "type", "columns"]},
     "posts": {"required": ["items"], "optional": []},
+    "climb": {"required": ["steps"], "optional": ["base", "top"]},  # stepenice od pravih slika: base {file, label}, steps [{file, label, at}] 2–3, top {text, at} (principles.md 100)
+    "montage": {"required": ["items"], "optional": ["title", "per"]},  # brza montaža pravih rezultata: 3–8 slika/klipova, 0.2–0.6 s po kadru (reference E.9)
     "spotlight": {"required": ["file"], "optional": ["title", "logo", "start", "fx"]},  # fx: {"type": "vanish", "at"} — slika zaigra i izbledi (preokret "ne postoji")  # hook: tema velika + naslov + logo na reč   # 2–3 objave jedna preko druge: post podaci ili {"file","at"}
     "video": {"required": ["file"], "optional": ["note", "caption", "start"]},   # start = s u klipu odakle kreće
 }
@@ -100,7 +121,8 @@ ICONS = ["clock", "calendar", "chart", "trending", "money", "users", "user", "me
          "bell", "handshake", "inbox", "play", "comment", "crown", "flame", "ban", "hourglass", "shield", "folder", "question"]
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 VIDEO_EXT = {".mp4", ".mov", ".m4v", ".webm"}
-MIN_LEN, MAX_LEN = 1.2, 4.0   # s — kraći se odbija; duži dobija upozorenje (gledalac mora stalno da dobija nešto novo)
+TEMPLATE_KINDS = ("steps", "flow", "versus", "chart", "checklist", "chat", "filter", "headline", "notify", "key", "stat", "week", "search", "logo", "comment", "resource", "pillars", "trend", "ranking", "date")  # šabloni bez sopstvenog snimka
+MIN_LEN, MAX_LEN = 0.8, 4.0   # s — kraći se odbija (principles.md 74, d22: tipično 0.8 s); duži dobija upozorenje
 STYLES = ["dark", "light"]
 
 
@@ -119,6 +141,20 @@ def _out_time(p: dict, t: float) -> float | None:
             return acc
         acc += s["srcEnd"] - s["srcStart"]
     return None
+
+
+def kept_words(p: dict) -> list[tuple[str, str, float]]:
+    """(id, tekst, vreme u gotovom videu) zadržanih reči, redom — iz transkripta i reza, NE iz titlova: titlovi nastaju
+    tek u build-u, pa su planer i Dynamic provere na prvom planu novog projekta bile slepe (revizija 24.11.)."""
+    removed = {w for r in p.get("removed", []) for w in r["words"]}
+    out = []
+    for w in p.get("words") or []:
+        if w["id"] in removed or not p.get("segments"):
+            continue
+        t = _out_time(p, w["start"])
+        if t is not None:
+            out.append((w["id"], w.get("text", ""), round(t, 3)))
+    return out
 
 
 def total(p: dict) -> float:
@@ -182,12 +218,20 @@ def timeline(p: dict) -> tuple[list[dict], list[str]]:
                                         f"({it['start']:.2f}–{it['end']:.2f}s)")
                     else:
                         node["atT"] = round(max(0.0, bt - it["start"]), 3)
+                        miss = _beat_mismatch(node, w, order, words) if it["kind"] in BEAT_LABEL_KINDS else None
+                        if miss:
+                            notes.append(f"moment '{it['kind']}' od {it['start']:.2f}s: {where} '{miss[0]}' se pojavljuje na "
+                                         f"'{miss[1]}', a ta reč se ne čuje tu — 'at' mora biti reč koju deo prikazuje "
+                                         f"(principles.md 101)")
                 for k, v in node.items():
                     beats(v, f"{where}.{k}")
             elif isinstance(node, list):
                 for j, v in enumerate(node):
                     beats(v, f"{where}[{j}]")
         beats(it["data"], "data")
+        even = _even_reveals(it, order, words)
+        if even:
+            notes.append(even)
     if out:
         out[0]["notes"] = notes
     if not out and end_all > 0:
@@ -197,6 +241,64 @@ def timeline(p: dict) -> tuple[list[dict], list[str]]:
 
 FILLER = {"the", "a", "an", "your", "my", "our", "so", "and", "but", "or", "to", "of", "in", "on", "it", "this",
           "that", "we", "you", "i", "is", "are", "what's", "what", "how", "why", "who"}
+
+
+BEAT_LABEL_KINDS = {"steps", "checklist", "headline", "flow", "versus", "climb"}  # natpisi koji ponavljaju izgovoreno (ne poruke/obaveštenja)
+
+
+LIST_GAP = 0.55   # s: najmanji razmak između otvaranja dva reda liste (Petar 27.11., forbes 00:50)
+EVEN_KINDS = {"checklist", "steps", "flow", "climb", "ranking", "pillars"}
+
+
+def _even_reveals(it: dict, order: list, words: dict) -> str | None:
+    """Lista se otvara ravnomernim ritmom (principles.md 105): redovi koje govornik NE imenuje (ilustracija: "look at all
+    the categories") se raspoređuju ravnomerno od prvog do poslednjeg takta; imenovani ostaju na svojoj reči, samo se
+    razdvoje na bar LIST_GAP (forbes 00:50: prva dva reda su se otvorila 0.2 s jedan za drugim, treći tek posle 1 s)."""
+    if it["kind"] not in EVEN_KINDS:
+        return None
+    rows = [x for x in (it.get("data") or {}).get("items") or [] if isinstance(x, dict) and isinstance(x.get("atT"), (int, float))]
+    if len(rows) < 2:
+        return None
+    dur = it["end"] - it["start"]
+    ts = [r["atT"] for r in rows]
+    named = [bool(r.get("at")) and _beat_mismatch(r, r["at"], order, words) is None and isinstance(r.get("text"), str)
+             and any(_stem(t) for t in r["text"].split()) for r in rows]
+    new = list(ts)
+    if not any(named):
+        span = max(ts[-1] - ts[0], LIST_GAP * (len(ts) - 1))
+        end = min(ts[0] + span, max(ts[0], dur - 0.45))
+        step = (end - ts[0]) / (len(ts) - 1)
+        new = [round(ts[0] + i * step, 3) for i in range(len(ts))]
+    else:
+        for i in range(1, len(new)):
+            new[i] = round(min(max(new[i], new[i - 1] + LIST_GAP), max(new[i - 1], dur - 0.45)), 3)
+    if all(abs(a - b) < 0.02 for a, b in zip(ts, new)):
+        return None
+    for r, t in zip(rows, new):
+        r["atT"] = t
+    return (f"moment '{it['kind']}' od {it['start']:.2f}s: redovi liste ravnomerno ({', '.join(f'{t:.2f}' for t in new)} s "
+            f"umesto {', '.join(f'{t:.2f}' for t in ts)}) (principles.md 105)")
+
+
+def _stem(s: str) -> str:
+    s = re.sub(r"[^a-z0-9]", "", s.lower())
+    return s[:4]
+
+
+def _beat_mismatch(node: dict, w: str, order: list, words: dict) -> tuple[str, str] | None:
+    """Tekst dela (npr. ime koraka) mora da se čuje oko svoje reči 'at' (test-24-10 00:29: "Lead gen" je stavljen na
+    "two", pa je ime stajalo zamućeno dok ga govornik pokazuje). Gleda reč pre i 4 posle; samo kratki natpisi (≤ 4 reči)."""
+    tx = node.get("text")
+    if not isinstance(tx, str):
+        return None
+    toks = [_stem(t) for t in tx.split() if t.lower() not in FILLER and _stem(t)]
+    if not toks or len(tx.split()) > 4 or any(ch.isdigit() for ch in tx):
+        return None
+    i = order.index(w) if w in order else -1
+    if i < 0:
+        return None
+    near = {_stem(words[x]["text"]) for x in order[max(0, i - 1): i + 5]}
+    return None if any(t in near for t in toks) else (tx, words[w]["text"])
 
 
 def warnings(items: list[dict]) -> list[str]:
@@ -236,6 +338,29 @@ def warnings(items: list[dict]) -> list[str]:
         if dur > MAX_LEN and dur - last > 2.5 and not moving:  # snimak se sam kreće
             out.append(f"moment '{it['kind']}' od {it['start']:.2f}s traje {dur:.1f}s, a poslednja promena je posle "
                        f"{last:.1f}s — {dur - last:.1f}s bez ičeg novog; podeli ga ili dodaj takt")
+        elif not moving and it["kind"] in TEMPLATE_KINDS:
+            # Nikad mirno duže od 2 s (principles.md 63): šablon se sam blago pokreće posle ~2 s bez takta, ali rupa
+            # između taktova duža od 3 s znači da priča stoji — novi takt na reč (deo, oznaka, vrednost) je bolji.
+            ts = sorted({0.8, *[x for x in alltimes if 0 < x < dur], dur})
+            gap = max((b - a, a) for a, b in zip(ts, ts[1:]))
+            if gap[0] > 2.5:
+                out.append(f"moment '{it['kind']}' od {it['start']:.2f}s: {gap[0]:.1f}s bez novog takta (od "
+                           f"{it['start'] + gap[1]:.1f}s) — ništa ne sme da stoji mirno > 2 s (principles.md 63): takt na reč "
+                           "u toj rupi (sledeći deo, oznaka, vrednost, sub) ili podeli moment")
+        # Redosled čitanja (principles.md 70): delovi jedne liste ulaze redom kojim se čitaju (gore → dole, levo → desno),
+        # novi red ispod prethodnog; takt koji ide unazad znači da će gledalac čitati naopako.
+        def order(n, path=""):
+            if isinstance(n, dict):
+                for k2, v in n.items():
+                    order(v, k2)
+            elif isinstance(n, list):
+                ts2 = [x.get("atT") for x in n if isinstance(x, dict) and isinstance(x.get("atT"), (int, float))]
+                if any(b < a - 0.05 for a, b in zip(ts2, ts2[1:])):
+                    out.append(f"moment '{it['kind']}' od {it['start']:.2f}s: delovi liste '{path}' ulaze van redosleda "
+                               "čitanja (principles.md 70): poređaj ih redom kojim se izgovaraju (prvi gore/levo)")
+                for v in n:
+                    order(v, path)
+        order(it["data"])
         # Tekst koji gledalac mora da PROČITA (naslov vesti, objava): ~3.5 reči/s + ulaz.
         body = it["data"].get("headline") if it["kind"] == "news" else it["data"].get("text") if it["kind"] == "post" else None
         if isinstance(body, str):
@@ -269,10 +394,14 @@ def warnings(items: list[dict]) -> list[str]:
                            f"pročita — neka uđe na početku fraze ili produži moment")
     # Nikad prazan kadar (recenzija ai-actor-0 v1, s15): u šablonima čiji se SVI delovi pojavljuju na reč, prvi deo
     # mora doći odmah — inače gornja polovina stoji prazna dok se ne izgovori.
-    TIMED = ("flow", "notify", "headline", "comment", "chat")  # filter: natpis i mreža ulaze odmah
+    # Naslov NE puni kadar (Petar 24.11., humanoid-dyn 00:32 i 00:40, principles.md 97): sam natpis "Brands outside
+    # China" 4 s je poluprazna scena — i sa naslovom, prvi pravi deo (strana, stavka, korak) mora doći odmah.
+    TIMED = ("flow", "notify", "headline", "comment", "chat", "versus", "steps", "pillars", "faceoff", "checklist")  # p6-split 24.11.: versus je stajao prazan 2 s  # filter: natpis i mreža ulaze odmah
     for it in items:
-        if it["kind"] not in TIMED and not (it["kind"] == "checklist" and not it["data"].get("title")):
+        if it["kind"] not in TIMED:
             continue
+        if it["kind"] == "steps" and (it["data"].get("active") or 0) < len(it["data"].get("items") or []):
+            continue  # uvod i aktivan korak: okvir/kartica je tu od prvog frejma, na reč se samo izoštri ime (101)
         ts = []
 
         def walk_a(n):
@@ -289,7 +418,8 @@ def warnings(items: list[dict]) -> list[str]:
             ts = [0.0]  # komentar se kuca od početka; odgovor na reč
         if ts and min(ts) > EMPTY_MAX:
             out.append(f"'{it['kind']}' od {it['start']:.2f}s: prvi deo se pojavljuje tek posle {min(ts):.1f}s — gornja polovina je "
-                       "prazna; prvi deo na prvu reč momenta ili kreni moment kasnije (nikad prazan kadar)")
+                       "prazna ili poluprazna (sam naslov ne puni kadar); prvi deo na prvu reč momenta, kreni moment kasnije, "
+                       "ili dok se čeka pokaži ono o čemu se govori (logoi firmi, slika) — nikad poluprazan kadar (principles.md 97)")
     # Scena (vlasnik, transformer v1 s08: "ne smemo da imamo prazne frejmove duže od pola sekunde"): glumci ulaze na reč i
     # izlaze (exit) — ni na početku ni USRED scene ne sme biti > 0.5 s bez ijednog glumca/oznake na ekranu.
     for it in items:
@@ -326,7 +456,9 @@ def warnings(items: list[dict]) -> list[str]:
                 not str(d.get("file", "")).lower().endswith(tuple(VIDEO_EXT)) and "logo" not in str(d.get("file", "")):
             out.append(f"mediatext od {it['start']:.2f}s traje {it['end'] - it['start']:.1f}s sa jednom slikom — dodaj 1–2 slike "
                        "(more: [{file, at}]) da se smenjuju na reč")
-    if items and items[0]["kind"] in ("headline", "key", "stat"):
+    # Dynamic: prvi vizual nije otvaranje kad video počinje govornikom (scena 1) ili kasnije u videu
+    dyn_open_talk = bool(items) and items[0].get("scene") is not None and (items[0]["scene"] == 1 or items[0]["start"] > 0.5)
+    if items and items[0]["kind"] in ("headline", "key", "stat") and not dyn_open_talk:
         out.append(f"prvi moment je '{items[0]['kind']}' — otvaranje mora pokazati pravu temu videa "
                    f"(video, spotlight, faceoff, photo ili scene — principles.md 30–34), ne naslov/broj")
     for it in items:
@@ -351,6 +483,9 @@ def validate_plan(plan: dict, job) -> list[str]:
         return ["plan mora imati listu 'items' sa bar jednim momentom"]
     for i, it in enumerate(items, 1):
         k = it.get("kind")
+        if k == "talk" and job is not None and (job.load().get("layout") or {}).get("type") != "dynamic":
+            errs.append(f"moment {i}: talk (samo govornik) postoji samo u Dynamic Edit-u")
+            continue
         if k not in KINDS:
             errs.append(f"moment {i}: nepoznata vrsta '{k}' (postoje: {', '.join(KINDS)})")
             continue
@@ -457,6 +592,18 @@ def validate_plan(plan: dict, job) -> list[str]:
                     errs.append(f"moment {i}: '{f}' nije slika ({m.get('error') or m['kind']})")
             if k == "logo" and not d.get("file") and not d.get("logos"):
                 errs.append(f"moment {i} (logo): potreban je data.file ili data.logos")
+        if k == "screenshot" and d.get("tour") is not None:
+            tour = d["tour"]
+            names = {str(m.get("text", "")).lower() for m in d.get("marks") or [] if isinstance(m, dict)}
+            if not isinstance(tour, list) or not (2 <= len(tour) <= 6):
+                errs.append(f"moment {i} (screenshot tour): 2 do 6 tačaka [{{mark|rect|all, at}}]")
+            else:
+                for x in tour:
+                    if not isinstance(x, dict) or not x.get("at"):
+                        errs.append(f"moment {i} (tour): svaka tačka ima 'at' (reč koja imenuje deo ekrana)"); continue
+                    if not (x.get("all") or isinstance(x.get("rect"), dict) or str(x.get("mark", "")).lower() in names):
+                        errs.append(f"moment {i} (tour): tačka mora biti 'all': true, 'rect' {{x,y,w,h}} ili 'mark' iz marks "
+                                    "(ccc shot … --mark \"<tekst>\")")
         if k == "screenshot":
             hl = d.get("highlight") if isinstance(d.get("highlight"), dict) else {}
             if any(key in hl for key in ("x", "y", "w", "h")) or d.get("focus"):
@@ -521,6 +668,17 @@ def validate_plan(plan: dict, job) -> list[str]:
                     errs.append(f"moment {i} (mediatext): '{x.get('file')}' ({mm['w']}×{mm['h']}) bi bio isečen u uskom okviru"
                                 + (" — na slici su 2+ lica (kolaž)" if fc else " — nema lica za centriranje")
                                 + "; izaberi oblik prema slici (spotlight/photo/image ceo) ili drugu sliku")
+        if k == "montage":
+            from .assets import nfc, prepare
+            man = prepare(job)
+            its = d.get("items") or []
+            if not (3 <= len(its) <= 8):
+                errs.append(f"moment {i} (montage): 3 do 8 kadrova (pravi rezultati: objave, brojke, snimci)")
+            for x in its:
+                if not isinstance(x, dict) or not x.get("file"):
+                    errs.append(f"moment {i} (montage): svaki kadar je {{\"file\", \"at\"?}}"); continue
+                if (man.get(nfc(x["file"])) or {}).get("kind") not in ("image", "video"):
+                    errs.append(f"moment {i} (montage): '{x['file']}' ne postoji ili nije slika/snimak")
         if k == "posts":
             from .assets import nfc, prepare
             man = prepare(job)
@@ -581,6 +739,8 @@ def publish_assets(job, items: list[dict]) -> None:
                     if x:
                         mk["rect"] = {k2: round(v * f) for k2, v in x["rect"].items()}
                         mk["lines"] = [{k2: round(v * f) for k2, v in q.items()} for q in x.get("lines") or []] or [mk["rect"]]
+                        if isinstance(x.get("block"), dict):  # rečenica oko oznake: redovi koji ostaju puni (principles.md 96)
+                            mk["block"] = {k2: (round(v * f) if k2 in ("x", "y", "w", "h", "lh") else v) for k2, v in x["block"].items()}
         if not m or m["kind"] == "error":
             return None
         for key in ("ready", "last"):
@@ -596,6 +756,14 @@ def publish_assets(job, items: list[dict]) -> None:
         for key in ("edge", "edgeUniform", "edgeSides", "dark", "face"):  # način prikaza (pun/stapanje/prozor), tamni logo → beo
             if key in m:
                 node[key] = m[key]
+        hl_rect = node.get("focus") if isinstance(node.get("focus"), dict) else None
+        if hl_rect and m.get("ready") and "dimBg" not in node:  # isticanje: boja pozadine oko istaknutog dela
+            from .assets import around_color
+            c = around_color(assets_dir(job) / "_ready" / m["ready"], hl_rect)
+            if c:
+                node["dimBg"] = c
+            else:
+                node["lift"] = True  # pozadina oko dela nije jednobojna → stranica zamućena, deo izlazi kao kartica
         return m
 
     def walk(n):
@@ -635,18 +803,29 @@ def mark_sweeps(items: list[dict]) -> None:
 
 
 def render_spec(job, p: dict) -> dict | None:
-    """Prop za Remotion (samo Split Screen)."""
-    if (p.get("layout") or {}).get("type") != "split":
+    """Prop za Remotion (Split Screen; Dynamic Edit dobija i scene, karticu i pozornice — dynamic.py)."""
+    kind = (p.get("layout") or {}).get("type")
+    if kind not in ("split", "dynamic"):
         return None
     items, _ = timeline(p)
+    extra = {}
+    if kind == "dynamic":
+        from .dynamic import render_spec as dyn_spec
+        extra = dyn_spec(p, items)
+        items = extra.pop("items")
+    for it in items:  # CTA komentar: polje za unos je podrazumevani izgled (principles.md 80, odluka d16)
+        if it["kind"] == "comment" and not (it.get("data") or {}).get("look"):
+            it["data"]["look"] = "field"
+        if it.get("swap"):  # zamena u istom okviru (principles.md 78): šablon bez izlaza/ulaza, bljesak
+            it["data"]["swap"] = True
     publish_assets(job, items)
     from .captions import DEFAULT_ACCENT
     accent = (p.get("choices") or {}).get("color") or p.get("caption_accent") or DEFAULT_ACCENT
     style = (p.get("choices") or {}).get("top_style") or "dark"
-    if items:
+    if items and items[0]["start"] < 0.5:
         items[0]["data"]["hero"] = True  # otvaranje: veći, bogatiji vizual (TopHalf.tsx)
     mark_sweeps(items)
-    return {"style": style, "accent": accent, "items": items}
+    return {"style": style, "accent": accent, "items": items, **extra}
 
 
 def describe(p: dict, job=None) -> str:
@@ -678,13 +857,21 @@ def describe(p: dict, job=None) -> str:
                     walk(v)
         walk(d)
         what += f"  [taktovi: {', '.join(beats)}s]" if beats else ""
-        lines.append(f"{i:2d}. {it['start']:6.2f}–{it['end']:6.2f}s  {it['kind']:7s} od {it['from']} '{words.get(it['from'], '?')}'  · {what}")
-    story = []
+        sc = f"S{it.get('scene', '?')} " if (p.get("layout") or {}).get("type") == "dynamic" else ""
+        lines.append(f"{i:2d}. {it['start']:6.2f}–{it['end']:6.2f}s  {sc}{it['kind']:7s} od {it['from']} '{words.get(it['from'], '?')}'  · {what}")
+    story, dyn = [], []
+    shown = [it for it in items if it["kind"] != "talk"]  # Dynamic: "talk" nije vizual (samo govornik)
     if job is not None:
         from .story import story_warnings
-        story = story_warnings(job, p, items)
-    return "\n".join(lines + [f"! [must] {x}" for x in problems]
-                     + [f"! [{severity(x)}] {x}" for x in warnings(items)] + [f"! [{story_severity(x)}] {x}" for x in story])
+        opening = items[0] if items and items[0]["kind"] == "talk" else None
+        story = story_warnings(job, p, shown, opening) if shown else []
+    if (p.get("layout") or {}).get("type") == "dynamic":
+        from .dynamic import problems as dyn_problems
+        dyn = [f"! [{sev}] {msg}" for sev, msg in dyn_problems(p, items)]
+    from .planner import report as plan_report  # faza 5: tip videa, ciljni brojevi, okidači, paket klijenta
+    dyn += [f"! [{sev}] {msg}" for sev, msg in plan_report(p, items)]
+    return "\n".join(lines + [f"! [must] {x}" for x in problems] + dyn
+                     + [f"! [{severity(x)}] {x}" for x in warnings(shown)] + [f"! [{story_severity(x)}] {x}" for x in story])
 
 
 # [must] = mora da se popravi pre build-a (čitljivost, tajming, prazan kadar); [aim] = cilj koji zavisi od materijala
@@ -711,7 +898,7 @@ APP_MENU = {  # isto kao MENU_DEFAULT u remotion/src/components/AppUI.tsx (ostal
     "notion": ["Text", "Heading 1", "To-do list", "Table", "Ask AI"],
     "sheets": ["Add-ons", "Macros", "Apps Script"],
 }
-IG_SCREENS = ("profile", "insights", "inbox")
+IG_SCREENS = ("profile", "insights", "inbox", "stories", "story", "reel", "dm")
 APP_ICONS = {"instagram", "gmail", "stripe", "shopify", "calendar", "messages", "whatsapp", "slack", "paypal", "sheets",
              "notion", "openai", "chatgpt", "claude", "webhook", "typeform", "calendly", "hubspot", "zoom", "tiktok", "youtube",
              "linkedin", "x", "discord", "airtable", "schedule", "cron", "code", "filter", "if", "ai", "agent", "email", "mail",
@@ -734,6 +921,14 @@ def _app_anchor_names(app: str, d: dict) -> set[str]:
             return {"header", "period", "metric", "value", "chart", "rows"} | {f"row{j}" for j in range(len(d.get("rows") or []))}
         if sc == "inbox":
             return {"header", "search", "requests", "list", "input"} | {f"row{j}" for j in range(8)}
+        if sc == "stories":
+            return {"header", "tray", "feed", "you"} | {f"story{j}" for j in range(6)}
+        if sc == "story":
+            return {"header", "media", "sticker", "seen", "sheet", "input"}
+        if sc == "reel":
+            return {"media", "rail", "likes", "caption", "center"}
+        if sc == "dm":
+            return {"header", "thread", "input"} | {f"msg{j}" for j in range(8)}
         return {"header", "avatar", "stats", "posts", "followers", "following", "bio", "button", "grid", "profile"} | {f"tile{j}" for j in range(9)}
     if app == "iphone":
         return {"clock", "list"} | {f"n{j}" for j in range(5)}
@@ -754,6 +949,8 @@ def _app_anchor_names(app: str, d: dict) -> set[str]:
     if app in ("stripe", "shopify"):
         return {"window", "sidebar", "metric", "value", "chart", "list"} | {f"row{j}" for j in range(5)}
     if app == "google":
+        if d.get("screen") == "home":  # samo pretraga: logo + polje + predlozi (forbes 0:55)
+            return {"window", "logo", "search", "input", "suggest"} | {f"sug{j}" for j in range(min(5, len(d.get("suggest") or [])))}
         return {"window", "search", "input", "overview", "results"} | {f"res{j}" for j in range(len(d.get("results") or []))}
     if app == "terminal":
         return {"window", "lines", "input", "send", "header"} | {f"line{j}" for j in range(len(d.get("lines") or []))}
@@ -844,6 +1041,22 @@ def _app_errors(i: int, d: dict, job=None) -> list[str]:
                 if not (isinstance(x, dict) and _t(x.get("name")) and _t(x.get("text"))):
                     errs.append(f"moment {i} (app): svaki thread traži name + text")
                     break
+        if sc == "stories" and not (d.get("stories") or []):
+            errs.append(f"moment {i} (app): instagram stories traži stories [{{name, avatar?, seen?, at?}}] — tuđe priče u redu")
+        if sc == "stories" and len(d.get("stories") or []) > 5:
+            errs.append(f"moment {i} (app): red priča prikazuje najviše 5 tuđih priča")
+        if sc == "story" and not (d.get("media") or d.get("sticker") or d.get("viewers") or d.get("sheet")):
+            errs.append(f"moment {i} (app): instagram story traži bar media, sticker, viewers ili sheet — šta se vidi u priči")
+        if sc == "story" and d.get("sheet") and not ((d["sheet"] or {}).get("rows") if isinstance(d["sheet"], dict) else None):
+            errs.append(f"moment {i} (app): story sheet traži rows [{{name, note, at}}] — ko je gledao")
+        if sc == "reel" and not (d.get("media") and (d.get("likes") or d.get("like") or d.get("views"))):
+            errs.append(f"moment {i} (app): instagram reel traži media + likes/like/views — šta se dešava na reelu")
+        if sc == "dm":
+            ms = d.get("messages") or []
+            if not ms or not all(isinstance(m, dict) and _t(m.get("text")) and m.get("from") in ("them", "you") for m in ms):
+                errs.append(f"moment {i} (app): instagram dm traži messages [{{from: them|you, text, at, auto?}}]")
+            if len(ms) > 8:
+                errs.append(f"moment {i} (app): dm prikazuje najviše 8 poruka")
         if sc == "profile" and not _t(d.get("handle")):
             errs.append(f"moment {i} (app): instagram profile traži handle (korisničko ime)")
         if len(d.get("grid") or []) > 9:
@@ -911,6 +1124,10 @@ def _app_errors(i: int, d: dict, job=None) -> list[str]:
             errs.append(f"moment {i} (app): google traži input (upit koji se kuca) ili query")
         if len(d.get("results") or []) > 3:
             errs.append(f"moment {i} (app): google prikazuje najviše 3 rezultata (krupno i čitljivo)")
+        if d.get("screen") not in (None, "home", "results"):
+            errs.append(f"moment {i} (app): google screen je home (samo polje + predlozi) ili results")
+        if len(d.get("suggest") or []) > 5:
+            errs.append(f"moment {i} (app): google prikazuje najviše 5 predloga")
     if app == "terminal":
         ls = d.get("lines") or []
         if not ls and not d.get("input"):
@@ -1090,7 +1307,7 @@ def _story_errors(i: int, k: str, d: dict, job=None) -> list[str]:
     return errs
 
 
-STORY_MUST = ("fokus screenshot-a",)  # priča/smisao je inače [aim]; ovo se ne isporučuje (principles.md 51)
+STORY_MUST = ("fokus screenshot-a", "ikonica je glavni vizual")  # priča/smisao je inače [aim]; ovo se ne isporučuje (principles.md 51)
 
 
 def story_severity(msg: str) -> str:
@@ -1299,6 +1516,55 @@ def _lengths(i: int, kind, d: dict) -> list[str]:
     return out
 
 
+def _merge(base, over):
+    """Duboko spajanje: `over` menja samo ono što navodi (callback: ista kartica, jedna promena stanja)."""
+    if isinstance(base, dict) and isinstance(over, dict):
+        out = dict(base)
+        for k, v in over.items():
+            out[k] = _merge(base.get(k), v)
+        return out
+    return over
+
+
+def expand_callbacks(plan: dict) -> None:
+    """`"callback": "w…"` (principles.md 79, odluka d12): moment je kopija ranijeg momenta koji počinje na toj reči
+    (ista vrsta, scena i podaci); njegov `data` menja samo ono što navodi (npr. upaljen korak, veći broj). Bez novog
+    `at`-a za stare takte: delovi koji su već bili na ekranu su odmah tu (callback, ne ponovno građenje)."""
+    items = plan.get("items") or []
+    by_from = {}
+    for it in items:
+        ref = it.get("callback")
+        if isinstance(ref, str) and ref in by_from:
+            src = by_from[ref]
+            base = json.loads(json.dumps(src.get("data") or {}))
+
+            def strip_at(n):  # stari takti: odmah prisutni (bez ponovnog ulaza na reč iz ranijeg dela videa)
+                if isinstance(n, dict):
+                    n.pop("at", None)
+                    for v in n.values():
+                        strip_at(v)
+                elif isinstance(n, list):
+                    for v in n:
+                        strip_at(v)
+            strip_at(base)
+            new = it.get("data") or {}
+            # broj koji se promenio broji od stare vrednosti ka novoj (ista kartica, novo stanje)
+            if "value" in new and base.get("value") and new["value"] != base["value"]:
+                new = {**new, "from": base["value"]}
+            fb, fn = base.get("followers"), new.get("followers")
+            if fn and fb:
+                vb = fb.get("value") if isinstance(fb, dict) else fb
+                vn = fn.get("value") if isinstance(fn, dict) else fn
+                if vb and vn and vb != vn:
+                    new = {**new, "followers": {**(fn if isinstance(fn, dict) else {"value": fn}), "from": vb}}
+            it["data"] = _merge(base, new)
+            it.setdefault("kind", src.get("kind"))
+            it.setdefault("scene", src.get("scene"))
+            it.setdefault("why", f"callback: ista kartica kao od {ref}")
+            it["callback"] = True
+        by_from[it.get("from")] = it
+
+
 def save_plan(job, p: dict, path: Path) -> None:
     """Proveri oblik plana i sačuvaj ga; vremenske probleme (prekratko, izbačena reč) prikazuje `describe`."""
     try:
@@ -1307,6 +1573,7 @@ def save_plan(job, p: dict, path: Path) -> None:
         raise SystemExit(f"Plan nije sačuvan: fajl {path} ne postoji")
     except json.JSONDecodeError as err:
         raise SystemExit(f"Plan nije sačuvan: neispravan JSON ({err})")
+    expand_callbacks(plan)
     errs = _types(plan) or validate_plan(plan, job)
     if not errs:
         # Probni prolaz na KOPIJI pre čuvanja: plan koji prođe proveru oblika, a ruši timeline/describe, ranije se

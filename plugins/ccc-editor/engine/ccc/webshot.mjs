@@ -216,9 +216,11 @@ if (o.find || o.selector) {
   }
 }
 
-await js(CLEAN);  // iskačući prozori koji su stigli kasnije (newsletter posle par sekundi…)
-await sleep(1500);
-await js(CLEAN);
+if (!o.svg) {  // SVG logo: stranica je naša (samo slika); čišćenje je široku sliku brisalo kao "baner" (figure.ai 24.11.)
+  await js(CLEAN);  // iskačući prozori koji su stigli kasnije (newsletter posle par sekundi…)
+  await sleep(1500);
+  await js(CLEAN);
+}
 await sleep(250);
 if (rect) {  // izmeri ponovo posle čišćenja: uklonjen sloj/zaglavlje pomera stranicu
   const again = await js(MEASURE);
@@ -235,6 +237,42 @@ if (o.marks && o.marks.length && !o.svg) {
     const main = window.__cccFound || null;  // element nađen sa --find/--selector
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const all = []; while (walker.nextNode()) all.push(walker.currentNode);
+    // Rečenica oko oznake (Petar 24.11., humanoid-dyn 00:21, principles.md 96): redovi od prvog do poslednjeg reda
+    // rečenice, preko cele širine kolone pasusa — taj deo ostaje pun, ostatak stranice izbledi na ~20 %.
+    const sentence = (node, idx, len) => {
+      let blk = node.parentElement;
+      while (blk && blk !== document.body && !/^(block|list-item|table-cell|flex|grid)$/.test(getComputedStyle(blk).display)) blk = blk.parentElement;
+      if (!blk) return null;
+      const tw = document.createTreeWalker(blk, NodeFilter.SHOW_TEXT), segs = []; let txt = '';
+      while (tw.nextNode()) { const t = tw.currentNode; segs.push({t, o: txt.length}); txt += t.nodeValue || ''; }
+      const me = segs.find((x) => x.t === node); if (!me) return null;
+      const g0 = me.o + idx, g1 = g0 + len;
+      let a = 0; for (let k = g0 - 1; k > 0; k--) if (/[.!?]/.test(txt[k]) && /\\s/.test(txt[k + 1] || '')) { a = k + 1; break; }
+      while (a < g0 && /\\s/.test(txt[a])) a++;
+      let z = txt.length; for (let k = g1; k < txt.length; k++) if (/[.!?]/.test(txt[k]) && (k + 1 >= txt.length || /\\s/.test(txt[k + 1]))) { z = k + 1; break; }
+      const at = (g) => { let s = segs[0]; for (const x of segs) if (x.o <= g) s = x; return [s.t, Math.min(g - s.o, (s.t.nodeValue || '').length)]; };
+      const rg = document.createRange(); rg.setStart(...at(a)); rg.setEnd(...at(z));
+      const rows = [];
+      for (const q of rg.getClientRects()) {
+        if (q.width < 2 || q.height < 4) continue;
+        const row = rows.find((r) => Math.abs(r.y + r.h / 2 - (q.y + q.height / 2)) < q.height * 0.5);
+        if (row) { const b2 = Math.max(row.y + row.h, q.y + q.height); row.y = Math.min(row.y, q.y); row.h = b2 - row.y; }
+        else rows.push({y: q.y, h: q.height});
+      }
+      if (!rows.length) return null;
+      rows.sort((p, q) => p.y - q.y);
+      // duga rečenica (> 4 reda, ramp-dyn 24.11.: 9 redova) bi u stilu čitanja bila sitna: samo redovi sa oznakom ± 1 red
+      if (rows.length > 4) {
+        const mr = document.createRange(); mr.setStart(...at(g0)); mr.setEnd(...at(g1));
+        const mb = mr.getBoundingClientRect();
+        const hit = rows.map((r, i) => (r.y + r.h > mb.top + 1 && r.y < mb.bottom - 1 ? i : -1)).filter((i) => i >= 0);
+        if (hit.length) rows.splice(0, rows.length, ...rows.slice(Math.max(0, hit[0] - 1), Math.min(rows.length, hit[hit.length - 1] + 2)));
+      }
+      const cs = getComputedStyle(blk), eb = blk.getBoundingClientRect();
+      const x = eb.x + (parseFloat(cs.paddingLeft) || 0), w = eb.width - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+      return {x, y: rows[0].y, w, h: rows[rows.length - 1].y + rows[rows.length - 1].h - rows[0].y, rows: rows.length,
+        lh: Math.min(...rows.map((r) => r.h))};
+    };
     const nodes = main ? [...all.filter((n) => main.contains(n)), ...all.filter((n) => !main.contains(n))] : all;
     for (const m of want) {
       const needle = m.toLowerCase();
@@ -246,7 +284,7 @@ if (o.marks && o.marks.length && !o.svg) {
         const b = r.getBoundingClientRect();
         if (b.width && b.height && b.top >= 0 && b.bottom <= innerHeight) {
           const lines = [...r.getClientRects()].filter((q) => q.width > 2).map((q) => ({x: q.x, y: q.y, w: q.width, h: q.height}));
-          hit = {x: b.x, y: b.y, w: b.width, h: b.height, lines}; break;
+          hit = {x: b.x, y: b.y, w: b.width, h: b.height, lines, block: sentence(n, i, m.length)}; break;
         }
       }
       out.push({text: m, rect: hit});
@@ -267,6 +305,11 @@ if (o.crop && rect && rect.w) {
   clip = {x: Math.max(0, rect.x - pad), y: Math.max(0, rect.y - pad), width: rect.w + pad * 2, height: rect.h + pad * 2, scale: 1};
 }
 if (o.svg) {
+  // slika mora da se učita pre merenja (figure.ai logo 24.11.: SVG bez učitavanja → širina 0 → "Cannot take screenshot")
+  for (let k = 0; k < 30; k++) {
+    if (await js(`(() => { const i = document.querySelector('img'); return !i || (i.complete && i.getBoundingClientRect().width > 0); })()`)) break;
+    await sleep(100);
+  }
   const r = await js(`(() => { const r = document.querySelector('img,svg').getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height}; })()`);
   clip = {...r, scale: 1};
 }
@@ -294,4 +337,6 @@ done({ok: true, title, url: href, w: clip ? Math.round(clip.width * (o.svg ? 1 :
   partial: Boolean(rect && rect.w && (rect.cut)),
   marks: marks.map((m) => ({text: m.text, rect: m.rect && !cropped ? {x: Math.round(m.rect.x * DSF), y: Math.round(m.rect.y * DSF),
     w: Math.round(m.rect.w * DSF), h: Math.round(m.rect.h * DSF)} : null,
-    lines: m.rect && !cropped ? (m.rect.lines || []).map((q) => ({x: Math.round(q.x * DSF), y: Math.round(q.y * DSF), w: Math.round(q.w * DSF), h: Math.round(q.h * DSF)})) : []}))});
+    lines: m.rect && !cropped ? (m.rect.lines || []).map((q) => ({x: Math.round(q.x * DSF), y: Math.round(q.y * DSF), w: Math.round(q.w * DSF), h: Math.round(q.h * DSF)})) : [],
+    block: m.rect && m.rect.block && !cropped ? {x: Math.round(m.rect.block.x * DSF), y: Math.round(m.rect.block.y * DSF), w: Math.round(m.rect.block.w * DSF),
+      h: Math.round(m.rect.block.h * DSF), rows: m.rect.block.rows, lh: Math.round(m.rect.block.lh * DSF)} : null}))});

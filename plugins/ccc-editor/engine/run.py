@@ -36,7 +36,7 @@ def _version_guard() -> None:
         raise SystemExit(f"CCC_RESTART_NEEDED: the editor was updated to {have} while this chat was open (this chat "
                          f"still runs {want}) — restart Claude Code and continue there; nothing is lost.")
     if older:
-        raise SystemExit(f"CCC_UPDATE_NEEDED: the editor code is {want} but setup is {have} — run setup first (Step 0).")
+        raise SystemExit(f"CCC_UPDATE_NEEDED: the editor code is {want} but setup is {have}: run setup first (Step 0).")
 
 
 _version_guard()
@@ -59,6 +59,6 @@ except Exception as err:  # noqa: BLE001
     except OSError:
         log = None
     msg = str(err).strip().splitlines()[0][:200] if str(err).strip() else ""
-    print(f"CCC_CRASH: {type(err).__name__}{': ' + msg if msg else ''} — engine error (not your mistake)."
+    print(f"CCC_CRASH: {type(err).__name__}{': ' + msg if msg else ''}: engine error (not your mistake)."
           + (f" Details: {log}" if log else ""), file=sys.stderr)
     sys.exit(EXIT_CRASH)

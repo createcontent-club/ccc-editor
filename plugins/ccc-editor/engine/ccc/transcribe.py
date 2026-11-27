@@ -79,6 +79,29 @@ def transcribe(audio_path, utterance_gap: float, language: str = "en") -> dict:
             rs, _ = model.transcribe(clip, language=language, word_timestamps=True, vad_filter=False,
                                      condition_on_previous_text=False, initial_prompt=FILLER_PROMPT)
             redo[ui] = [_Shift(sg, s0) for sg in rs]
+    # Reč presečena pauzom u sredini (forbes 26.11.: "topic" → "…your time." od 20 ms + novi deo "I'll pick."):
+    # deo se završava "slepljenom" reči (< 40 ms), a sledeći kratak deo (≤ 3 reči) kreće odmah → oba dela zajedno
+    # ponovo; segment pripada delu u kom mu je sredina, pa drugi deo ostaje prazan (šum) i rez ga izbaci.
+    def _words_in(ui):
+        us, ue = utts[ui]
+        src = redo[ui] if ui in redo else segs
+        return [w for sg in src if us - PAD <= (sg.start + sg.end) / 2 <= ue + PAD for w in sg.words or []]
+    split = 0
+    for ui in range(len(utts) - 1):
+        a, b = _words_in(ui), _words_in(ui + 1)
+        if not a or not b or len(b) > 3 or utts[ui + 1][0] - utts[ui][1] > 0.45:
+            continue
+        if a[-1].end - a[-1].start >= 0.04:
+            continue
+        s0, e0 = max(0.0, utts[ui][0] - PAD), min(dur, utts[ui + 1][1] + PAD)
+        rs, _ = model.transcribe(audio[int(s0 * 16000):int(e0 * 16000)], language=language, word_timestamps=True,
+                                 vad_filter=False, condition_on_previous_text=False, initial_prompt=FILLER_PROMPT)
+        joined = [_Shift(sg, s0) for sg in rs]
+        redo[ui] = joined
+        redo[ui + 1] = [sg for sg in joined if (sg.start + sg.end) / 2 > utts[ui][1] + PAD]  # bez duplih reči
+        split += 1
+    if split:
+        print(f"  reč presečena pauzom → dva dela ponovo zajedno: {split}")
     if redo:
         print(f"  ponovo transkribovano bez paketa (dugi/slepljeni delovi): {len(redo)}")
 
@@ -113,9 +136,72 @@ def transcribe(audio_path, utterance_gap: float, language: str = "en") -> dict:
         utterances.append({"id": f"u{ui}", "start": us, "end": ue, "text": " ".join(texts),
                            "from": words[first]["id"] if len(words) > first else None,
                            "to": words[-1]["id"] if len(words) > first else None})
+    filled = fill_gaps(audio, words, model, language)
+    if filled:
+        print(f"  ispuštene reči vraćene (glas bez reči između reči): {len(filled)} · " + " · ".join(filled))
     retime_numbers(audio_path, words, utterances, model)
     return {"language": language, "detected": detected, "words": words, "utterances": utterances,
             "seconds": round(time.time() - t0, 1)}
+
+
+# ------------------------------------------------------------------ ispuštene reči
+GAP_MIN = 0.3      # s: razmak između dve reči koji se proverava
+GAP_VOICED = 0.25  # s: najmanje glasa (Silero VAD) u tom razmaku da bi tu morale biti reči
+GAP_MAX_FILLS = 12
+
+
+def fill_gaps(audio, words: list[dict], model, language: str = "en") -> list[str]:
+    """Whisper ispusti reči na kraju ili početku dela (forbes 26.11.: "the secret fourth principle is to..." bez
+    "keep following up", "…the one who gets..." bez "the column", "So you have" kao šum), a rez taj glas bez reči
+    iseče kao pauzu ili šum, pa poenta nestane iz videa, a provera slušanjem je ne vidi (gleda samo zadržan zvuk).
+    Razmak između dve reči u kom ima glasa → taj deo se presluša, a čujne reči koje padaju u razmak se umeću posle
+    prethodne reči (oznake w12.1, w12.2…). Vraća opise dodatog."""
+    from .energy import Voice
+    runs = Voice(audio).runs
+    dur = len(audio) / 16000
+    out: list[str] = []
+    k = 0
+    while k < len(words) - 1 and len(out) < GAP_MAX_FILLS:
+        a, b = words[k], words[k + 1]
+        g0, g1 = a["end"], b["start"]
+        voiced = sum(max(0.0, min(g1, r1) - max(g0, r0)) for r0, r1 in runs)
+        # broj uz razmak: vreme reči broja je razvučeno (actor-dyn: "to … $38,000"), razmak nije ispuštena reč
+        numeric = _HAS_NUMBER.search(a["text"] + b["text"])
+        if g1 - g0 < GAP_MIN or voiced < GAP_VOICED or "." in a["id"] or numeric:
+            k += 1
+            continue
+        s0, e0 = max(0.0, a["start"] - 1.0), min(dur, b["start"] + 0.15)
+        segs, _ = model.transcribe(audio[int(s0 * 16000):int(e0 * 16000)], language=language, word_timestamps=True,
+                                   vad_filter=False, condition_on_previous_text=False, beam_size=5)
+        heard = [(s0 + w.start, s0 + w.end, w.word.strip(), w.probability) for sg in segs for w in sg.words or []]
+        heard = [h for h in heard if h[2]]
+        new = [h for h in heard if h[0] >= g0 - 0.05 and h[1] <= g1 + 0.06
+               and not (h[0] < g0 + 0.05 and _norm(h[2]) == _norm(a["text"]))]
+        new = [h for h in new if not _HAS_NUMBER.search(h[2])]
+        # prekinut početak sledeće reči ("sales..." → "Salesforce") je lažni start: ostaje izvan (rez ga seče)
+        while new and len(_norm(new[-1][2])) >= 2 and _norm(b["text"]).startswith(_norm(new[-1][2])) \
+                and _norm(new[-1][2]) != _norm(b["text"]):
+            new.pop()
+        if not new:
+            k += 1
+            continue
+        if a["text"].endswith("..."):  # Whisper je odustao usred rečenice — rečenica se nastavlja
+            a["text"] = a["text"].rstrip(".") or a["text"]
+        ins = []
+        for j, (hs, he, ht, hp) in enumerate(new, 1):
+            if j == 1 and a["text"].rstrip().endswith((".", "?", "!")):
+                ht = ht[:1].upper() + ht[1:]
+            ins.append({"id": f"{a['id']}.{j}", "text": ht, "u": a["u"], "start": round(max(hs, g0), 3),
+                        "end": round(min(he, g1), 3), "prob": round(hp, 3)})
+        # sledeća reč nastavlja umetnuto ("So you have" + "To fit" → "to fit"): veličina slova kao što se čuje
+        same = next((h for h in heard if abs(h[0] - b["start"]) < 0.15 and _norm(h[2]) == _norm(b["text"])), None)
+        if same and same[2][:1].islower() and b["text"][:1].isupper() and b["text"] != "I" \
+                and not ins[-1]["text"].endswith((".", "?", "!")):
+            b["text"] = b["text"][:1].lower() + b["text"][1:]
+        words[k + 1:k + 1] = ins
+        out.append(f"{a['text']} + \"{' '.join(w['text'] for w in ins)}\" ({g0:.1f}s)")
+        k += 1 + len(ins)
+    return out
 
 
 # ------------------------------------------------------------------ brojevi

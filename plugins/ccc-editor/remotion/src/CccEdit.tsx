@@ -1,10 +1,13 @@
 import React from 'react';
-import {AbsoluteFill, Audio, OffthreadVideo, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Audio, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {Vid} from './components/Vid';
 import type {CameraCue, EditProps, Segment} from './types';
 import {Captions} from './components/Captions';
 import {Hook} from './components/Hook';
-import {TopHalf} from './components/TopHalf';
+import {DynamicBody, SplitTop} from './Dynamic';
+import type {DynSpec} from './Dynamic';
 import {DEFAULT_FONT, FontCtx, useCccFonts} from './style';
+import {GeomProbe, Tag} from './components/GeomProbe';
 
 export const segmentFrames = (s: Segment, fps: number) => s.vFrames ?? Math.round((s.srcEnd - s.srcStart) * fps);
 const segmentFrom = (s: Segment, fps: number) => s.vFrom ?? Math.round(s.srcStart * fps);
@@ -22,7 +25,7 @@ const Shot: React.FC<{cue?: CameraCue; dur: number; children: React.ReactNode}> 
 };
 
 /** Nedestruktivni rez: zadržani segmenti originala poređani jedan za drugim. */
-const Footage: React.FC<{video: string; segments: Segment[]; muted: boolean; camera?: CameraCue[]; srcFps: number}> = ({
+export const Footage: React.FC<{video: string; segments: Segment[]; muted: boolean; camera?: CameraCue[]; srcFps: number}> = ({
   video,
   segments,
   muted,
@@ -33,35 +36,49 @@ const Footage: React.FC<{video: string; segments: Segment[]; muted: boolean; cam
   const mult = Math.max(1, Math.round(fps / srcFps)); // fpsMult: frejmovi izvora → frejmovi kompozicije
   let at = 0;
   return (
-    <>
+    <Tag k="footage">
       {segments.map((s, i) => {
         const dur = segmentFrames(s, srcFps) * mult;
         if (dur <= 0) return null; // isečak zvuka kraći od pola frejma — nema sopstveni frejm
         const el = (
           <Sequence key={`${s.srcStart}-${s.srcEnd}`} from={at} durationInFrames={dur} name={`seg ${s.srcStart.toFixed(2)}–${s.srcEnd.toFixed(2)}s`}>
             <Shot cue={camera?.find((c) => c.seg === i)} dur={dur}>
-              <OffthreadVideo src={staticFile(video)} trimBefore={segmentFrom(s, srcFps) * mult} muted={muted} />
+              <Vid src={staticFile(video)} trimBefore={segmentFrom(s, srcFps) * mult} muted={muted} />
             </Shot>
           </Sequence>
         );
         at += dur;
         return el;
       })}
-    </>
+    </Tag>
   );
 };
 
+const SplitTopNow: React.FC<{spec: any; line: number}> = ({spec, line}) => {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  return <SplitTop spec={spec} line={line} t={frame / fps} shade="env" />;
+};
+
 /** Slojevi (dole → gore): snimak (sa zumom) → hook → titlovi; tekst se ne zumira. */
-export const CccEdit: React.FC<EditProps> = ({video, audio, segments, captions, hook, captionY, captionStyle, captionAccent, camera, font, layout, captionsFrom, top, fps}) => {
+export const CccEdit: React.FC<EditProps> = ({video, audio, segments, captions, hook, captionY, captionStyle, captionAccent, camera, font, layout, captionsFrom, top, fps, probe}) => {
   const spec = font ?? DEFAULT_FONT;
   const fontsReady = useCccFonts(spec);
   return (
     <FontCtx.Provider value={spec}>
-    <AbsoluteFill style={{background: '#000'}}>
-      {layout?.type === 'split' ? (
+    <AbsoluteFill style={{background: '#000'}} data-ccc-root="">
+      {layout?.type === 'dynamic' && top ? (
+        // Dynamic Edit: tri scene, hard cut; zum samo u sceni 1 (Dynamic.tsx)
+        <DynamicBody spec={top as DynSpec} cropY={layout.cropY ?? 0}
+          caps={fontsReady ? {captions: captions.filter((c) => c.y != null && c.y < 0), y: captionY, style: captionStyle ?? 'clean', accent: captionAccent,
+            from: captionsFrom ?? 0, srcFps: fps} : undefined}
+          footage={(zoom, split) => <Footage video={split && layout.splitVideo ? layout.splitVideo : video} segments={segments} muted={Boolean(audio)}
+            camera={zoom ? camera : undefined} srcFps={fps} />} />
+      ) : layout?.type === 'split' ? (
         <>
-          {/* Gornja polovina: momenti iz plana (engine/ccc/visuals.py), Dark/Light. */}
-          <TopHalf height={layout.line} spec={top} />
+          {/* Gornja polovina: momenti iz plana (engine/ccc/visuals.py), Dark/Light; isti sistem kao Dynamic scena 2
+              (PLAN §29.3): UI kao cela kartica, okolina u boji UI-ja bez okvira, ništa isečeno. */}
+          <SplitTopNow spec={top} line={layout.line} />
           {/* Donja polovina: isečak izvornog kadra (cropY → linija), bez zuma. */}
           <div style={{position: 'absolute', left: 0, top: layout.line, width: 1080, height: 1920 - layout.line, overflow: 'hidden'}}>
             <div style={{position: 'absolute', left: 0, top: -(layout.cropY ?? 0), width: 1080, height: 1920}}>
@@ -74,9 +91,11 @@ export const CccEdit: React.FC<EditProps> = ({video, audio, segments, captions, 
       )}
       {/* Zvuk je već isečen u engine-u, sa mikro-fade-om na rezovima (bez klikova). */}
       {audio ? <Audio src={staticFile(audio)} /> : null}
-      {hook ? <Hook hook={hook} fontsReady={fontsReady} srcFps={fps} /> : null}
+      {hook ? <Tag k="hook"><Hook hook={hook} fontsReady={fontsReady} srcFps={fps} /></Tag> : null}
       {/* Hook i titlovi su na ekranu istovremeno; engine postavlja hook ispod titla ili iznad glave. */}
-      {fontsReady ? <Captions captions={captions} y={captionY} style={captionStyle ?? 'clean'} accent={captionAccent} from={captionsFrom ?? 0} srcFps={fps} /> : null}
+      {fontsReady ? <Tag k="caption"><Captions captions={captions} y={captionY} style={captionStyle ?? 'clean'} accent={captionAccent} from={captionsFrom ?? 0} srcFps={fps} /></Tag> : null}
+      {/* geometrijska proba (engine/ccc/geometry.py): samo u probnom renderu */}
+      {probe && fontsReady ? <GeomProbe /> : null}
     </AbsoluteFill>
     </FontCtx.Provider>
   );

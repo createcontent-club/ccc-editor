@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import difflib
+import os
 import re
 
 from .energy import HOP, Voice
@@ -24,26 +25,34 @@ def norm(t: str) -> str:
 
 
 # ------------------------------------------------------------------ automatske odluke
-def _retakes(words: list[dict], utterances: list[dict]) -> set[int]:
+def _retakes(words: list[dict], utterances: list[dict], ahead: int = 2, pairs: dict | None = None) -> set[int]:
     """Deo je retake ako ga isti govornik odmah ponovi: sledeći (ili onaj posle) deo počinje
-    istim rečima. "This is a..." / "This is how..." / "This is how I would explain it." → prva dva su retake."""
+    istim rečima. "This is a..." / "This is how..." / "This is how I would explain it." → prva dva su retake.
+    `ahead` = koliko sledećih delova sa rečima se gleda; `pairs` (ako je dat) dobija {retake: deo koji ga ponavlja}."""
     toks = [[norm(w["text"]) for w in words if w["u"] == i] for i in range(len(utterances))]
     out = set()
+
+    def content(ts):  # bez poštapalica i bez ćaskanja na kraju pokušaja ("…see this... Okay.")
+        ts = [t for t in ts if t and t not in FILLERS]
+        while ts and ts[-1] in CHATTER_TAIL:
+            ts = ts[:-1]
+        return ts
     for i, a in enumerate(toks):
-        a = [t for t in a if t and t not in FILLERS]
-        if len(a) < 2:
+        a = content(a)
+        if not a:
             continue
-        text = utterances[i]["text"].rstrip()
+        # prekinut pokušaj: "…" pre završnog ćaskanja ("…if you want to see this... Okay.") — revizija humanoid-dyn
+        text = re.sub(r"(\s+(okay|ok|sorry|wait|again|alright|yeah)[.!?,]*)+$", "", utterances[i]["text"].rstrip(), flags=re.I)
         cut_off = text.endswith(("...", "…", "-", "—"))
         complete = not cut_off and text.endswith((".", "!", "?"))
-        # sledeća 1–2 dela SA rečima (prazni delovi i samo "um" između dva pokušaja se preskaču)
+        # sledeća 1–2 dela SA rečima (prazni delovi, samo "um" i samo ćaskanje "Okay." između pokušaja se preskaču)
         nxt, j = [], i + 1
-        while j < len(toks) and len(nxt) < 2 and j <= i + 5:
-            if any(t and t not in FILLERS for t in toks[j]):
+        while j < len(toks) and len(nxt) < ahead and j <= i + 3 * ahead:
+            if content(toks[j]) and not _chatter(toks[j]):
                 nxt.append(j)
             j += 1
         for j in nxt:
-            b = [t for t in toks[j] if t and t not in FILLERS]
+            b = content(toks[j])
             prefix = 0
             while prefix < min(len(a), len(b)) and a[prefix] == b[prefix]:
                 prefix += 1
@@ -53,14 +62,125 @@ def _retakes(words: list[dict], utterances: list[dict]) -> set[int]:
             # se samo u poslednjih 1–2 reči kojih u drugoj nema. Pravi retake ponavlja i kraj ("…mental health." →
             # "…her mental health.") ili je prvi pokušaj prekinut.
             rest_a, rest_b = a[prefix:], b[prefix:]
+            # razlika samo u obliku iste reči ("conference speaking." → "conference speakers.", test-24-10) nije paralelizam
+            # (isti koren od 4+ slova; "health/wealth", "time/money" ostaju paralelizam)
+            same_word = bool(rest_a and rest_b) and len(os.path.commonprefix([rest_a[0], rest_b[0]])) >= 4
             parallel = (complete and prefix >= 2 and 0 < len(rest_a) <= 2 and rest_b and abs(len(a) - len(b)) <= 1
-                        and not set(rest_a) & set(b[prefix:]) and ratio < 0.999)
+                        and not set(rest_a) & set(b[prefix:]) and ratio < 0.999 and not same_word)
             if parallel:
                 continue
+            if len(a) < 2 and not (prefix == len(a) and len(b) > len(a)):
+                continue  # jedna reč: samo kad sledeći deo počinje baš njom ("Now." → "Now, I've…"; "Many..." → "Many B2B…")
+            # isto kao slova (Whisper ume da spoji ili razdvoji reči: "lead gen" / "LeadGen", test-24-10)
+            chars = (difflib.SequenceMatcher(None, " ".join(a), " ".join(b)[: len(" ".join(a)) + 12]).ratio()
+                     if len(a) >= 6 and a[0] == b[0] else 0.0)
             # 5+ istih reči na početku = isti početak rečenice ponovo (preformulisan pokušaj, aazar-trial-1 "First
             # problem, Kylie statics are just glossy product…" ×3) — retake i kad se nastavak razlikuje.
-            if (prefix >= 2 and (cut_off or ratio >= 0.75)) or ratio >= 0.85 or prefix >= 5:
+            # kratak započet pa napušten početak ("But no." → "But one thing is certain…", actor-dyn 24.11.): 1–2 reči,
+            # ista prva reč, a sledeća rečenica je duža
+            false_start = complete and j == nxt[0] and len(a) <= 2 and prefix >= 1 and len(b) >= len(a) + 3
+            # ceo kratki deo je početak sledećeg ("Now." → "Now, I've personally…", "Many..." → "Many B2B…")
+            restart = prefix == len(a) and len(b) > len(a) and j == nxt[0]
+            # isti početak od 4+ reči koji je bar pola rečenice ("I've personally made $150,000 by referring…" →
+            # "…from enterprise referrals"), ili 3+ reči i većina reči ista ("Because when I recommend a tool, my
+            # executive colleagues listen." → "Because when I refer a tool, my executive peers…", test-24-10)
+            reworded = (prefix >= 4 and prefix * 2 >= len(a)) or (prefix >= 3 and ratio >= 0.65)
+            if ((prefix >= 2 and (cut_off or ratio >= 0.75)) or ratio >= 0.85 or prefix >= 5 or false_start or restart
+                    or reworded or chars >= 0.85):
                 out.add(i)
+                if pairs is not None:
+                    pairs[i] = (j, ratio >= 0.85 or prefix >= 5 or cut_off or reworded or chars >= 0.85)
+                break
+    return out
+
+
+def _sentences(words: list[dict]) -> list[list[int]]:
+    """Reči → rečenice (kraj na . ! ? … ili na granici Whisper dela); indeksi reči."""
+    out, cur = [], []
+    for k, w in enumerate(words):
+        cur.append(k)
+        last = k + 1 >= len(words) or words[k + 1]["u"] != w["u"]
+        if last or re.search(r"[.!?…]['\"”’)]*$", w["text"].strip()):
+            out.append(cur)
+            cur = []
+    return out
+
+
+def _sentence_retakes(words: list[dict]) -> set[str]:
+    """Pokušaji po REČENICAMA (revizija ramp-dyn 24.11.: Whisper deo često sadrži dva pokušaja, a ponovljen je blok od
+    2–3 rečenice — "This is what genius marketing looks like. A fintech company…" ×2; "…company drives the creative. So
+    the most successful … talent drives the creative." u istom delu; "And it worked! Ramp rebooked it. And it worked! In
+    fact…"). Vraća id-jeve reči za izbacivanje:
+      - rečenica koju govornik ponovi u sledeće ~4 rečenice (ista pravila kao `_retakes`);
+      - sve između odbačenog pokušaja i njegovog ponavljanja (ostatak odbačenog bloka, "No, that's wrong", "Okay.");
+      - zamenjen kraj: sledeća rečenica počinje sa 3+ reči iz druge polovine prethodne ("…budget, since agents always
+        overquote." → "Since agents always push high.") — iz prethodne ide deo od tih reči do kraja."""
+    sents = _sentences(words)
+    sw = [{**words[k], "u": si} for si, ks in enumerate(sents) for k in ks]
+    su = [{"text": " ".join(words[k]["text"] for k in ks)} for ks in sents]
+    pairs: dict = {}
+    rt = _retakes(sw, su, ahead=4, pairs=pairs)
+    drop = set(rt)
+    # rečenica koja PONAVLJA neki raniji pokušaj je početak novog pokušaja: nikad se ne briše kao "između"
+    # (ramp-dyn: "This is what genius marketing looks like." stoji između "A fintech company…" i njegovog ponavljanja)
+    starts = {j for j, _ in pairs.values()}
+    toks = [[norm(words[k]["text"]) for k in ks] for ks in sents]
+    for i, (j, strong) in pairs.items():
+        a = [t for t in toks[i] if t and t not in FILLERS]
+        # samo prava rečenica (3+ reči, ne "Thank you." ×2 — aazar-trial-1: obrisalo bi "Kylie? She just dropped…" između)
+        if strong and j - i <= 6 and len(a) >= 3 and not _chatter(a) and not set(a) <= {"thank", "you", "thanks"}:
+            def restarts(x):  # liči na rečenicu iz odbačenog bloka (do 4 pre) = početak novog pokušaja, ostaje
+                bx = [t for t in toks[x] if t and t not in FILLERS]
+                for y in range(max(0, i - 3), i + 1):
+                    ay = [t for t in toks[y] if t and t not in FILLERS]
+                    if len(bx) >= 2 and ay and (ay[:2] == bx[:2] or difflib.SequenceMatcher(None, ay, bx).ratio() >= 0.6):
+                        return True
+                return False
+            drop.update(x for x in range(i + 1, j) if x not in starts and not restarts(x))
+    out = {words[k]["id"] for si in drop for k in sents[si]}
+    for si in range(len(sents) - 1):
+        if si in drop:
+            continue
+        a = [t for t in toks[si] if t and t not in FILLERS]
+        if len(a) < 6:
+            continue
+        cands = [x for x in range(si + 1, min(len(sents), si + 5)) if x not in drop and not _chatter(toks[x])][:2]
+        done = False
+        for nj in cands:
+            b = [t for t in toks[nj] if t and t not in FILLERS]
+            if len(b) < 3:
+                continue
+            for p0 in range(len(a) // 2, len(a) - 2):
+                tail = a[p0:]
+                # zamenjen ili ponovljen kraj: početak sledeće rečenice ≈ kraj ove (2 od 3 reči), a ceo kraj liči na
+                # početak sledeće ("…since agents always overquote." → "Since agents always push high."; "…like PID
+                # content." → "Like paid content, thought leadership…"). Nastavak priče ("…ways to use creators for lead
+                # gen and closing deals." → "For lead gen, I'd set up…") nije: kraj ne liči na sledeću rečenicu.
+                head_ok = difflib.SequenceMatcher(None, a[p0:p0 + 3], b[:3]).ratio() >= 0.66 and a[p0] == b[0]
+                if not head_ok or tail == b[: len(tail)]:
+                    continue
+                sm = difflib.SequenceMatcher(None, tail, b[: len(tail)])
+                if sm.ratio() < 0.66:
+                    continue
+                # poklapanje mora imati bar 2 SADRŽAJNE reči (forbes 26.11.: "…invite you to pitch." ≈ "You have to do
+                # something different." samo preko "you"/"to" → izbacilo pravu rečenicu "Remember, they get thousands…")
+                same = [t for m in sm.get_matching_blocks() for t in tail[m.a:m.a + m.size]]
+                if sum(t not in STUTTER_WORDS for t in same) < 2:
+                    continue
+                seen, cut_from = 0, None
+                for k in sents[si]:
+                    t = norm(words[k]["text"])
+                    if t and t not in FILLERS:
+                        if seen == p0:
+                            cut_from = k
+                            break
+                        seen += 1
+                if cut_from is not None:
+                    out.update(words[k]["id"] for k in sents[si] if k >= cut_from)
+                    out.update(words[k]["id"] for x in range(si + 1, nj) for k in sents[x])
+                    done = True
+                break
+            if done:
                 break
     return out
 
@@ -72,12 +192,62 @@ STUTTER_WORDS = {"i", "a", "an", "the", "to", "and", "but", "or", "of", "in", "o
                  "we're", "you're", "they're", "there", "what", "when", "how", "can", "do", "did", "was", "are"}
 
 
+# Ćaskanje na ivicama snimka (revizija 24.11., e2e: "All right. I, I, I…" na početku, "Yeah. Okay. Okay. Click." na
+# kraju): kratak deo (≤ EDGE_MAX reči) samo od ovih reči, PRE prve prave rečenice ili POSLE poslednje → off-script.
+EDGE_CHATTER = {"all", "right", "alright", "allright", "okay", "ok", "yeah", "yep", "yes", "so", "um", "uh", "click", "cut",
+                "bye", "test", "testing", "ready", "action", "go", "and", "i", "one", "two", "three", "hmm", "mm", "uhh",
+                "umm", "oh", "okayokay", "good", "cool", "right"}
+EDGE_MAX = 4
+CHATTER_TAIL = {"okay", "ok", "sorry", "wait", "again", "alright", "yeah"}  # reč na kraju prekinutog pokušaja
+
+
+def _chatter(toks: list[str]) -> bool:
+    t = [x for x in toks if x]
+    return bool(t) and len(t) <= EDGE_MAX and all(x in EDGE_CHATTER or re.fullmatch(r"(m+|h*m+|u+h+|u+m+|a+h+)", x) for x in t)
+
+
+def _edge_chatter(words: list[dict], utterances: list[dict]) -> set[int]:
+    toks = [[norm(w["text"]) for w in words if w["u"] == i] for i in range(len(utterances))]
+    has = [i for i, t in enumerate(toks) if any(t)]
+    out = set()
+    for seq in (has, has[::-1]):
+        for i in seq:
+            if not _chatter(toks[i]):
+                break
+            out.add(i)
+    return out if len(out) < len(has) else set()  # ceo snimak "ćaskanje" = nije, ništa se ne dira
+
+
 def auto_removals(words: list[dict], utterances: list[dict]) -> dict[str, str]:
     out: dict[str, str] = {}
-    for ui in _retakes(words, utterances):
+    rt = _retakes(words, utterances)
+    toks = [[norm(w["text"]) for w in words if w["u"] == i] for i in range(len(utterances))]
+    # ćaskanje između pokušaja ("Okay." posle odbačenog pokušaja) ide sa njim
+    between = {i for i, t in enumerate(toks) if _chatter(t) and any(k in rt for k in range(max(0, i - 2), i))}
+    for ui in _edge_chatter(words, utterances) | between:
+        for w in words:
+            if w["u"] == ui:
+                out[w["id"]] = "off-script"
+    for ui in rt:
         for w in words:
             if w["u"] == ui:
                 out[w["id"]] = "retake"
+    for wid in _sentence_retakes(words):
+        out.setdefault(wid, "retake")
+    # ćaskanje ("Okay.") kao rečenica uz izbačen pokušaj (do 2 rečenice pre ili posle) ide sa njim
+    sents = _sentences(words)
+    gone = [all(words[k]["id"] in out for k in ks) for ks in sents]
+    # "Okay." / "Sorry." / "Wait." kao CELA rečenica usred monologa je oznaka između pokušaja, nikad sadržaj
+    marker = {"okay", "ok", "alright", "sorry", "wait", "again"}
+    for si, ks in enumerate(sents):
+        tk = [t for t in (norm(words[k]["text"]) for k in ks) if t]
+        thanks = bool(tk) and set(tk) <= {"thank", "you", "thanks"}  # "Thank you." usred monologa = nekom van kadra (test-24-10)
+        if gone[si] or not (_chatter(tk) or thanks):
+            continue
+        if set(tk) <= marker or thanks or any(gone[x] for x in range(max(0, si - 2), min(len(sents), si + 3)) if x != si):
+            for k in ks:
+                out[words[k]["id"]] = "off-script"
+            gone[si] = True
     for i, w in enumerate(words):
         if w["id"] in out:
             continue
@@ -175,6 +345,11 @@ def compute(words: list[dict], utterances: list[dict], removed: dict[str, str], 
     for ui, u in enumerate(utterances):
         uw = [w for w in words if w["u"] == ui]
         if not uw:  # Whisper nije čuo reči (dah, šum, kašalj)
+            # …osim kad u njemu stoje zadržane reči drugog dela (forbes 26.11.: "So you have" je bio "šum", pa
+            # vraćen sa `relisten --replace`, a rez ga je i dalje sekao kao šum)
+            if any(w["id"] not in removed and w.get("text") and w["start"] < u["end"] and w["end"] > u["start"]
+                   for w in words):
+                continue
             holes.append((u["start"], u["end"], "noise"))
             continue
         if all(w["id"] in removed for w in uw):
@@ -192,6 +367,33 @@ def compute(words: list[dict], utterances: list[dict], removed: dict[str, str], 
             e = u["end"] if j == len(uw) - 1 else uw[j]["end"]
             holes.append((s, e, "+".join(dict.fromkeys(removed[w["id"]] for w in uw[k:j + 1]))))
             k = j + 1
+
+    # Glas posle izbačenog dela koji ne pripada NIJEDNOJ zadržanoj reči (Petar 27.11., aazar-trial-2 0:51: "Kylie leads,
+    # Kylie leads with": Whisper je dao "Kylie" iz prvog pokušaja i "leads" iz drugog, a prvo "leads" je ostalo u rupi
+    # između njih i ušlo u rez → u videu "Kylie leads Kylie leads"). Od kraja izbačenog dela do početka sledeće
+    # zadržane reči: ako tu ima čujnog glasa (≥ 30 ms), sve do neprekidnog glasa te reči ide napolje (početak reči ostaje).
+    kept_sorted = sorted((w for w in words if w["id"] not in removed and str(w.get("text", "")).strip()), key=lambda w: w["start"])
+    for hs, he, why in list(holes):
+        # samo posle izbačenog POKUŠAJA: posle poštapalice/šuma je glas u razmaku obično početak sledeće reči
+        if not any(r in why for r in ("retake", "false-start")):
+            continue
+        nxt = next((w for w in kept_sorted if w["start"] >= he - 0.01), None)
+        if not nxt or nxt["start"] - he < 0.25:
+            continue
+        # granica = najdublja pauza između kraja izbačenog dela i početka reči (+50 ms, Whisper zna da kasni);
+        # glas = ono pre nje što je ≥ 25 dB iznad te pauze (prag "tišine" je relativan: čist snimak ima pod na −107 dBFS)
+        i0, i1 = int(he / HOP), min(len(voice.rel), int((nxt["start"] + 0.05) / HOP))
+        if i1 - i0 < 5:
+            continue
+        seg = voice.rel[i0:i1]
+        im = min(range(len(seg)), key=lambda i: seg[i])
+        onset = (i0 + im) * HOP
+        voiced = sum(1 for v in seg[:im] if v > seg[im] + 25) * HOP
+        if voiced >= 0.03 and onset > he + 0.05:
+            import os
+            if os.environ.get('CCC_DEBUG_CUT'):
+                print(f'  [rupa posle pokušaja] {he:.2f}–{onset:.2f} ({why}, glas {voiced:.2f} s, pre {nxt["id"]})')
+            holes.append((he, round(onset, 3), why))
 
     hole_spans = [(s, e) for s, e, _ in holes]
     pieces = _subtract(voice.runs, hole_spans)
@@ -211,8 +413,27 @@ def compute(words: list[dict], utterances: list[dict], removed: dict[str, str], 
     def has_word(s: float, e: float) -> bool:
         return any(ws < e and s < we for ws, we in inner)
     anchored = [(s, e) for s, e in pieces if has_word(s, e)]
+
+    def new_wave(s: float, e: float) -> bool:
+        # od kraja reči (pad do tišine može da bude u razmaku pre komada)
+        s = max([b for a, b in anchored if 0 <= s - b <= tol], default=s)
+        """Komad POSLE reči: rep reči samo opada; kad posle pada ponovo poraste ≥ 4 dB, to je zaseban zvuk (udah)
+        (sobczak-ccc-10 27.11.: udasi 0.16 i 0.25 s odmah posle "up" i "sales." su ostajali kao "rep reči")."""
+        r = voice.rel[int(s / HOP):max(int(s / HOP) + 1, int(e / HOP))]
+        m = float("inf")
+        for v in r:
+            m = min(m, v)
+            if v - m >= 4:
+                return True
+        return False
+    def after_phrase(s: float) -> bool:
+        """Udah dolazi posle fraze: prethodna reč nosi interpunkciju i zvuk kreće ≥ 50 ms posle njenog kraja. Usred
+        reči/fraze talas posle pada je izlaz suglasnika ('p' u "up", "ch" u "pitch." posle zatvaranja) i ostaje."""
+        prev = max((w for w in words if w["id"] not in removed and w["end"] <= s + 0.02), key=lambda w: w["end"], default=None)
+        return bool(prev) and bool(re.search(r"[.,!?;:]$", str(prev.get("text", "")).strip())) and s - prev["end"] >= 0.05
     pieces = [(s, e) for s, e in pieces
-              if has_word(s, e) or any(max(0.0, a - e, s - b) <= tol for a, b in anchored)]
+              if has_word(s, e) or any(max(0.0, a - e, s - b) <= tol for a, b in anchored)
+              and not (any(0 <= s - b <= tol for a, b in anchored) and after_phrase(s) and new_wave(s, e))]
     if not pieces:
         raise SystemExit("Ništa ne ostaje posle sečenja.")
     # Tih početak reči koji VAD ne vidi (ai-actor-0-r2: "…most | talked-about", 't' na 2.00 s, a VAD kreće od

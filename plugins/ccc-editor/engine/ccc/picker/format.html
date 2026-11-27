@@ -187,7 +187,7 @@
   .colorrow { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
   @media (max-width: 820px) { .colorrow { grid-template-columns: 1fr; } }
   .live { background: #3A3F48 linear-gradient(160deg, #6E7480, #2C3038); border-radius: 12px; padding: 22px 16px; display: grid; gap: 16px; justify-items: center; }
-  .live .cap { font: 600 22px/1 "Inter"; letter-spacing: -0.045em; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.5); }
+  .live .cap { font: 600 24px/1 "Inter"; letter-spacing: -0.045em; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.5); }
   .live .block { font: 800 22px/1 "TikTok Sans"; font-variation-settings: "wdth" 95; padding: 10px 14px; border-radius: 6px; }
   .live .pill { font: 700 15px/1 "Inter"; letter-spacing: -0.03em; padding: 7px 10px; border-radius: 7px; }
   .fcard { position: relative; background: #070A11; border: 2px solid transparent; border-radius: 14px; overflow: hidden; cursor: pointer; transition: border-color .15s, transform .15s, box-shadow .15s; }
@@ -308,8 +308,8 @@
   </section>
 
   <section id="s-top" class="hidden" data-step>
-    <h2><span class="n"></span> Top half style</h2>
-    <p class="hint">The look of the visuals above you. Your brand color is the accent.</p>
+    <h2><span class="n"></span> <span id="topTitle">Top half style</span></h2>
+    <p class="hint" id="topHint">The look of the visuals above you. Your brand color is the accent.</p>
     <div class="options" id="topOpts"></div>
   </section>
 
@@ -338,6 +338,12 @@
       <div class="examples" id="linkEx" hidden></div>
       <div class="warn" id="linkWarn"></div>
     </div>
+  </section>
+
+  <section id="s-sfx" class="hidden" data-step>
+    <h2><span class="n"></span> Sound effects</h2>
+    <p class="hint">Subtle sounds on the moments that matter: the hook landing, scene changes, a notification, a tick. Your voice always stays on top.</p>
+    <div class="options" id="sfxOpts"></div>
   </section>
 
   <section id="s-color" class="hidden" data-step>
@@ -375,7 +381,7 @@
 // Dashboard formata: prikazuje samo izbore koje format dozvoljava (pravila: engine/ccc/formats.py).
 // Element koji format ne koristi → sekcija sakrivena; jedna dozvoljena vrednost → zaključano i sakriveno.
 const FID = decodeURIComponent(location.pathname.split("/").filter(Boolean)[1] || "basic");
-const S = { hookText: "", noHook: null, hookStyle: null, position: "below", captionStyle: null, font: "ccc", color: null, camera: "zoom", pacing: "fast", topStyle: "dark", web: "on", links: "", files: [], uploading: 0 };
+const S = { hookText: "", noHook: null, hookStyle: null, position: "below", captionStyle: null, font: "ccc", color: null, camera: "zoom", pacing: "fast", topStyle: "dark", web: "on", sfx: "on", links: "", files: [], uploading: 0 };
 const HOOKS = [
   { id: "box", name: "TikTok Box", desc: "Black text on white boxes" },
   { id: "serif", name: "Editorial Serif", desc: "Elegant serif, no box" },
@@ -470,7 +476,9 @@ function options(boxId, items, key) {
 
 const hookOn = () => !!EL.hook && S.noHook === false;
 const isSplit = () => CFG.layout === "split";
-function needsColor() { return isSplit() || S.captionStyle === "karaoke" || (hookOn() && (S.hookStyle === "color" || S.hookStyle === "stack")); }
+// formati sa vizualima (Split Screen, Dynamic Edit): stil vizuala, pravi vizuali, fajlovi
+const hasVisuals = () => CFG.layout === "split" || CFG.layout === "dynamic";
+function needsColor() { return hasVisuals() || S.captionStyle === "karaoke" || (hookOn() && (S.hookStyle === "color" || S.hookStyle === "stack")); }
 
 function render() {
   press("#hookGrid .card", c => c.dataset.id === S.hookStyle);
@@ -480,6 +488,7 @@ function render() {
   press("#paceOpts .opt", o => o.dataset.id === S.pacing);
   press("#topOpts .opt", o => o.dataset.id === S.topStyle);
   press("#webOpts .opt", o => o.dataset.id === S.web);
+  press("#sfxOpts .opt", o => o.dataset.id === S.sfx);
   press("#fontGrid .fcard", c => c.dataset.id === S.font);
   $("serifNote").style.display = (hookOn() && S.hookStyle === "serif") ? "inline" : "none";
   // Prvo Da/Ne: dok klijent ne izabere "Yes", tekst, stil i pozicija hooka su zaključani.
@@ -501,7 +510,7 @@ function render() {
   if (S.captionStyle === "karaoke") why.push("the highlighted spoken word");
   if (hookOn() && S.hookStyle === "color") why.push("the hook box");
   if (hookOn() && S.hookStyle === "stack") why.push("the hook's second line");
-  if (isSplit()) why.push("the visuals in the top half");
+  if (hasVisuals()) why.push(isSplit() ? "the visuals in the top half" : "the visuals");
   $("colorWhy").textContent = "Used for " + why.join(" and ") + ".";
   const fg = textOn(col);
   $("live").innerHTML =
@@ -521,7 +530,7 @@ function render() {
   if (hookOn() && !S.hookStyle) missing.push("hook style");
   if (!S.captionStyle) missing.push("caption style");
   if (S.uploading > 0) missing.push("files still uploading");
-  if (isSplit()) {
+  if (hasVisuals()) {
     const bad = badLinks();
     $("linkWarn").textContent = bad.length ? `Not a link: ${bad.slice(0, 2).map(x => x.length > 40 ? x.slice(0, 40) + "…" : x).join(", ")}. Paste the full link (copy it from the address bar).` : "";
     if (bad.length) missing.push("fix the links");
@@ -734,7 +743,19 @@ async function init() {
   } else {
     $("s-font").classList.add("hidden");
   }
-  if (isSplit()) {
+  if (CFG.layout === "dynamic") {
+    // Dynamic nema stalnu gornju polovinu: isti izbor važi za kartice, split i ceo ekran
+    $("topTitle").textContent = "Visuals style";
+    $("topHint").textContent = "The look of the cards and scenes with your visuals. Your brand color is the accent.";
+    // Zvučni efekti (PLAN §29.2): podrazumevano uključeni
+    $("s-sfx").classList.remove("hidden");
+    const sfxPv = (on) => `<div class="pv pv-web" aria-hidden="true"><div class="tile">${on ? "♪" : "–"}</div><div class="flowl"></div><div class="tile">${on ? "✦" : "✦"}</div></div>`;
+    options("sfxOpts", [
+      { id: "on", diagram: sfxPv(true), name: "Sound effects", desc: "A riser into your first point, soft clicks on scene changes, real UI sounds." },
+      { id: "off", diagram: sfxPv(false), name: "Voice only", desc: "No added sounds, just your clean voice." },
+    ], "sfx");
+  }
+  if (hasVisuals()) {
     $("s-top").classList.remove("hidden");
     $("s-files").classList.remove("hidden");
     initFiles();
@@ -868,11 +889,13 @@ function editTime(split, dur) {
 }
 // "What happens next": iskreno šta sada radi editor, koliko otprilike traje, šta klijent (ne) treba da radi
 function nextScreen(b) {
-  const split = isSplit();
+  const split = hasVisuals();  // Split Screen i Dynamic: vizuali, istraživanje, pregled kadrova (isto vreme izrade)
   const steps = [
     "We cut out mistakes, repeated takes, filler words and long pauses.",
     b.hook_text ? "We add your hook and your captions." : "We add your captions.",
-    ...(split ? [b.web ? "We build the visuals for the top half and look up the real logos, headlines and photos you mention." : "We build the visuals for the top half."] : []),
+    ...(split ? [CFG.layout === "dynamic"
+      ? (b.web ? "We plan the scenes, build the visuals and look up the real logos, headlines and photos you mention." : "We plan the scenes and build the visuals.")
+      : (b.web ? "We build the visuals for the top half and look up the real logos, headlines and photos you mention." : "We build the visuals for the top half.")] : []),
     "We render the final video and run our quality checks.",
   ];
   const time = editTime(split, CFG.duration);
@@ -898,7 +921,8 @@ async function submit() {
     color: needsColor() ? (S.color || CFG.default_color) : null,
     camera: S.camera,
     pacing: S.pacing,
-    ...(isSplit() ? { top_style: S.topStyle, web: S.web === "on", links: linkList().slice(0, 20), assets: S.files.filter(f => f.done).map(f => ({ file: f.file, note: f.note })) } : {}),
+    ...(hasVisuals() ? { top_style: S.topStyle, web: S.web === "on", links: linkList().slice(0, 20), assets: S.files.filter(f => f.done).map(f => ({ file: f.file, note: f.note })) } : {}),
+    ...(CFG.layout === "dynamic" ? { sfx: S.sfx } : {}),
   };
   let res;
   try {

@@ -20,10 +20,11 @@ def _frame(path: Path, t: float, zoom: tuple[float, float, float] | None = None,
     vf = "scale=96:170"
     if crop:  # (y, visina) na 1080×1920 — Split Screen: deo kadra sa govornikom
         vf = f"scale=1080:1920,crop=1080:{crop[1]}:0:{crop[0]},scale=96:{max(2, round(170 * crop[1] / 1920))}"
-    if zoom:  # isti zum kao u Remotion-u: skala s oko tačke (ox, oy) na 1080×1920
+    if zoom:  # isti zum kao u Remotion-u: skala s oko tačke (ox, oy) na 1080×1920 (+ isti deo kadra kao crop)
         s, ox, oy = zoom
         vf = (f"scale=1080:1920,crop={1080 / s:.2f}:{1920 / s:.2f}:{ox - ox / s:.2f}:{oy - oy / s:.2f},"
-              "scale=96:170")
+              + (f"scale=1080:1920,crop=1080:{crop[1]}:0:{crop[0]},scale=96:{max(2, round(170 * crop[1] / 1920))}"
+                 if crop else "scale=96:170"))
     raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", str(path), "-frames:v", "1",
                           "-vf", vf, "-f", "rawvideo", "-pix_fmt", "gray", "-"],
                          capture_output=True, check=True).stdout
@@ -68,6 +69,7 @@ CHECKS = {
     "split-teme": ("client", "the face itself does not fit the bottom half (very close to the lens): offer Basic Edit of this video "
                    "(`ccc choices <name> format=basic` + its options) or a take filmed a little further away", None),
     "gornja-polovina": ("claude", "your own plan: fix the moments the line names (`ccc visuals …`); never the support line", None),
+    "dinamika": ("claude", "your own plan: fix the moments the line names (`ccc visuals …`; scene rules in formats/dynamic.md)", None),
     "asseti-web": ("claude", "swap the named web visuals in the plan (no source record, or the client turned real visuals off)", None),
     "fajlovi": ("info", "", None),
     "kamera": ("auto", "place the hook again for the zoom: `ccc hook <name> '<same text>'`",
@@ -123,12 +125,22 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
         t = k * HOP + HOP / 2
         return any(s <= t < e for s, e in blips)
 
-    for w in p["words"]:
-        if w["id"] in removed:
-            continue
+    # Progutana kratka pomoćna reč u brzom govoru ("gets th' column", forbes 26.11.) nema svoj glas za detektor,
+    # a nije isečena: prolazi kad su obe susedne zadržane reči glasne.
+    SWALLOW = {"the", "a", "an", "to", "of", "and", "in", "on", "at", "for", "it", "is", "as", "or", "i"}
+    kept_w = [w for w in p["words"] if w["id"] not in removed and w.get("text")]
+
+    def has_voice(w):
+        return any(src_v.speech(k) and not blip(k) for k in range(int(w["start"] / HOP), int(w["end"] / HOP) + 1))
+
+    for j, w in enumerate(kept_w):
         ks = range(int(w["start"] / HOP), int(w["end"] / HOP) + 1)
         voiced = [k for k in ks if src_v.speech(k) and not blip(k)]
         if not voiced:
+            nb = kept_w[j - 1:j] + kept_w[j + 1:j + 2]
+            if re.sub(r"[^a-z]", "", w["text"].lower()) in SWALLOW and len(nb) == 2 and all(has_voice(x) for x in nb) \
+                    and w["end"] - w["start"] <= 0.25:
+                continue
             silent.append(f"{w['id']} '{w['text']}'")
         elif any(not kept(k * HOP + HOP / 2) for k in voiced):
             k = next(k for k in voiced if not kept(k * HOP + HOP / 2))
@@ -244,17 +256,20 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
 
     # 3c. Hook: staje u kadar i UI zone, ne preklapa se sa titlom i ne prekriva lice.
     hook = p.get("hook")
+    lay0 = p.get("layout") or {}
     if hook:
         from .captions import half_h
         from .hook import SAFE_BOTTOM, SAFE_TOP, box_widths
         widest = max(box_widths(hook))
         from .captions import to_output_y
         f0 = p.get("face", {})
-        face = {k: round(to_output_y(p, f0[k])) for k in ("head_top", "chin") if k in f0}  # na ekranu
+        dyn = lay0.get("type") == "dynamic"
+        s0 = 2 if dyn and hook.get("placement") == "line" else 1  # Dynamic: scena otvaranja (hook na liniji = scena 2)
+        face = {k: round(to_output_y(p, f0[k], s0)) for k in ("head_top", "chin") if k in f0}  # na ekranu
         cap_top, cap_bottom = p["captionY"] - half_h(p), p["captionY"] + half_h(p)
         clear_caption = (hook["y"] >= cap_bottom or hook["bottom"] <= cap_top
                          or cap_from >= hook["end"])  # Split: titl kreće tek posle hooka
-        if (p.get("layout") or {}).get("type") == "split":
+        if lay0.get("type") == "split" or s0 == 2:
             clear_face = hook["y"] >= face.get("chin", 0) or hook["bottom"] <= face.get("head_top", 0)
         else:  # Basic: pravi obris kose; dno hooka sme najviše do gornje trećine kose (camera.head_limits)
             from .camera import head_limits
@@ -274,10 +289,14 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
 
     # 3c2. Split Screen: govornik u donjoj polovini, teme ispod linije (titl/hook), lice ceo u kadru.
     lay = p.get("layout") or {}
-    if lay.get("type") == "split" and p.get("face"):
+    dyn_spans = []
+    if lay.get("type") == "dynamic" and (p.get("visuals") or {}).get("items"):
+        from .dynamic import spans as dyn_spans_of
+        dyn_spans = dyn_spans_of(p)
+    if (lay.get("type") == "split" or any(x["scene"] == 2 for x in dyn_spans)) and p.get("face"):
         from .captions import to_output_y
-        top, chin = to_output_y(p, p["face"]["head_top"]), to_output_y(p, p["face"]["chin"])
-        brows = to_output_y(p, p["face"]["chin"] - p["face"].get("face_h", 280))
+        top, chin = to_output_y(p, p["face"]["head_top"], 2), to_output_y(p, p["face"]["chin"], 2)
+        brows = to_output_y(p, p["face"]["chin"] - p["face"].get("face_h", 280), 2)
         # Uslov: lice (od obrva) ispod linije i brada u kadru. Kosa pod linijom je samo upozorenje: titl/hook na
         # liniji tada prekriva vrh kose, kao i u Basic-u (PLAN §23.3). Ranije je ovo slalo klijenta na novi snimak.
         ok = brows >= lay["line"] + 60 and chin <= 1920 - 120
@@ -287,9 +306,19 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
                         f"teme {top:.0f}, brada {chin:.0f} (≤ 1800)"))
 
     # 3c3. Split Screen, gornja polovina: plan pokriva ceo video, momenti nisu prekratki, fajlovi postoje.
-    if lay.get("type") == "split":
+    if lay.get("type") in ("split", "dynamic"):
         from .visuals import timeline, validate_plan, warnings
         items, problems = timeline(p)
+        if lay.get("type") == "dynamic":  # pravila formata (dynamic.py): must = pad provere, ostalo upozorenje
+            from .dynamic import problems as dyn_problems
+            dp = dyn_problems(p, items) if items else []
+            for sev, msg in dp:
+                if sev != "must":
+                    print(f"  · [{sev}] {msg}")
+            must = [m for s_, m in dp if s_ == "must"]
+            sc = {k: round(sum(x["end"] - x["start"] for x in dyn_spans if x["scene"] == k), 1) for k in (1, 2, 3, 4)}
+            _add(res, "dinamika", (not must, f"dynamic: scene (s) {sc} · {len(dyn_spans)} promena"
+                                   + ("" if not must else " → " + "; ".join(must[:3]))))
         problems = validate_plan(p.get("visuals") or {}, job) + problems if p.get("visuals") else ["nema plana"]
         cover = bool(items) and items[0]["start"] == 0 and abs(items[-1]["end"] - total) < frame
         _add(res, "gornja-polovina", (not problems and cover,
@@ -297,9 +326,14 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
                     + ("" if not problems else " → " + "; ".join(problems[:4]))))
         from .story import story_warnings
         from .visuals import severity, story_severity
+        opening = items[0] if items and items[0]["kind"] == "talk" else None  # Dynamic: video počinje govornikom
+        items = [it for it in items if it["kind"] != "talk"]  # Dynamic: "talk" = samo govornik, nije vizual
         for w in warnings(items):
             print(f"  · [{severity(w)}] {w}")
-        story_w = story_warnings(job, p, items)
+        from .planner import report as plan_report  # faza 5: tip videa, ciljni brojevi, okidači
+        for sev, msg in plan_report(p, timeline(p)[0]):
+            print(f"  · [{sev}] {msg}")
+        story_w = story_warnings(job, p, items, opening) if items else []
         for w in story_w:
             print(f"  · [{story_severity(w)}] {w}")
         blocked = [w for w in story_w if story_severity(w) == "must"]
@@ -362,14 +396,21 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
         for i_, g_ in enumerate(segs):
             starts[i_] = f_ / fps_
             f_ += g_["vFrames"]
+        if dyn_spans:  # Dynamic: zum postoji samo u sceni 1; skok na promeni scene sakriva hard cut
+            def _scene(t):
+                return next((x["scene"] for x in dyn_spans if x["start"] - 1e-3 <= t < x["end"]), 1)
+            cuts = {round(x["start"], 2) for x in dyn_spans}
+            missed = [m for m in missed if _scene(starts[m["seg"]]) == 1 and round(starts[m["seg"]], 2) not in cuts]
         _add(res, "skokovi", (not missed, f"vidljivi skokovi bez promene kadra: {len(missed)}"
                     + (" → " + ", ".join(f"{starts[m['seg']]:.1f}s (skok {m['jump']})" for m in missed[:6]) if missed else "")))
 
     # 3e. Audio fix: glasnoća za IG/TikTok/Shorts, vrh, klipovanje.
     if p.get("audio"):
         from .audio import TARGET_LUFS, TARGET_TP, loudness
-        lm = loudness(job.public / "voice.wav")
-        pcm_ = subprocess.run(["ffmpeg", "-v", "error", "-i", str(job.public / "voice.wav"), "-f", "f32le", "-"],
+        # glasnoća onoga što ide u video: miks sa efektima kad postoji (rez, dah i klikovi se proveravaju na čistom glasu)
+        shipped = job.public / "mix.wav" if p.get("sfx") and (job.public / "mix.wav").exists() else job.public / "voice.wav"
+        lm = loudness(shipped)
+        pcm_ = subprocess.run(["ffmpeg", "-v", "error", "-i", str(shipped), "-f", "f32le", "-"],
                               capture_output=True, check=True).stdout
         clipped = int((np.abs(np.frombuffer(pcm_, np.float32)) >= 0.999).sum())
         ok = abs(lm["lufs"] - TARGET_LUFS) <= 0.5 and lm["tp"] <= TARGET_TP + 0.05 and clipped == 0
@@ -422,9 +463,21 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
                     sc = cue["from"] + (cue["to"] - cue["from"]) * mid / max(1, s["vFrames"])
                     zoom = (sc, cue["ox"], cue["oy"])
                 lay = p.get("layout") or {}
-                if lay.get("type") == "split":  # donja polovina gotovog videa = isečak izvora od cropY
+                sc_ = next((x["scene"] for x in dyn_spans if x["start"] - 1e-3 <= (out_f + mid) / fps < x["end"]), 1) \
+                    if dyn_spans else None
+                if sc_ in (3, 4):  # Dynamic scene 3/4: govornika nema na ekranu
+                    out_f += s["vFrames"]
+                    continue
+                if sc_ == 2:
+                    zoom = None
+                if lay.get("type") == "split" or sc_ == 2:  # donja polovina gotovog videa = isečak izvora od cropY
                     h = 1920 - lay["line"]
                     out_c, src_c = (lay["line"], h), (lay.get("cropY", 0), h)
+                elif sc_ == 1:  # Dynamic scena 1: samo deo iznad senke kartice i titla (kartica sme da pokrije telo)
+                    from .captions import half_h as _hh
+                    from .dynamic import card_box
+                    h = int(min(p["captionY"] - _hh(p), card_box(p)[0] - 200))
+                    out_c = src_c = (0, h)
                 else:
                     out_c = src_c = None
                 diffs.append(float(np.abs(_frame(rendered, (out_f + mid + 0.5) / fps, crop=out_c)

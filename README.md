@@ -8,10 +8,11 @@
 - camera zooms on jump cuts (optional)
 - clean, loud-enough audio for Instagram / TikTok / Shorts
 
-Two formats so far:
+Three formats so far:
 
 - **Basic Edit**: your talking-head video, edited the CCC way.
 - **Split Screen**: you in the bottom half, and above you what you're talking about. Animated visuals that explain your points, real logos, headlines, screenshots and posts, or your own screenshots and screen recordings.
+- **Dynamic Edit**: your video keeps moving. You on camera with real proof under your captions, split scenes and short full-screen visuals, with subtle sound effects on the changes.
 
 You pick a format and style on a simple page, and the rest happens automatically.
 
@@ -80,7 +81,7 @@ Then **close and reopen Claude Code** (desktop app or terminal) so it picks up t
    Don't see `/ccc-edit` when you type `/`? Close Claude Code completely, open it again and start a new chat.
 3. **First time only:** Claude sets up the editor on your computer. This takes about **5–10 minutes** and you don't need to do anything. If your computer asks for permission to let a command run, allow it.
 4. The **CCC Editing Style Menu** opens in your browser:
-   - pick a **format**: **Basic Edit** or **Split Screen** (formats marked *Coming soon* arrive with updates)
+   - pick a **format**: **Basic Edit**, **Split Screen** or **Dynamic Edit** (formats marked *Coming soon* arrive with updates)
    - on the format's page, choose your details. For Basic Edit:
      - choose **Yes** or **No** for a text hook. With Yes, type your hook text
      - choose a **hook style** and where it sits (**below the captions** or **above your head**)
@@ -94,6 +95,7 @@ Then **close and reopen Claude Code** (desktop app or terminal) so it picks up t
      - **Your files** *(optional)*: drag in screenshots, screen recordings or clips you want on screen, and write when they should show (e.g. "when I talk about the audit"). Everything else gets animated visuals.
      - **Real visuals**: **Find real visuals online** (real logos, headlines, screenshots, posts and photos of what you mention) or **Animated visuals only**
      - **Links you mention** *(optional)*: paste links to articles, products or posts you talk about, one per line; they're used first
+   - **Dynamic Edit** has the same options as Split Screen (the hook is placed by the opening scene, the camera zoom works on your full-screen scenes), plus **Sound effects**: **On** or **Off**
    - click **Start editing**
 5. A few minutes later your finished video is saved **next to your original**, named `<your file>-CCC-edit.mp4`. Claude tells you what was cut and how long the video is now.
 

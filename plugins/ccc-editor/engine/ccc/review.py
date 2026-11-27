@@ -131,7 +131,9 @@ def client_report(p: dict, exported: str | None) -> str:
     lines.append("Camera: " + ("zoom on jump cuts" if p.get("camera") else "static"))
     if p.get("audio"):
         lines.append(f"Audio: cleaned and leveled to {p['audio']['after']['lufs']} LUFS (Instagram/TikTok standard)")
-    if (p.get("layout") or {}).get("type") == "split":
+    # svaki format sa gornjim delom (Split, Dynamic): izvori pravih vizuala uvek u izveštaju (SKILL.md, pravilo 7;
+    # 27.11. Dynamic izveštaj ih nije imao jer je proveravao samo "split")
+    if (p.get("layout") or {}).get("type") in ("split", "dynamic") or p.get("top"):
         from .project import Job
         from .web import real_visuals
         try:

@@ -1,4 +1,5 @@
 import type {TopSpec} from './components/TopHalf';
+import type {DynSpec} from './Dynamic';
 import type {FontSpec} from './style';
 /**
  * Deo originalnog snimka koji ostaje. srcStart/srcEnd = tačan isečak zvuka (s);
@@ -8,7 +9,8 @@ export type Segment = {srcStart: number; srcEnd: number; vFrom?: number; vFrames
 
 /** Jedan titl: 2–4 reči, vreme na IZLAZNOJ vremenskoj liniji (posle rezova), u sekundama. */
 export type CaptionWord = {text: string; start: number};
-export type CaptionChunk = {text: string; start: number; end: number; wt?: CaptionWord[]; key?: number; emphasis?: string[]};
+/** y = sopstvena pozicija titla (Dynamic Edit: po sceni); bez nje važi captionY. */
+export type CaptionChunk = {text: string; start: number; end: number; wt?: CaptionWord[]; key?: number; emphasis?: string[]; y?: number; scene?: number};
 /** clean = Stil 1 (blur-in) · karaoke = Stil 2 (pop + aktivna reč u boji) · box = Stil 3 (crn boks, reči se pune)
  *  · minimal = Stil 4 (glavna reč Inter Bold, ostalo Inter Light). */
 export type CaptionStyle = 'clean' | 'karaoke' | 'box' | 'minimal';
@@ -41,6 +43,8 @@ export type HookSpec = {
 export type CameraCue = {seg: number; from: number; to: number; ox: number; oy: number};
 
 export type EditProps = {
+  /** Geometrijska proba (engine/ccc/geometry.py): meri raspored i piše CCC_GEOM u konzolu. */
+  probe?: boolean;
   /** Putanja snimka u odnosu na public/. */
   video: string;
   /** Isečen zvuk (voice.wav iz engine-a). Ako postoji, zvuk snimka se utišava. */
@@ -62,9 +66,9 @@ export type EditProps = {
   /** Set fontova za titlove i hook (engine/ccc/fonts.py); bez njega CCC podrazumevani. */
   font?: FontSpec | null;
   /** Raspored: bez njega ceo kadar; split = sadržaj gore, govornik dole (isečak izvora od cropY). */
-  layout?: {type: 'split'; line: number; cropY?: number} | null;
+  layout?: {type: 'split' | 'dynamic'; line: number; cropY?: number; /** horizontalan izvor, Dynamic scena 2 (PLAN §29.11) */ splitVideo?: string} | null;
   /** Split Screen: titlovi kreću tek kad hook nestane (s); 0 = od starta. */
   captionsFrom?: number;
   /** Split Screen: gornja polovina — stil, akcenat i momenti. */
-  top?: TopSpec | null;
+  top?: TopSpec | DynSpec | null;
 };

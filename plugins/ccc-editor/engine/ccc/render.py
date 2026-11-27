@@ -15,8 +15,9 @@ from .project import REMOTION, Job, remotion_cli
 
 def captions_from(p: dict) -> float:
     """Split Screen: titlovi stoje na mestu hooka, pa kreću tek kad hook nestane (bez hooka: od starta)."""
-    if (p.get("layout") or {}).get("type") == "split" and p.get("hook"):
-        return float(p["hook"]["end"])
+    kind = (p.get("layout") or {}).get("type")
+    if p.get("hook") and (kind == "split" or (kind == "dynamic" and p["hook"].get("placement") == "line")):
+        return float(p["hook"]["end"])  # Dynamic: samo kad otvara scena 2 (hook na liniji)
     return 0.0
 
 
@@ -25,7 +26,7 @@ MAX_FPS = 60.5  # izvoz nikad iznad 60 fps (Instagram/TikTok/telefoni)
 
 def fps_mult(p: dict) -> int:
     """Koliko puta više frejmova od izvora renderujemo: Split Screen 2× (25 → 50, 30 → 60), ali nikad preko 60 fps."""
-    if (p.get("layout") or {}).get("type") != "split":
+    if (p.get("layout") or {}).get("type") not in ("split", "dynamic"):
         return 1
     return max(1, min(2, int(MAX_FPS // float(p["fps"]))))
 
@@ -33,7 +34,8 @@ def fps_mult(p: dict) -> int:
 def render_props(job: Job, p: dict) -> Path:
     props = {
         "video": p["media"]["video"],
-        "audio": p["media"]["voice"],
+        # zvučni efekti (sfx.py): mix.wav = glas + efekti na -14 LUFS; bez njih čist glas
+        "audio": (p.get("sfx") or {}).get("file") or p["media"]["voice"],
         "fps": p["fps"],
         "segments": p["segments"],
         "captions": p.get("captions", []),
