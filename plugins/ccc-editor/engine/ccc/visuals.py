@@ -609,6 +609,15 @@ def validate_plan(plan: dict, job) -> list[str]:
             if any(key in hl for key in ("x", "y", "w", "h")) or d.get("focus"):
                 errs.append(f"moment {i} (screenshot): ručne koordinate isticanja/fokusa nisu dozvoljene (seku tekst) — "
                             "uzmi ih iz stranice: ccc shot --find \"<fraza>\" (fokus) i --mark \"<ime/cifra>\" (oznake)")
+            if d.get("highlight") and not d.get("marks") and not d.get("tour") and job is not None:
+                # isticanje bez nađenog dela (PLAN §29.34, rare-meta-ads-2: --find nije našao frazu → stranica je u sceni
+                # 2 i 4 odletela gore levo, sitna i isečena): bez fokusa nema čega da se istakne
+                from .web import sources as _srcs
+                from .assets import nfc as _nfc
+                ws0 = _srcs(job).get(_nfc(str(d.get("file")))) or {}
+                if ws0.get("kind") == "screenshot" and not ws0.get("rect"):
+                    errs.append(f"moment {i} (screenshot): highlight bez nađenog dela ('{ws0.get('find') or ''}' nije nađen pri "
+                                "snimanju) — izbaci highlight (cela stranica) ili snimi ponovo sa frazom koja postoji na stranici")
             stp = d.get("stamp")
             if stp is not None and not (isinstance(stp, dict) and 1 <= len(_t(stp)) <= 14):
                 errs.append(f"moment {i} (screenshot): stamp je {{text (≤ 14 znakova, npr. \"LEAKED\"), at, tone}}")

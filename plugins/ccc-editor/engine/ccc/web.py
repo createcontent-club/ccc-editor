@@ -190,7 +190,25 @@ def fetch(job, url: str, for_word: str | None, as_name: str | None = None) -> st
         out = _target(job, stem, ".jpg" if ext == ".jpeg" else ext)
         out.write_bytes(data)
     _record(job, out.name, url, "image", for_word)
+    if "photo" in out.name and _looks_like_ui(out):
+        # PLAN §29.26 (dyn-actor): "fotografija" iz serije je bila snimak Weibo statistike
+        return out.name + "  ⚠ liči na snimak ekrana ili grafiku (velike ravne površine), ne na fotografiju: pogledaj je pre plana"
     return out.name
+
+
+def _looks_like_ui(f: Path) -> bool:
+    """Grub test: tri najčešće boje pokrivaju ≥ 45 % slike (ekran aplikacije, tabela, grafika); fotografija skoro nikad."""
+    try:
+        from PIL import Image
+        im = Image.open(f).convert("RGB")
+        im.thumbnail((200, 200))
+        cols = sorted(im.getcolors(200 * 200) or [], reverse=True)
+        total = im.width * im.height
+        # …i bar 6 ravnih boja sa ≥ 0.5 % (UI ima više ravnih površina; proizvod na beloj pozadini samo jednu-dve)
+        flat = sum(1 for c, _ in cols if c / total > 0.005)
+        return bool(cols) and sum(c for c, _ in cols[:3]) / total >= 0.45 and flat >= 6
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def check_url(url: str) -> str:
@@ -254,7 +272,8 @@ def shot(job, url: str, for_word: str | None, find: str | None = None, selector:
                          f"(objava obrisana/privatna?) ili uzmi ceo ekran bez --crop.")
     _record(job, out.name, res.get("url") or url, "screenshot", for_word,
             {"title": res.get("title"), "rect": res.get("rect"), "find": find, "mobile": mobile, "w": res.get("w"), "h": res.get("h"),
-             "crop": crop, "marks": [m for m in res.get("marks") or [] if m.get("rect")], "partial": res.get("partial")})
+             "crop": crop, "marks": [m for m in res.get("marks") or [] if m.get("rect")], "partial": res.get("partial"),
+             "matches": res.get("matches") or 0})
     return out.name, res
 
 

@@ -313,7 +313,7 @@ RISE_DB = 4.0      # porast iznad najtišeg dela = nov zvuk (udah) → rezerva s
 SAFE_PAD = 0.02    # prvih 20 ms uz glas uvek ostaje (stari standard), i kad nije tišina
 
 
-def _quiet_edge(voice: Voice, t: float, pad: float, limit: float) -> float:
+def _quiet_edge(voice: Voice, t: float, pad: float, limit: float, plateau: bool = False) -> float:
     """Ivica segmenta: od glasa (t) do `pad` sekundi pre (pad < 0) ili posle (pad > 0). Prolazi kroz rep
     reči i tišinu, a staje kad krene NOV zvuk (udah, šum): nivo poraste > RISE_DB iznad najtišeg dela
     viđenog do tada i pređe QUIET_DB — tako duža rezerva nikad ne uvuče uzdah, a ne seče rep reči."""
@@ -323,6 +323,7 @@ def _quiet_edge(voice: Voice, t: float, pad: float, limit: float) -> float:
     # postane "najtiši" i porast se ne primeti (test-video-3: udah pre "It never" je prošao).
     safe = [int((t + j * HOP) / HOP) if sign > 0 else int((t - (j + 1) * HOP) / HOP) for j in range(round(d / HOP))]
     low = min((float(voice.rel[k]) for k in safe if 0 <= k < len(voice.rel)), default=float("inf"))
+    prev = float(voice.rel[safe[-1]]) if safe and 0 <= safe[-1] < len(voice.rel) else float("inf")
     while d + HOP <= full + 1e-9:
         k = int((t + d) / HOP) if sign > 0 else int((t - d - HOP) / HOP)  # frejm koji bi se dodao
         if not 0 <= k < len(voice.rel):
@@ -330,7 +331,18 @@ def _quiet_edge(voice: Voice, t: float, pad: float, limit: float) -> float:
         r = float(voice.rel[k])
         if r > QUIET_DB and r > low + RISE_DB:
             break
+        # Pre reči (unazad): čujan zvuk ostaje samo dok RASTE ka reči (suglasnik na početku); ravan čujan deo je
+        # udah pred reč (PLAN §29.34, aazar-trial-2 376.06–376.15 pred "Fourth": −73 → −51 dB, ravno 90 ms)
+        if plateau and sign < 0 and r > QUIET_DB and r >= prev - 0.5:
+            # …ali samo kad je to čujan deo od bar 40 ms (udah); kratak prasak (1–3 frejma) je zatvoreni suglasnik
+            # na početku reči ('t' u "talked", actor-dyn 2.20 s) i ostaje
+            run_len = 0
+            while k - run_len >= 0 and float(voice.rel[k - run_len]) > QUIET_DB and run_len < 4:
+                run_len += 1
+            if run_len >= 4:
+                break
         low = min(low, r)
+        prev = r
         d += HOP
     x = t + sign * d
     return min(limit, x) if sign > 0 else max(limit, x)
@@ -394,6 +406,33 @@ def compute(words: list[dict], utterances: list[dict], removed: dict[str, str], 
             if os.environ.get('CCC_DEBUG_CUT'):
                 print(f'  [rupa posle pokušaja] {he:.2f}–{onset:.2f} ({why}, glas {voiced:.2f} s, pre {nxt["id"]})')
             holes.append((he, round(onset, 3), why))
+
+    # Granice rupe izbačene REČI su Whisper-ove, a on početak reči stavlja kasnije od glasa (aazar-trial-2 402.92–403.06:
+    # "again, | just" govoreno u jednom dahu, a izbačeno "just" je počinjalo tek na 403.06 → 'j' je ostalo u rezu).
+    # Rupa se širi do najdublje tačke glasa između nje i susedne zadržane reči (pauza, ili bar najtiši deo spoja).
+    def deepest(a: float, b: float) -> float | None:
+        i0, i1 = int(round(a / HOP)), min(len(voice.rel), int(round(b / HOP)))
+        if i1 - i0 < 3:
+            return None
+        seg = voice.rel[i0:i1]
+        return (i0 + min(range(len(seg)), key=lambda i: seg[i])) * HOP
+
+    kept_any = sorted((w for w in words if w["id"] not in removed and str(w.get("text", "")).strip()), key=lambda w: w["start"])
+    widened = []
+    for hs, he, why in holes:
+        if why != "noise":
+            prev = max((w for w in kept_any if w["end"] <= hs + 0.01), key=lambda w: w["end"], default=None)
+            if prev and 0.03 <= hs - prev["end"] <= 0.3:
+                x = deepest(prev["end"], hs + 0.02)
+                if x is not None and x < hs:
+                    hs = round(x, 3)
+            nxt = min((w for w in kept_any if w["start"] >= he - 0.01), key=lambda w: w["start"], default=None)
+            if nxt and 0.03 <= nxt["start"] - he <= 0.3:
+                x = deepest(he - 0.02, nxt["start"])
+                if x is not None and x > he:
+                    he = round(x, 3)
+        widened.append((hs, he, why))
+    holes = widened
 
     hole_spans = [(s, e) for s, e, _ in holes]
     pieces = _subtract(voice.runs, hole_spans)
@@ -508,7 +547,10 @@ def compute(words: list[dict], utterances: list[dict], removed: dict[str, str], 
             pre = min(pre, SAFE_PAD)
         if i + 1 < len(raw) and _breathy(voice, e, raw[i + 1][0]) and not inside_word(e, raw[i + 1][0]):
             post = min(post, SAFE_PAD)
-        padded.append((_quiet_edge(voice, s, -pre, lo), _quiet_edge(voice, e, post, hi)))
+        # udah pred reč se odseca samo pred NOVIM segmentom (pauza duža od obe rezerve, ili početak videa): gde bi se
+        # rezerve ionako spojile, skraćena rezerva bi napravila rez od ~10 ms usred govora (regresija 28.11.)
+        alone = i == 0 or s - raw[i - 1][1] > cfg["pre"] + cfg["post"] + 0.02 or hole_between(raw[i - 1][1], s)
+        padded.append((_quiet_edge(voice, s, -pre, lo, plateau=bool(alone)), _quiet_edge(voice, e, post, hi)))
     segs: list[list[float]] = []
     for s, e in padded:
         if segs and s <= segs[-1][1]:

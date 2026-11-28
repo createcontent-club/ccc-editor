@@ -51,6 +51,50 @@ from .audio import loudness
 from .project import DEFAULT_CUT, PACING, ROOT, SPLIT_LINE, Job
 
 
+def _abandoned_take(job: Job, p: dict, moved: list[dict], old_span: dict) -> list[tuple[float, float]]:
+    """Posle `relisten`: delovi izvora gde su pomerene reči ranije stajale, a sada nema nijedne zadržane reči →
+    napušten pokušaj. Granica je najdublja pauza između tog dela i nove pozicije reči (glas reči ostaje ceo)."""
+    if not moved:
+        return []
+    from .cut import resolve
+    from .energy import HOP, Voice
+    from .media import decode_mono
+    removed = resolve(p["words"], p["utterances"], p["decisions"])
+    ids = {w["id"] for w in moved}
+    others = [w for w in p["words"] if w["id"] not in ids and w["id"] not in removed and str(w.get("text", "")).strip()]
+    o_lo = min(old_span[i][0] for i in ids); o_hi = max(old_span[i][1] for i in ids)
+    n_lo = min(w["start"] for w in moved); n_hi = max(w["end"] for w in moved)
+    voice = Voice(decode_mono(job.dir / "source-audio.wav"))
+
+    def deepest(a: float, b: float) -> float:
+        i0, i1 = int(a / HOP), min(len(voice.rel), int(b / HOP))
+        if i1 - i0 < 3:
+            return a
+        seg = voice.rel[i0:i1]
+        return (i0 + min(range(len(seg)), key=lambda i: seg[i])) * HOP
+
+    out = []
+    if n_lo - o_lo >= 0.3:  # reči su otišle KASNIJE: prvi pokušaj [o_lo, pauza pred n_lo]
+        # Whisper zna da stavi početak reči ~0.2 s ranije (aazar 207.75 naspram stvarnih 207.94): pauza se traži i malo
+        # posle n_lo; najdublja tačka nikad nije usred glasa reči
+        b = deepest(max(o_lo, n_lo - 0.4), n_lo + 0.15)
+        span = (round(max(0.0, o_lo - 0.02), 3), round(b, 3))
+        if span[1] - span[0] >= 0.15 and not any(w["start"] < span[1] and w["end"] > span[0] for w in others):
+            out.append(span)
+            for w in moved:  # reč počinje posle pauze (inače bi prazan deo "preklapao" reč i rez bi ga zanemario)
+                if w["start"] < span[1] < w["end"]:
+                    w["start"] = span[1]
+    if o_hi - n_hi >= 0.3:  # reči su otišle RANIJE: kasniji (napušten) pokušaj [pauza posle n_hi, o_hi]
+        a = deepest(max(0.0, n_hi - 0.15), max(n_hi + 0.03, min(o_lo + 0.05, o_hi) if o_lo > n_hi else n_hi + 0.4))
+        span = (round(a, 3), round(o_hi + 0.02, 3))
+        if span[1] - span[0] >= 0.15 and not any(w["start"] < span[1] and w["end"] > span[0] for w in others):
+            out.append(span)
+            for w in moved:
+                if w["start"] < span[0] < w["end"]:
+                    w["end"] = span[0]
+    return out
+
+
 def _recut(job: Job, p: dict) -> dict:
     from . import cut
     from .audio import finalize_voice, loudness
@@ -325,8 +369,10 @@ def main(argv: list[str]) -> None:
     sk = sub.add_parser("keep"); sk.add_argument("name"); sk.add_argument("words")
     # Isecanje zvuka koji NIJE u transkriptu (zaostali pokušaj koji je Whisper "progutao", vidi `ccc verify`):
     # izvorne sekunde start–end postaju prazan deo (kao dah/šum) — preživi svaki ponovni rez.
-    so = sub.add_parser("cutout"); so.add_argument("name"); so.add_argument("start", type=float); so.add_argument("end", type=float)
-    so.add_argument("reason", nargs="?", default="retake")
+    so = sub.add_parser("cutout"); so.add_argument("name"); so.add_argument("start", type=float, nargs="?")
+    so.add_argument("end", type=float, nargs="?"); so.add_argument("reason", nargs="?", default="retake")
+    # poništi isečak (PLAN §29.33): `cutout <ime> --undo` = poslednji, `cutout <ime> --undo <s>` = onaj koji sadrži s
+    so.add_argument("--undo", action="store_true")
     # Brza provera vizuala bez celog rendera: kadrovi gotove kompozicije u zadatim sekundama (izlaz) → work/<ime>/stills/
     st = sub.add_parser("stills"); st.add_argument("name"); st.add_argument("times", nargs="+", type=float)
     # Geometrijska provera (engine/ccc/geometry.py): probni render meri raspored → isečeno, van ekrana, preklapanje, razmaci
@@ -369,7 +415,11 @@ def main(argv: list[str]) -> None:
     sub.add_parser("research").add_argument("name")
     sa2 = sub.add_parser("assets"); sa2.add_argument("name"); sa2.add_argument("--add", dest="add_file")
     sa2.add_argument("--note", default="")
-    sw = sub.add_parser("word"); sw.add_argument("name"); sw.add_argument("id"); sw.add_argument("text")
+    # pogrešno preuzet fajl (PLAN §29.27): briše original, pripremljene kopije i zapis porekla; nikad fajl iz plana
+    sa2.add_argument("--remove", dest="remove_file")
+    sw = sub.add_parser("word"); sw.add_argument("name"); sw.add_argument("id"); sw.add_argument("text", nargs="?")
+    # tačno vreme reči u izvoru (PLAN §29.33: reč postavljena na udah, relisten je nije pomerio): --at <s> <e>
+    sw.add_argument("--at", nargs=2, type=float, metavar=("START", "END"))
     sl = sub.add_parser("listen"); sl.add_argument("name"); sl.add_argument("start", type=float); sl.add_argument("end", type=float)
     sy = sub.add_parser("key"); sy.add_argument("name"); sy.add_argument("index", type=int); sy.add_argument("word")
     sa = sub.add_parser("approve"); sa.add_argument("name"); sa.add_argument("gate", choices=["cut", "captions", "hook", "camera", "audio", "final"])
@@ -510,6 +560,12 @@ def main(argv: list[str]) -> None:
             print(f"✓ screenshot: {name} · {res.get('w')}×{res.get('h')} · \"{(res.get('title') or '')[:70]}\""
                   + (f" · deo \"{a.find or a.selector}\": x {r['x']} y {r['y']} w {r['w']} h {r['h']} (za focus/highlight)" if r else "")
                   + ("" if res.get("found") else f" · ⚠ \"{a.find or a.selector}\" nije nađen na stranici"))
+            if (res.get("matches") or 0) > 1:
+                print(f"  ⚠ \"{a.find}\" se na stranici javlja {res['matches']} puta: fokus je na najkrupnijem, a možda nije onaj "
+                      "o kome se govori — pogledaj snimak ili uzmi frazu koja se javlja jednom (naslov, cela rečenica)")
+            if not res.get("found"):
+                print("  ⚠ bez nađenog dela nema fokusa: u planu ovaj snimak ide bez `highlight` (ceo ekran, lagan zum), "
+                      "ili snimi ponovo sa frazom koja postoji na stranici")
         elif a.cmd == "logo":
             print(web.logo(job, a.brand, a.domain))
         elif a.cmd == "clip":
@@ -524,6 +580,32 @@ def main(argv: list[str]) -> None:
         job.lock()
         if a.add_file:
             print(f"✓ dodat fajl: {add(job, Path(a.add_file).expanduser(), a.note)}")
+        if a.remove_file:
+            from .assets import adir, nfc, uid
+            name = nfc(Path(a.remove_file).name)
+            f = adir(job) / name
+            if not f.exists():
+                raise SystemExit(f"Nema fajla {name} u assets/ (vidi `ccc assets {a.name}`)")
+            pf = job.dir / "project.json"
+            plan = json.loads(pf.read_text()).get("visuals") if pf.exists() else None
+            if plan and name in json.dumps(plan, ensure_ascii=False):
+                raise SystemExit(f"{name} je u planu vizuala: prvo ga zameni u planu (`ccc visuals {a.name} --set …`), pa obriši")
+            f.unlink()
+            for sub_d in ("_ready", "_preview"):
+                for x in (adir(job) / sub_d).glob(uid(name) + "*"):
+                    x.unlink()
+            sf = adir(job) / "_sources.json"
+            if sf.exists():
+                src = json.loads(sf.read_text())
+                if src.pop(name, None) is not None:
+                    sf.write_text(json.dumps(src, indent=1, ensure_ascii=False))
+            cf = job.dir / "choices.json"
+            if cf.exists():
+                ch = json.loads(cf.read_text())
+                if any(nfc(x.get("file", "")) == name for x in ch.get("assets", [])):
+                    ch["assets"] = [x for x in ch["assets"] if nfc(x.get("file", "")) != name]
+                    cf.write_text(json.dumps(ch, indent=1, ensure_ascii=False))
+            print(f"✓ obrisan fajl: {name} (i njegov zapis porekla)")
         cf = job.dir / "choices.json"
         notes = {x["file"]: x.get("note", "") for x in json.loads(cf.read_text()).get("assets", [])} if cf.exists() else {}
         print(describe(prepare(job, notes)))
@@ -559,6 +641,14 @@ def main(argv: list[str]) -> None:
         job.dir.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps(clean, indent=1, ensure_ascii=False))
         print("✓ izbori: " + json.dumps(clean, ensure_ascii=False))
+        pj = job.dir / "project.json"
+        if clean.get("hook_text") and pj.exists():
+            from .hook import text_warnings
+            try:
+                for m in text_warnings(json.loads(pj.read_text()), clean["hook_text"]):
+                    print(f"! hook: {m}")
+            except Exception:  # noqa: BLE001 — upozorenje nikad ne ruši čuvanje izbora
+                pass
         return
 
     if a.cmd == "prepare":
@@ -726,7 +816,26 @@ def main(argv: list[str]) -> None:
             r = subprocess.run(remotion_cli("still", "CccEdit", str(f), f"--props={props}", f"--frame={int(t * fps)}",
                                             "--scale=0.5"), cwd=REMOTION, capture_output=True, text=True)
             print(f"  {t:6.2f}s → {f}" if r.returncode == 0 else f"  {t:6.2f}s ✗ {(r.stderr or r.stdout).strip()[-300:]}")
+    elif a.cmd == "cutout" and a.undo:
+        cuts = [u for u in p["utterances"] if u.get("cutout")]
+        if not cuts:
+            raise SystemExit("Nema isečaka za poništavanje.")
+        u = next((u for u in reversed(cuts) if u["start"] - 0.01 <= a.start <= u["end"] + 0.01), None) \
+            if a.start is not None else cuts[-1]
+        if u is None:
+            raise SystemExit(f"Nijedan isečak ne sadrži {a.start}s. Isečci: "
+                             + ", ".join(f"{c['start']:.2f}–{c['end']:.2f}" for c in cuts))
+        if any(w.get("u") is not None and w["u"] >= p["utterances"].index(u) for w in p["words"]):
+            # reči upućuju na izgovorene delove po indeksu: isečak se ne briše, nego gasi (prazan raspon)
+            u["end"] = u["start"]
+            u["cutout_undone"] = True
+        else:
+            p["utterances"].remove(u)
+        p = _recut(job, p)
+        print(f"✓ poništen isečak {u['start']:.2f}–{u.get('end', u['start']):.2f}s · trajanje {p['stats']['after']}s")
     elif a.cmd == "cutout":
+        if a.start is None or a.end is None:
+            raise SystemExit("Upotreba: ccc cutout <ime> <start> <end> [razlog]  ili  ccc cutout <ime> --undo [s]")
         if not (0 <= a.start < a.end <= p["source"]["duration"] + 0.01):
             raise SystemExit(f"Neispravan raspon {a.start}–{a.end} s (snimak traje {p['source']['duration']:.1f} s)")
         inside = [w for w in p["words"] if w["start"] < a.end and w["end"] > a.start]
@@ -822,6 +931,7 @@ def main(argv: list[str]) -> None:
             print(f"✓ zamenjeno {a.start:.1f}–{a.end:.1f}s: \"" + " ".join(w["text"] for w in ws if w["text"]) + f"\" · trajanje {p['stats']['after']}s")
             return
         A, B = [nz(w["text"]) for w in ws], [nz(h[2]) for h in heard]
+        old_span = {w["id"]: (w["start"], w["end"]) for w in ws}
         moved = []
         for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, A, B, autojunk=False).get_opcodes():
             if op == "equal":
@@ -835,10 +945,18 @@ def main(argv: list[str]) -> None:
             if uw and any(w["id"] in moved for w in uw):
                 u["start"], u["end"] = round(min(w["start"] for w in uw), 3), round(max(w["end"] for w in uw), 3)
         miss = [w["id"] for w in ws if w["id"] not in moved and not any(abs(w["start"] - h[0]) <= 0.08 for h in heard)]
+        # Napušten pokušaj ispada sam (PLAN §29.34, aazar-trial-2 "The blush… The blush went viral": reči su otišle na
+        # drugi pokušaj, a zvuk prvog je ostao jer je bio u istom talasu glasa sa rečima). Deo gde su reči BILE, a više
+        # nisu, i gde nema nijedne druge zadržane reči, postaje cutout (do najdublje pauze pred/posle nove pozicije).
+        auto_cut = _abandoned_take(job, p, [w for w in ws if w["id"] in moved], old_span)
+        for s0, s1 in auto_cut:
+            p["utterances"].append({"id": f"u{len(p['utterances'])}", "start": s0, "end": s1, "text": "", "from": None,
+                                    "to": None, "cutout": "retake", "auto": "relisten"})
         p = _recut(job, p)
         print(f"✓ preslušano {a.start:.1f}–{a.end:.1f}s: novo vreme za {len(moved)} reči"
               + (f" ({moved[0]}–{moved[-1]})" if moved else "") + f" · trajanje {p['stats']['after']}s"
-              + (f" · ! bez para u slušanju: {', '.join(miss[:8])}" if miss else ""))
+              + (f" · ! bez para u slušanju: {', '.join(miss[:8])}" if miss else "")
+              + "".join(f"\n  ✓ napušten pokušaj {s0:.2f}–{s1:.2f}s izbačen (bez reči posle preslušavanja)" for s0, s1 in auto_cut))
     elif a.cmd == "retime":
         from .transcribe import retime_numbers
         changed = retime_numbers(job.dir / "source-audio.wav", p["words"], p["utterances"])
@@ -966,6 +1084,9 @@ def main(argv: list[str]) -> None:
             h = p["hook"]
             colors = f", boks {h['bg']} / tekst {h['fg']}" if h.get("bg") else ""
             print(f"✓ hook ({h['style']}{colors}): {len(h['lines'])} reda, {h['position']}, y {h['y']}–{h['bottom']}, traje 0–{h['end']:.2f}s")
+            from .hook import text_warnings
+            for m in text_warnings(p, a.text):
+                print(f"! hook: {m}")
             for line, w in zip(h["lines"], box_widths(h)):
                 print(f"  [{line}]  {w:.0f} px")
             if not h["fits"]:
@@ -1017,12 +1138,28 @@ def main(argv: list[str]) -> None:
         w = next((w for w in p["words"] if w["id"] == a.id), None)
         if not w:
             raise SystemExit(f"Nepoznat ID reči: {a.id}")
-        old, w["text"] = w["text"], a.text.strip()
+        if a.text is None and not a.at:
+            raise SystemExit("Upotreba: ccc word <ime> <wID> \"Tekst\"  i/ili  --at <start> <end> (sekunde izvora)")
+        old = w["text"]
+        if a.text is not None:
+            w["text"] = a.text.strip()
         for u in p["utterances"]:  # i tekst izgovorenog dela, da transkript bude tačan
             if u.get("from") and w["u"] == int(u["id"][1:]):
                 u["text"] = " ".join(x["text"] for x in p["words"] if x["u"] == w["u"])
-        job.save(p)
-        print(f"✓ {a.id}: '{old}' → '{w['text']}'")
+        if a.at:
+            s0, s1 = a.at
+            if not (0 <= s0 < s1 <= p["source"]["duration"] + 0.01):
+                raise SystemExit(f"Neispravno vreme {s0}–{s1} s (snimak traje {p['source']['duration']:.1f} s)")
+            w["start"], w["end"] = round(s0, 3), round(s1, 3)
+            uw = [x for x in p["words"] if x["u"] == w["u"] and str(x.get("text", "")).strip()]
+            uu = p["utterances"][w["u"]] if 0 <= w["u"] < len(p["utterances"]) else None
+            if uu and uw:
+                uu["start"], uu["end"] = round(min(x["start"] for x in uw), 3), round(max(x["end"] for x in uw), 3)
+            p = _recut(job, p)
+            print(f"✓ {a.id}: '{old}' → '{w['text']}' · vreme {s0:.2f}–{s1:.2f}s · trajanje {p['stats']['after']}s")
+        else:
+            job.save(p)
+            print(f"✓ {a.id}: '{old}' → '{w['text']}'")
         if p.get("captions"):
             main(["captions", a.name])
     elif a.cmd == "keys":

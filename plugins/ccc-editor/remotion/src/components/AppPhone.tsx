@@ -1,10 +1,11 @@
 import React from 'react';
-import {Img, staticFile} from 'remotion';
+import {Img, staticFile, useVideoConfig} from 'remotion';
 import * as Ph from '@phosphor-icons/react';
 import {
   PW, PH, Pal, Rect, St, Skin, ease, T, txt, RED, rgba, ui, abs, POP, countAt, fmtIG, fmtNum, arrivals, slotY, Caret,
 } from './appCore';
 import {AppIcon, IgGradient} from './appIcons';
+import {Vid} from './Vid';
 import {MOTION} from '../motion';
 
 /**
@@ -337,9 +338,17 @@ const IgInbox: React.FC<{st: St; a: Record<string, Rect>}> = ({st, a}) => {
 // ------------------------------------------------------------------ Instagram, faza V2 (22. nov 2026, PLAN §27):
 // ekrani o kojima klijenti najčešće pričaju — red priča (i "spotlight"), jedna priča (seen by, ponovna gledanja, lista),
 // reel (lajkovi, srce), DM razgovor (automatski odgovor na ključnu reč). Pravi UI umesto ikonica (principles.md 64).
+/** Klip u telefonu: trimBefore je u frejmovima kompozicije (fps kompozicije), start u sekundama klipa. */
+const MediaVid: React.FC<{src: string; start: number; style: React.CSSProperties}> = ({src, start, style}) => {
+  const {fps} = useVideoConfig();
+  return <Vid src={staticFile(src)} muted trimBefore={Math.round(start * fps)} style={style} />;
+};
 const media = (m: any, i: number, style: React.CSSProperties = {}) => {
   const src = file(m);
-  return src ? <Img src={staticFile(src)} style={{position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', ...style}} />
+  const box: React.CSSProperties = {position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', ...style};
+  // klip kao medij reel-a/priče (PLAN §29.34: <Img> sa .mp4 je bio prazan plavi telefon) → pravi snimak, bez zvuka
+  if (src && /\.(mp4|mov|m4v|webm)$/i.test(src)) return <MediaVid src={src} start={Number(m?.start) || 0} style={box} />;
+  return src ? <Img src={staticFile(src)} style={box} />
     : <div style={{position: 'absolute', inset: 0, background: TILE_BG[i % TILE_BG.length], ...style}} />;
 };
 const TRAY_Y = 112;

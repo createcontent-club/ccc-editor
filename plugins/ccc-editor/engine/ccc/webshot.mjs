@@ -170,6 +170,8 @@ const FINDER = `(() => {
   const tight = Math.min(...cands.map((c) => c.len));
   const near = cands.filter((c) => c.len <= Math.max(tight * 1.6, ${JSON.stringify((o.find || '').length)} + 40));
   near.sort((a, b) => (b.head - a.head) || (b.fs - a.fs) || (a.len - b.len));
+  // koliko puta se fraza javlja (PLAN §29.34: "Rare Beauty" na stranici biblioteke reklama je izabrao tuđu reklamu)
+  window.__cccMatches = cands.length;
   return near[0].e;
 })()`;
 // Element viši od ekrana (ceo članak u jednom bloku, globaltimes.cn): fokus su redovi oko same fraze — pravougaonik
@@ -329,12 +331,13 @@ const wall = o.svg ? null : await js(`(() => {
   return null;
 })()`);
 const href = await js('location.href');
+const matches = o.find && !o.selector ? ((await js('window.__cccMatches || 0')) || 0) : 0;
 const s = (v) => (rect ? Math.round(v * DSF) : null);
 const cropped = Boolean(clip && o.crop);
 done({ok: true, title, url: href, w: clip ? Math.round(clip.width * (o.svg ? 1 : DSF)) : W * DSF, h: clip ? Math.round(clip.height * (o.svg ? 1 : DSF)) : H * DSF,
   status: docStatus, wall: docStatus >= 400 ? (docStatus === 404 || docStatus === 410 ? 'page not found' : `HTTP ${docStatus}`) : wall,
   rect: rect && !cropped ? {x: s(rect.x), y: s(rect.y), w: s(rect.w), h: s(rect.h)} : null, found: Boolean(rect) || !(o.find || o.selector),
-  partial: Boolean(rect && rect.w && (rect.cut)),
+  partial: Boolean(rect && rect.w && (rect.cut)), matches,
   marks: marks.map((m) => ({text: m.text, rect: m.rect && !cropped ? {x: Math.round(m.rect.x * DSF), y: Math.round(m.rect.y * DSF),
     w: Math.round(m.rect.w * DSF), h: Math.round(m.rect.h * DSF)} : null,
     lines: m.rect && !cropped ? (m.rect.lines || []).map((q) => ({x: Math.round(q.x * DSF), y: Math.round(q.y * DSF), w: Math.round(q.w * DSF), h: Math.round(q.h * DSF)})) : [],

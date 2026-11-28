@@ -452,13 +452,20 @@ def remember_package(job, items: list[dict]) -> int:
     srcs = sources(job)
     found: dict[str, dict] = {}
 
+    def own(f: str, kind: str) -> bool:
+        # klijentov avatar: CTA (comment/follow) je uvek klijentov; igheader/profil može biti TUĐI profil (aazar-trial-2:
+        # Kylie Jenner sa interneta je ušla u paket kao "klijentov avatar") → tu samo klijentovi fajlovi, ne web-*
+        return kind in ("comment", "follow") or not f.startswith("web-")
+
     def walk(n, kind):
         if isinstance(n, dict):
             f = n.get("file")
-            if isinstance(f, str) and (f.startswith("web-logo-") or kind in ("comment", "follow", "igheader") and "avatar" in json.dumps(n)):
-                found[f] = {"file": f, "kind": "logo" if f.startswith("web-logo-") else "avatar"}
+            if isinstance(f, str) and f.startswith("web-logo-"):
+                found[f] = {"file": f, "kind": "logo"}
+            elif isinstance(f, str) and kind in ("comment", "follow", "igheader") and "avatar" in json.dumps(n) and own(f, kind):
+                found[f] = {"file": f, "kind": "avatar"}
             av = n.get("avatar")
-            if isinstance(av, dict) and isinstance(av.get("file"), str):
+            if isinstance(av, dict) and isinstance(av.get("file"), str) and own(av["file"], kind):
                 found[av["file"]] = {"file": av["file"], "kind": "avatar"}
             for v in n.values():
                 walk(v, kind)
@@ -492,7 +499,8 @@ def package_hints(p: dict) -> str:
         return ""
     text = " " + " ".join(t.strip().lower() for _, t, _ in _kept(p)) + " "
     hits = sorted({x["brand"] for x in pk if x.get("kind") == "logo" and x.get("brand") and f" {x['brand'].lower()}" in text})
-    av = [x for x in pk if x.get("kind") == "avatar"]
+    # stari paketi su mogli da upišu tuđu sliku sa interneta kao avatar (igheader tuđeg profila): samo klijentovi fajlovi
+    av = [x for x in pk if x.get("kind") == "avatar" and not str(x.get("file", "")).startswith("web-")]
     parts = []
     if hits:
         parts.append("logoi već postoje za " + ", ".join(hits) + " (`ccc package <ime> --use <fajl>`)")
@@ -502,7 +510,8 @@ def package_hints(p: dict) -> str:
 
 
 def package_list() -> str:
-    pk = _package()
+    # tuđe slike sa interneta nikad kao klijentov avatar (vidi remember_package)
+    pk = [x for x in _package() if not (x.get("kind") == "avatar" and str(x.get("file", "")).startswith("web-"))]
     if not pk:
         return "Paket klijenta je prazan (puni se posle svakog izvoza: logoi i avatari iz plana)."
     return "\n".join(f"{x['kind']:6s} {x['file']}  · {x.get('brand') or ''}  · iz {x.get('from')} ({x.get('date')})" for x in pk)

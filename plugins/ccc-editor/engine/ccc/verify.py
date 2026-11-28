@@ -42,6 +42,13 @@ def _seg_of(segs: list[tuple[float, float]], t: float) -> tuple[int, float]:
 
 def kept_words(p: dict) -> list[dict]:
     rm = {w for r in p.get("removed", []) for w in r["words"]}
+    # i reči izbačene ODLUKOM (remove), i kad im vreme upada u segment: umetnute reči sa decimalnom oznakom (w661.1…)
+    # su često nultog trajanja usred zadržanog glasa (PLAN §29.34: "Chill and ask." izbačeno, a verify ga je tražio)
+    try:
+        from .cut import resolve
+        rm |= set(resolve(p["words"], p.get("utterances", []), p.get("decisions", [])))
+    except Exception:  # verify nikad ne pada zbog ovoga
+        pass
     segs = [(s["srcStart"], s["srcEnd"]) for s in p["segments"]]
     # reč sakrivena sa `ccc word wID ""` (duh iz transkripta) se ne očekuje u zvuku
     return [w for w in p["words"] if w["id"] not in rm and _n(w.get("text", ""))
@@ -93,11 +100,14 @@ def listen(job, p: dict, retime: bool = True) -> list[str]:
         heard, t = [], 0.0 if offset == 0 else offset - step
         while t < total:
             a = max(0.0, t)
-            clip = audio[int(a * SR):int(min(total, t + win) * SR)]
-            ws = run(clip, a)
-            exp = expected(a, min(total, t + win))
+            # poslednji prozor nikad kraći od celog prozora (sobczak 27.11.: kratak isečak od ~2 s na kraju snimka →
+            # Whisper "čuje" "in my" dvaput, lažno ponavljanje): isečak počinje ranije, a broje se samo reči iz [lo, hi)
+            ca = min(a, max(0.0, total - win))
+            clip = audio[int(ca * SR):int(min(total, t + win) * SR)]
+            ws = run(clip, ca)
+            exp = expected(ca, min(total, t + win))
             if exp >= 6 and len(ws) < 0.6 * exp:  # prozor je "preskočen" → ponovo, bez preskakanja tišine
-                ws2 = run(clip, a, relaxed=True)
+                ws2 = run(clip, ca, relaxed=True)
                 if len(ws2) > len(ws):
                     ws = ws2
             lo = a + (0.0 if a == 0 else (win - step) / 2)
@@ -309,7 +319,9 @@ def unheard_speech(job, p: dict) -> list[str]:
         if len(seg) < 5:
             continue
         voiced = float((seg > seg.min() + 25).sum()) * HOP
-        if voiced >= 0.25:
+        # prag 0.28 s: razvučena reč sa lošim vremenom ("Learn…" 0.25 s, sobczak 85.5) nije pokušaj; ponovljene reči
+        # jesu ("leads, Kylie" 0.32 s, "more" 0.39 s, aazar-trial-2). Glas se nastavlja na reč, pa pad ne pomaže.
+        if voiced >= 0.28:
             out.append(f"između {a['id']} \"{a['text']}\" i {b['id']} \"{b['text']}\" ({g0:.2f}–{g1:.2f} s izvora) je {voiced:.2f} s "
                        f"glasa koji nije nijedna reč, a ostaje u rezu: verovatno ponovljen pokušaj koji transkript nema. "
                        f"Proveri: ccc listen {p['name']} {g0 - 0.6:.2f} {g1 + 0.6:.2f}")

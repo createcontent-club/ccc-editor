@@ -42,6 +42,36 @@ END_MIN, END_MAX = 1.6, 4.0      # principles.md 72: hook traje koliko prva reč
 END_SNAP = 0.4                   # kraj hooka se lepi za jump cut ovoliko blizu (promena kadra u istom frejmu)
 
 
+STOP = {"a", "an", "the", "and", "or", "but", "to", "of", "in", "on", "for", "with", "is", "it", "this", "that", "you", "your",
+        "i", "my", "we", "how", "what", "why", "just", "now", "can", "do", "be", "are", "was", "will", "get", "from", "at"}
+
+
+def text_warnings(p: dict, text: str) -> list[str]:
+    """Hook i ono što se govori (PLAN §29.33, §29.35): (1) hook doslovno ponavlja prvu rečenicu → isti tekst dvaput na
+    ekranu (hook + titl ispod); (2) nijedna sadržajna reč hooka se ne čuje u videu → hook verovatno ne pripada videu."""
+    import difflib
+    norm = lambda x: re.findall(r"[a-z0-9']+", str(x).lower())  # noqa: E731
+    hw = norm(text.replace("|", " "))
+    if not hw or not p.get("words"):
+        return []
+    from .cut import resolve
+    try:
+        removed = resolve(p["words"], p.get("utterances", []), p.get("decisions", []))
+    except Exception:  # noqa: BLE001
+        removed = {}
+    kept = [w for w in p["words"] if w["id"] not in removed and str(w.get("text", "")).strip()]
+    first = norm(" ".join(w["text"] for w in kept[:max(len(hw) + 3, 8)]))[:len(hw) + 2]
+    out = []
+    if len(hw) >= 3 and difflib.SequenceMatcher(None, hw, first[:len(hw)]).ratio() >= 0.8:
+        out.append("hook je skoro isti kao prva izgovorena rečenica, pa bi isti tekst stajao dvaput (hook i titl ispod njega): "
+                   "napiši hook drugim rečima (obećanje, rezultat, pitanje)")
+    spoken = set(norm(" ".join(w["text"] for w in kept)))
+    content = [x for x in hw if x not in STOP and len(x) > 2]
+    if content and not any(x in spoken or x.rstrip("s") in spoken or x + "s" in spoken for x in content):
+        out.append("nijedna reč hook-a se ne čuje u videu: proveri da hook odgovara temi snimka (klijent je mogao da ostavi primer)")
+    return out
+
+
 def first_claim_end(p: dict) -> float | None:
     """Kraj prve rečenice (ili tvrdnje do zareza) u vremenu gotovog videa, iz titlova (principles.md 72).
     Rečenica: poslednja reč sa . ? ! u [END_MIN, END_MAX]; inače granica zareza u [END_WINDOW]; inače None."""
@@ -58,8 +88,10 @@ def first_claim_end(p: dict) -> float | None:
             e = wt[i + 1]["start"] if i + 1 < len(wt) else c["end"]
             ends.append((float(e), t[-1]))
     for e, ch in ends:
-        if ch in ".?!" and END_MIN <= e <= END_MAX:
-            return e
+        # rečenica koja se završi tik pre END_MIN (do 0.15 s) je i dalje prva tvrdnja: hook traje END_MIN. Ranije je
+        # 10 ms razlike posle novog slušanja (1.60 → 1.59 s) prebacivalo kraj hooka na 3.44 s i plan je pao (28.11.)
+        if ch in ".?!" and END_MIN - 0.15 <= e <= END_MAX:
+            return max(e, END_MIN)
         if ch in ".?!" and e > END_MAX:
             break
     clause = [e for e, ch in ends if END_WINDOW[0] <= e <= END_WINDOW[1]]
