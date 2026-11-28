@@ -1574,8 +1574,10 @@ def expand_callbacks(plan: dict) -> None:
         by_from[it.get("from")] = it
 
 
-def save_plan(job, p: dict, path: Path) -> None:
-    """Proveri oblik plana i sačuvaj ga; vremenske probleme (prekratko, izbačena reč) prikazuje `describe`."""
+def save_plan(job, p: dict, path: Path, fallback: bool = False) -> None:
+    """Proveri oblik plana i sačuvaj ga; vremenske probleme (prekratko, izbačena reč) prikazuje `describe`.
+    fallback (Petar 28.11.: montaža se nikad ne zaustavlja): momenti koje provera odbija postaju govornik sam (Dynamic
+    `talk`) ili ih nosi prethodni moment (Split), pa se plan uvek sačuva."""
     try:
         plan = json.loads(Path(path).read_text())
     except FileNotFoundError:
@@ -1584,6 +1586,23 @@ def save_plan(job, p: dict, path: Path) -> None:
         raise SystemExit(f"Plan nije sačuvan: neispravan JSON ({err})")
     expand_callbacks(plan)
     errs = _types(plan) or validate_plan(plan, job)
+    for _ in range(4 if fallback else 0):
+        if not errs:
+            break
+        bad = sorted({int(m.group(1)) for e in errs for m in [re.search(r"moment (\d+)", e)] if m}, reverse=True)
+        if not bad:
+            break
+        items = plan.get("items") or []
+        for n in bad:
+            if 1 <= n <= len(items):
+                it = items[n - 1]
+                print(f"! fallback: moment {n} ({it.get('kind')}, od {it.get('from')}) nije prošao proveru → "
+                      + ("govornik sam" if "scene" in it else "nosi ga prethodni moment"))
+                if "scene" in it and n > 1:
+                    items[n - 1] = {"from": it.get("from"), "scene": 1, "kind": "talk", "why": "fallback: moment nije prošao proveru"}
+                elif n > 1 or len(items) > 1:
+                    items.pop(n - 1)
+        errs = _types(plan) or validate_plan(plan, job)
     if not errs:
         # Probni prolaz na KOPIJI pre čuvanja: plan koji prođe proveru oblika, a ruši timeline/describe, ranije se
         # sačuvao pa je svaka sledeća komanda (visuals, stills, build) pucala dok se ne postavi novi (QA 0.8.0, P0).
@@ -1596,5 +1615,7 @@ def save_plan(job, p: dict, path: Path) -> None:
             errs = [f"plan ne može da se prikaže ({type(err).__name__}: {err}) — proveri tipove polja (from/at = id reči "
                     "kao tekst, liste kao liste, tekstovi kao tekst)"]
     if errs:
-        raise SystemExit("Plan nije sačuvan:\n" + "\n".join(f"  ✗ {x}" for x in errs))
+        raise SystemExit("Plan nije sačuvan:\n" + "\n".join(f"  ✗ {x}" for x in errs)
+                         + ("" if fallback else "\n  (posle 2 odbijena pokušaja: isti plan sa --fallback; moment koji ne prolazi "
+                                                 "postaje govornik sam i montaža ide dalje)"))
     p["visuals"] = {"items": plan["items"]}

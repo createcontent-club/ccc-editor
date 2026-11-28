@@ -74,7 +74,7 @@ def packet(job, p: dict, items: list[dict], geo: list[tuple[str, str]]) -> Path:
     return out
 
 
-def save(job, p: dict, path: Path, moments: int) -> dict:
+def save(job, p: dict, path: Path, moments: int, allow_open: bool = False) -> dict:
     form = "kritika: očekujem JSON listu [{\"n\": 1, \"ok\": true, \"notes\": \"…\"}, …]"
     try:  # loš JSON ili pogrešan oblik → jasna poruka, ne pad engine-a (revizija 24.11.: CCC_CRASH → podrška)
         data = json.loads(Path(path).read_text())
@@ -90,8 +90,9 @@ def save(job, p: dict, path: Path, moments: int) -> dict:
     if missing:
         raise SystemExit(f"kritika: fale momenti {missing} — svaki moment mora biti pregledan")
     bad = [x for x in data if not x.get("ok")]
-    if bad:
+    if bad and not allow_open:
         raise SystemExit("kritika: momenti koji ne prolaze (" + ", ".join(str(x['n']) for x in bad) + ") — popravi pa build; "
-                         "kritika se upisuje tek kad sve prolazi")
+                         "kritika se upisuje tek kad sve prolazi (u poslednjem krugu se upisuje i sa njima, za doradu)")
     return {"video_mtime": (job.dir / "final.mp4").stat().st_mtime, "moments": moments,
-            "notes": [{"n": x["n"], "notes": str(x.get("notes", ""))[:300]} for x in data]}
+            "notes": [{"n": x["n"], "notes": str(x.get("notes", ""))[:300]} for x in data],
+            "open": [{"n": x["n"], "notes": str(x.get("notes", ""))[:200]} for x in bad]}

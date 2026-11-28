@@ -194,6 +194,11 @@ def _build(job: Job, name: str) -> None:
     # Horizontalan ili kvadratan snimak: više se ne zaustavlja (CCC_NEEDS_VERTICAL, QA 0.8.0); _speaker_video pravi
     # uspravni kadar sam za svaki format (PLAN §29.11, Petar 22.11.: "da se uvek odabere najbolje rešenje")
     p["choices"] = choices
+    # Krug montaže (Petar 28.11.: "plugin mora definitivno da izbaci gotov video"): provere smeju da zaustave build samo
+    # u prvim krugovima, dok Claude ispravlja sam; u krugu MAX_ROUNDS video se izvozi i sa onim što je ostalo (za doradu).
+    p["build_round"] = int(p.get("build_round") or 0) + 1
+    rnd = p["build_round"]
+    p["fallback"] = rnd >= MAX_ROUNDS
     p["font"] = choices.get("font") or "ccc"  # set fontova: titlovi + hook (meri ga i hook, i render)
     p["pacing"] = choices.get("pacing") or "fast"
     if not choices.get("color"):  # boja brenda uklonjena → nazad na podrazumevanu (ranije je ostajala stara)
@@ -240,19 +245,30 @@ def _build(job: Job, name: str) -> None:
         for sev, msg in geo:
             print(f"! [{sev}] {msg}")
         n_must0 = sum(1 for sv, _ in geo if sv == "must")
-        if n_must0 and not any(sv == "skip" for sv, _ in geo):
+        if n_must0 and not any(sv == "skip" for sv, _ in geo) and rnd == 1:
+            # samo u prvom krugu: ispravka plana pre rendera štedi ceo render; posle toga se video uvek pravi
             print(f"✗ geometrija: {n_must0} grešaka, {sum(1 for sv, _ in geo if sv == 'aim')} za doradu")
             print(f"CCC_GEOMETRY: {n_must0} geometrijskih grešaka iznad (isečeno / preklapanje / van ekrana): popravi plan "
-                  f"(ccc stills {name} <sekunde> za pogled) pa ccc build {name}. Finalni render nije pokrenut.")
+                  f"(ccc stills {name} <sekunde> za pogled) pa ccc build {name}. Finalni render nije pokrenut "
+                  f"(krug 1/{MAX_ROUNDS}; od sledećeg kruga se video pravi i sa ovim linijama).")
             return
+        if n_must0:
+            print(f"! geometrija: {n_must0} grešaka ostaje za doradu (krug {rnd}/{MAX_ROUNDS}: video se pravi)")
     print("▶ Render"); main(["render", name, "--final"])
 
     p = job.load()
     print("▶ Provera")
     res = run_checks(job, p, job.dir / "final.mp4")
-    if not report(res):
-        print("CCC_CHECK_FAILED: provera nije prošla: ispravi pa ponovo ./ccc build (video NIJE izvezen).")
+    passed = report(res)
+    p["open_issues"] = [m for ok, m, _ in res if not ok]
+    job.save(p)
+    if not passed and rnd < MAX_ROUNDS:
+        print(f"CCC_CHECK_FAILED: provera nije prošla (krug {rnd}/{MAX_ROUNDS}): ispravi pa ponovo ./ccc build (video NIJE "
+              f"izvezen). U krugu {MAX_ROUNDS} se video izvozi i sa ovim linijama.")
         sys.exit(EXIT_CHECK)
+    if not passed:
+        print(f"! CCC_CHECK_OPEN: {len(p['open_issues'])} provera ostaje za doradu (krug {rnd}/{MAX_ROUNDS}): video se izvozi; "
+              "u izveštaju reci klijentu šta ćeš popraviti u sledećoj verziji")
 
     if (p.get("layout") or {}).get("type") in ("split", "dynamic"):
         # Pregled kadrova pre izvoza (principles.md 51): provere ne vide smisao — Claude mora da pogleda svaki moment.
@@ -278,11 +294,13 @@ def _build(job: Job, name: str) -> None:
                        "geometry_must": n_must}
         job.save(p)
         print(f"CCC_CRITIC: {crit}: rubrika za svaki moment (uz list kadrova); sve prolazi → ccc critic {name} --save <json>")
-        if n_must:
+        if n_must and rnd < MAX_ROUNDS:
             print(f"CCC_GEOMETRY: {n_must} geometrijskih grešaka iznad (isečeno / preklapanje / van ekrana): popravi plan ili "
-                  f"šablon pa ccc build {name}; ne izvozi video sa njima")
-        print(f"CCC_REVIEW_NEEDED: {sheet} ({len(items)} momenata): pogledaj svaki kadar pre izvoza; "
-              f"sve u redu → ccc export {name}; inače popravi plan pa ccc build {name} (video još NIJE izvezen)")
+                  f"šablon pa ccc build {name} (krug {rnd}/{MAX_ROUNDS}; posle toga se izvozi i sa njima)")
+        print(f"CCC_REVIEW_NEEDED: {sheet} ({len(items)} momenata, krug {rnd}/{MAX_ROUNDS}): pogledaj svaki kadar pre izvoza; "
+              f"sve u redu → ccc export {name}; inače popravi plan pa ccc build {name} (video još NIJE izvezen)"
+              + (f". Ovo je poslednji krug: upiši kritiku i sa momentima koji ne prolaze (ok: false + šta ostaje) pa ccc export "
+                 f"{name}: video se izvozi, ostatak ide u sledeću verziju" if rnd >= MAX_ROUNDS else ""))
         return
     _export(job, p)
 
@@ -295,7 +313,11 @@ def _export(job: Job, p: dict) -> None:
     prev = p.get("exported")
     dest, note = export(job.dir / "final.mp4", src)
     p["exported"] = str(dest)
-    p.setdefault("exports", []).append({"file": str(dest), "at": __import__("time").strftime("%Y-%m-%d %H:%M")})
+    p.setdefault("exports", []).append({"file": str(dest), "at": __import__("time").strftime("%Y-%m-%d %H:%M"),
+                                        "open": (p.get("open_issues") or []) + [f"moment {x['n']}: {x.get('notes', '')}"
+                                                for x in ((p.get("review") or {}).get("critic") or {}).get("open") or []]})
+    open_now = p["exports"][-1]["open"]
+    p["build_round"] = 0  # izmene klijenta posle izvoza = novi krugovi
     job.save(p)
     print(f"▶ Izvoz: {dest}" + (f" (prethodna verzija ostaje: {Path(prev).name})" if prev and prev != str(dest)
                                  and Path(prev).exists() else ""))
@@ -309,11 +331,16 @@ def _export(job: Job, p: dict) -> None:
         n_pk = remember_package(job, timeline(p)[0])
         if n_pk:
             print(f"✓ paket klijenta: {n_pk} fajl(ova) zapamćeno za sledeće videe (ccc package <ime>)")
+    if open_now:
+        print("! ZA DORADU (u izveštaju klijentu, jednom rečenicom: šta će biti bolje u sledećoj verziji): " + " · ".join(open_now[:8]))
     print("\n" + client_report(p, p["exported"]))
     from . import storyboard
     if storyboard.available():  # razvoj: svaki test dobija storyboard za ocenu (klijentski paket ga nema)
         sb = storyboard.make(job, p)
         print(f"\nSTORYBOARD v{sb['version']}: {sb['html']} ({sb['scenes']} scena) — objavi ga kao Artifact (vidi CLAUDE.md)")
+
+
+MAX_ROUNDS = 3  # build krugova pre obaveznog izvoza (Petar 28.11.: klijent uvek dobija gotov video)
 
 
 # Izlazni kodovi (QA 0.8.0, P1-31) — SKILL.md ih čita ovako:
@@ -396,6 +423,8 @@ def main(argv: list[str]) -> None:
     spk.add_argument("--format", help="otvori direktno dashboard ovog formata (npr. basic), bez glavnog menija")
     sq = sub.add_parser("choices"); sq.add_argument("name"); sq.add_argument("pairs", nargs="*")
     sv = sub.add_parser("visuals"); sv.add_argument("name"); sv.add_argument("--set", dest="plan")
+    # posle 2 odbijena plana: momenti koji ne prolaze postaju govornik sam, plan se uvek sačuva (montaža ne staje)
+    sv.add_argument("--fallback", action="store_true")
     # Pravi asseti sa interneta (Split Screen, PLAN §12) — engine/ccc/web.py
     sf = sub.add_parser("fetch"); sf.add_argument("name"); sf.add_argument("url"); sf.add_argument("--for", dest="for_word")
     sf.add_argument("--as", dest="as_name")
@@ -1109,7 +1138,8 @@ def main(argv: list[str]) -> None:
         rv = p.get("review") or {}
         if not rv:
             raise SystemExit(f"nema pregleda: prvo ccc build {a.name}")
-        rv["critic"] = critic_save(job, p, Path(a.save), int(rv.get("moments") or 0))
+        rv["critic"] = critic_save(job, p, Path(a.save), int(rv.get("moments") or 0),
+                                   allow_open=int(p.get("build_round") or 0) >= MAX_ROUNDS)
         p["review"] = rv
         job.save(p)
         print(f"✓ kritika upisana ({rv['moments']} momenata) → ccc export {a.name}")
@@ -1201,7 +1231,7 @@ def main(argv: list[str]) -> None:
                     p["captionY"], p["face"] = y, face
                     job.save(p)
         if a.plan:
-            save_plan(job, p, Path(a.plan))
+            save_plan(job, p, Path(a.plan), fallback=a.fallback)
             job.save(p)
             print("✓ plan gornje polovine sačuvan")
         print(describe(p, job) or "(nema plana — gornja polovina je prazna)")

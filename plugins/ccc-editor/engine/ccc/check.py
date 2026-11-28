@@ -49,7 +49,7 @@ def _runs(mask: np.ndarray, value: bool) -> list[tuple[int, int]]:
 #   auto    raspored/kamera: alat to rešava sam; Claude pokrene ispravku, a ako opet padne, rezervni korak. NIKAD podrška.
 #   claude  Claude ispravlja (rez, titl, svoj plan); ista linija pala 2× posle ispravke → podrška (osim svog plana).
 #   client  odluka klijenta: Claude ga pita sa ponuđenim opcijama.
-#   support kvar alata (zvuk, sinhronizacija, render): build još jednom, pa podrška.
+#   support kvar alata (zvuk, sinhronizacija, render): build još jednom; u 3. krugu se video ipak izvozi (Petar 28.11.).
 #   info    samo informacija (uvek ✅).
 # (klasa, ispravka, rezervni korak). Tekst je za Claude-a (engleski); release preflight traži klasu za svaki _add.
 CHECKS = {
