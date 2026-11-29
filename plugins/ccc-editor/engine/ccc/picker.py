@@ -29,6 +29,19 @@ UI_STATE = HOME / "ui-state.json"
 UI_KEYS = {"tour_menu", "tour_format"}
 
 
+
+def client_files(d: Path) -> list[str]:
+    """Samo fajlovi koje je klijent sam dodao. Ono što editor preuzme sa interneta ili iz paketa (`web-…`, zapis u
+    _sources.json) se ne prikazuje u "Your files" (29.11.: ponovo otvoren Style Menu je pokazivao logoe iz istraživanja)."""
+    if not d.exists():
+        return []
+    try:
+        fetched = set(json.loads((d / "_sources.json").read_text()))
+    except Exception:
+        fetched = set()
+    return sorted(f.name for f in d.iterdir() if f.is_file() and not f.name.startswith((".", "_", "web-"))
+                  and f.name not in fetched)
+
 def _ui_state() -> dict:
     try:
         d = json.loads(UI_STATE.read_text())
@@ -144,7 +157,7 @@ def run(job, p: dict, timeout: float = 1800, open_browser: bool = True,
                 return self._page("menu.html")
             if path == "/api/assets":
                 d = job.dir / "assets"
-                files = sorted(f.name for f in d.iterdir() if f.is_file() and not f.name.startswith((".", "_"))) if d.exists() else []
+                files = client_files(d)
                 cf = job.dir / "choices.json"
                 notes = {x.get("file"): x.get("note", "") for x in json.loads(cf.read_text()).get("assets", [])} if cf.exists() else {}
                 return self._json({"files": [{"file": n, "size": (d / n).stat().st_size, "note": notes.get(n, "")} for n in files]})
@@ -218,9 +231,11 @@ def run(job, p: dict, timeout: float = 1800, open_browser: bool = True,
                     self.rfile.read(size)
                     return self._json({"ok": False, "error": f"{name}: files up to 2 GB."})
                 d.mkdir(parents=True, exist_ok=True)
-                if len([f for f in d.iterdir() if f.is_file()]) >= MAX_FILES:
+                if len(client_files(d)) >= MAX_FILES:
                     self.rfile.read(size)
                     return self._json({"ok": False, "error": f"Up to {MAX_FILES} files per video."})
+                if name.startswith("web-"):  # "web-" je rezervisano za ono što editor sam preuzme (client_files)
+                    name = "my-" + name
                 out, k = d / name, 2
                 while out.exists():
                     out, k = d / f"{Path(name).stem}-{k}{ext}", k + 1
@@ -239,7 +254,7 @@ def run(job, p: dict, timeout: float = 1800, open_browser: bool = True,
             if path == "/upload/delete":
                 data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
                 f = (job.dir / "assets" / Path(str(data.get("file", ""))).name)
-                if f.is_file():
+                if f.is_file() and f.name in client_files(f.parent):  # stranica briše samo klijentove fajlove
                     f.unlink()
                 return self._json({"ok": True})
             if path != "/submit":
