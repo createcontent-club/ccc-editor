@@ -505,6 +505,15 @@ def _pretty_source(url: str) -> str:
     return f"{host} · {clean}" if clean else host
 
 
+def _short(t: str, n: int) -> str:
+    """Skraćuje na celu reč sa "…" (nikad usred reči: izveštaj klijentu)."""
+    t = " ".join(t.split())
+    if len(t) <= n:
+        return t
+    cut = t[:n].rsplit(" ", 1)[0].rstrip(" ,:;-")
+    return (cut or t[:n]) + "…"
+
+
 def _label(kind: str, d: dict, key: str, s: dict) -> str:
     """Kratak opis pravog vizuala za klijentov izveštaj (engleski)."""
     name = d.get("name") or d.get("label") or ""
@@ -532,7 +541,9 @@ def _label(kind: str, d: dict, key: str, s: dict) -> str:
     if kind == "screenshot":
         # naslov stranice ide klijentu: bez " | sajt" / " — sajt" repa i nikad sa em crticom (pravilo skill-a)
         t = (s.get('title') or s.get('source') or '').split(' | ')[0].split(' — ')[0].replace('—', ',')
-        return f"screenshot of {t[:60]}"
+        if t.startswith("GitHub - "):  # "GitHub - owner/repo: opis…" → samo repo (29.11.: "Thirteen Cla" odsečeno)
+            return f"screenshot of the GitHub page {t[9:].split(':')[0].strip()}"
+        return f"screenshot of {_short(t, 60)}"
     if kind == "video":
         return f"video clip: {(s.get('title') or s.get('source') or '').replace('—', ',')}"
     if s.get("kind") == "video":

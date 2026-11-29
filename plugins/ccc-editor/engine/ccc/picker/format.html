@@ -903,7 +903,7 @@ function nextScreen(b) {
     <div class="whatnext">
       <div class="card2"><h2>What happens now</h2><ol>${steps.map(x => `<li><span>${esc(x)}</span></li>`).join("")}</ol>
         <p style="margin:14px 0 0"><span class="time">${esc(time)}</span> Claude tells you in the chat when it's ready.</p></div>
-      <div class="card2"><h2>Where your video will be</h2><p style="margin:0">Saved right next to your original video, with <b>-CCC-edit</b> at the end of the name.</p></div>
+      <div class="card2"><h2>Where your video will be</h2><p style="margin:0">Saved right next to your original video, with <b>-CCC-edit</b> at the end of the name. The folder opens by itself when it's ready.</p></div>
       <div class="card2"><h2>Want changes after?</h2><p style="margin:0 0 8px">Just tell Claude in the same chat, in plain words. For example:</p>
         <div class="say"><span>bring back the part at 0:22</span><span>make the hook shorter</span><span>switch captions to Clean</span>${split ? "<span>make the top light</span>" : "<span>no zoom please</span>"}</div></div>
     </div></div>`;

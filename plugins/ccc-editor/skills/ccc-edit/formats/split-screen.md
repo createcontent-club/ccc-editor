@@ -22,7 +22,7 @@ Real assets always beat custom animations when the speaker talks about something
 - **`web: true`** → the full research step below.
 
 **Research step** (after the editorial pass, only with `web: true`):
-1. Read the kept transcript and name the video's **subject** — the one concrete thing the whole video is about (an event, a campaign, a product launch, a person's story), if there is one — then every concrete entity: brands/companies, products/apps, websites, people (also people the speaker only names, like a marketing lead), characters (a TV role like "Kevin from The Office"), news/events (with date), studies/numbers. Decide the ideal asset for each (footage / photo / logo / headline / screenshot / post). Give each a `match` list of phrases — the engine finds EVERY mention by itself, so you don't miss later ones. Write `work/<name>/research.json`:
+1. Read the kept transcript and name the video's **subject** — the one concrete thing the whole video is about (an event, a campaign, a product launch, a person's story), if there is one — then every concrete entity: brands/companies, products/apps, websites, people (also people the speaker only names, like a marketing lead), characters (a TV role like "Kevin from The Office"), news/events (with date), studies/numbers. Decide the ideal asset for each (footage / photo / logo / headline / screenshot / post). Give each a `match` list of phrases — the engine finds EVERY mention by itself, so you don't miss later ones. Write `${CLAUDE_PLUGIN_DATA}/work/<name>/research.json` (full path, SKILL.md "Files you write"):
    `{"subject": {"name": "Ramp's glass-box stunt with Kevin from The Office", "type": "event", "match": ["glass box", "stunt"], "want": "footage", "status": "found", "assets": ["web-clip-ramp-glass-box.mp4"]}, "entities": [{"name": "Ramp", "type": "brand", "match": ["Ramp"], "want": "logo", "status": "found", "assets": ["web-logo-ramp.png"]}, {"name": "Kevin Malone (The Office)", "type": "character", "match": ["Kevin"], "want": "photo", "status": "found", "assets": ["web-photo-kevin-malone.jpg"]}]}`
    Status: `found` / `not found` (searched, nothing usable) / `asked client` / `client file`. People, characters and events are never `skipped` — the engine flags it.
 2. Find sources with WebSearch / WebFetch, then download with the engine (every file gets its source recorded — never save web files any other way):
@@ -44,7 +44,7 @@ Real assets always beat custom animations when the speaker talks about something
    - **A vague reference** ("like this guy", "that one ad") that the sources can't pin down: don't guess a person or a thing — keep the current visual on screen (the subject, or the last person) and mention it in the summary.
 4. Budget per video: about 15 searches, 25 downloads, 4 minutes. Hero opening and the main claims first.
 5. `ccc research <name>` shows the entity list and everything downloaded with sources.
-6. Never show source labels on screen. The final report lists every real visual with its source automatically (from the recorded sources and `source` fields) — read it out to the client in the summary.
+6. Never show source labels on screen. The editor lists every real visual with its source automatically (from the recorded sources and `source` fields) in `<video>-sources.txt` next to the video; the delivery points to that file in one line (SKILL.md Step 5).
 
 **Real-asset kinds:**
 - `logo` — `file` (+ `name`, `sub`) for one brand in the neon tile; or `logos: [{file, name, at}]` (2–4) — big tiles that are all there from the start, dimmed, and each lights up with its name on the word that names it (e.g. "at WME and Patreon"). A `flow` node can also show a real logo: `{"file": "web-logo-x.png", "label": "X", "at": …}`. Logos on a white background get it removed automatically.
@@ -137,7 +137,7 @@ Every video gets its OWN structure, built from its own story. Same CCC style, ne
 
 The templates already handle the rest automatically: every visual is sized to fill the safe zone, groups re-center smoothly as parts are added, lists grow downward in reading order, lone headline text gets a highlight that draws under the accent word, and the background stays subtle.
 
-Read the kept transcript (`ccc transcript <name>`, ignore removed lines; word ids are in `work/<name>/project.json` → `words`) and write a plan file, then save it:
+Read the kept transcript (`ccc transcript <name>`, ignore removed lines; word ids are in `work/<name>/project.json` → `words`) and write the plan to `${CLAUDE_PLUGIN_DATA}/work/<name>/plan.json` (full path, SKILL.md "Files you write"), then save it:
 
 ```
 ccc visuals <name> --set <plan.json>     → prints every moment with times and beat times, plus any problem (! lines)
@@ -258,6 +258,6 @@ Then `ccc build <name>`. The check line `gornja polovina: …` must pass (whole 
 | "here's the link to the article I mention" | `ccc choices <name> links="<all their links, space-separated>"` (keep the old ones) → download from it → put it on the sentence → build |
 | "don't show the news site / that photo" | remove or replace that moment (next level of the hierarchy) → build |
 | "use a different photo of X" / "use my logo instead" | find another official/press source (or `ccc assets <name> --add` their file) → swap `file` in that moment → build |
-| "where is this from?" | `ccc report <name>` — the "Real visuals used" list has every source |
+| "where is this from?" | the `<video>-sources.txt` file next to the video, or `ccc report <name>` ("Real visuals used") |
 | "use this screenshot when I talk about X" (file in chat) | `ccc assets <name> --add "<path>" --note "X"` → look at its preview → put it in the plan → build |
 | "put the hook somewhere else" / "zoom please" | that's fixed in Split Screen — offer Basic Edit if they want those options |

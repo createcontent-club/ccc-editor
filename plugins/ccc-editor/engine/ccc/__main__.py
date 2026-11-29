@@ -333,7 +333,21 @@ def _export(job: Job, p: dict) -> None:
             print(f"✓ paket klijenta: {n_pk} fajl(ova) zapamćeno za sledeće videe (ccc package <ime>)")
     if open_now:
         print("! ZA DORADU (u izveštaju klijentu, jednom rečenicom: šta će biti bolje u sledećoj verziji): " + " · ".join(open_now[:8]))
-    print("\n" + client_report(p, p["exported"]))
+    from .reveal import reveal, sources_file
+    src_file = None
+    if (p.get("layout") or {}).get("type") in ("split", "dynamic") or p.get("top"):
+        from .web import real_visuals
+        try:
+            src_file = sources_file(dest, real_visuals(job, p))
+        except Exception:  # izvori nikad ne ruše izvoz
+            src_file = None
+        if src_file:
+            print(f"▶ Izvori: {src_file}")
+    if reveal(dest):
+        print(f"▶ Folder otvoren: {dest.parent} (klijentu: \"I opened the folder for you.\")")
+    else:
+        print(f"! FOLDER_NOT_OPENED: folder nije otvoren sam; klijentu reci punu putanju: {dest}")
+    print("\n" + client_report(p, p["exported"], sources=src_file))
     from . import storyboard
     if storyboard.available():  # razvoj: svaki test dobija storyboard za ocenu (klijentski paket ga nema)
         sb = storyboard.make(job, p)
@@ -349,9 +363,9 @@ MAX_ROUNDS = 3  # build krugova pre obaveznog izvoza (Petar 28.11.: klijent uvek
 #   5 CCC_CRASH: greška u engine-u (log u logs/) — nije klijentova ni Claude-ova greška
 EXIT_ERROR, EXIT_PICKER, EXIT_CHECK, EXIT_CRASH = 1, 2, 4, 5
 
-READ_ONLY = {"at", "transcript", "review", "report", "keys", "listen", "research", "check"}
+READ_ONLY = {"reveal", "at", "transcript", "review", "report", "keys", "listen", "research", "check"}
 # Komande koje ne čitaju snimak/zvuk — rade i na očišćenom projektu bez vraćanja medija.
-NO_MEDIA = {"at", "transcript", "review", "report", "keys", "approve", "visuals", "storyboard", "feedback", "word", "key"}
+NO_MEDIA = {"reveal", "at", "transcript", "review", "report", "keys", "approve", "visuals", "storyboard", "feedback", "word", "key"}
 
 
 REASONS = {"off-script", "retake", "false-start", "filler", "stutter"}
@@ -386,6 +400,8 @@ def main(argv: list[str]) -> None:
     sub.add_parser("update")
     scl = sub.add_parser("clean"); scl.add_argument("name", nargs="?")
     scl.add_argument("--all", action="store_true", help="svi projekti (odluke ostaju, teški fajlovi se brišu)")
+    srv = sub.add_parser("reveal", help="otvori folder sa poslednjim izvezenim videom (Finder / Explorer)")
+    srv.add_argument("name")
     sat = sub.add_parser("at"); sat.add_argument("name"); sat.add_argument("time", help="0:22, 1:05.5 ili 22.5")
     sat.add_argument("--original", action="store_true", help="vreme je u ORIGINALNOM snimku (podrazumevano: gotov video)")
     stt = sub.add_parser("transcript"); stt.add_argument("name"); stt.add_argument("span", nargs="?", help="npr. w100-w180")
@@ -762,6 +778,16 @@ def main(argv: list[str]) -> None:
         from .storage import ensure_media
         if ensure_media(job, p):
             p = job.load()
+    if a.cmd == "reveal":
+        from .reveal import reveal
+        f = p.get("exported")
+        if not f or not Path(f).exists():
+            raise SystemExit(f"CCC_NO_EXPORT: {job.name} nema izvezen video na disku" + (f" (bio je: {f})" if f else ""))
+        if reveal(f):
+            print(f"▶ Folder otvoren: {Path(f).parent}")
+        else:
+            print(f"! FOLDER_NOT_OPENED: {f}")
+        return
     if a.cmd == "at":
         # Klijent kaže vreme iz GOTOVOG videa ("na 0:22") → reči i ID-jevi na tom mestu (QA 0.8.0, P1-35).
         from .review import fmt_t

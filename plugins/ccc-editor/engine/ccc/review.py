@@ -1,6 +1,8 @@
 """Tekstualni prikazi: transkript sa ID-jevima (za Claude-ove odluke) i pregled rezova (stajanje #1)."""
 from __future__ import annotations
 
+from pathlib import Path
+
 LABEL = {"filler": "filler", "stutter": "stutter", "retake": "retake", "false-start": "false start",
          "off-script": "off-script", "pause": "pause", "lead-in": "start", "tail": "end", "noise": "breath/noise"}
 
@@ -93,7 +95,7 @@ CLIENT_REASON = {"retake": "repeated take", "false-start": "false start", "off-s
                  "filler": "filler word", "stutter": "stutter"}
 
 
-def client_report(p: dict, exported: str | None) -> str:
+def client_report(p: dict, exported: str | None, sources=None) -> str:
     st = p["stats"]
     words = {w["id"]: w for w in p["words"]}
     counts: dict[str, int] = {}
@@ -120,9 +122,14 @@ def client_report(p: dict, exported: str | None) -> str:
         lines += notable
     if hook:
         pos = hook.get("position", "")
-        lines.append(f"Text hook: {HOOK_NAMES.get(hook['style'], hook['style'])}, "
-                     f"{'on the split line' if pos.startswith('na liniji') else 'above your head' if pos.startswith('iznad') else 'below the captions'}"
-                     + (f" (moved there because the chosen spot had no room)" if "izabrano" in pos else ""))
+        style = HOOK_NAMES.get(hook['style'], hook['style'])
+        if (p.get("layout") or {}).get("type") == "dynamic":
+            # Dynamic: klijent ne bira mesto (otvaranje ga postavlja); "no room" je zvučalo kao greška (29.11.)
+            lines.append(f"Text hook: {style}, placed by the opening scene")
+        else:
+            where = 'on the split line' if pos.startswith('na liniji') else 'above your head' if pos.startswith('iznad') else 'below the captions'
+            lines.append(f"Text hook: {style}, {where}"
+                         + (" (it fits better there than in the spot you picked)" if "izabrano" in pos else ""))
     else:
         lines.append("Text hook: none")
     cs = p.get("caption_style", "clean")
@@ -133,7 +140,10 @@ def client_report(p: dict, exported: str | None) -> str:
         lines.append(f"Audio: cleaned and leveled to {p['audio']['after']['lufs']} LUFS (Instagram/TikTok standard)")
     # svaki format sa gornjim delom (Split, Dynamic): izvori pravih vizuala uvek u izveštaju (SKILL.md, pravilo 7;
     # 27.11. Dynamic izveštaj ih nije imao jer je proveravao samo "split")
-    if (p.get("layout") or {}).get("type") in ("split", "dynamic") or p.get("top"):
+    if sources:  # izvori su u fajlu pored videa (29.11.: kratka isporuka), u izveštaju samo gde su
+        n = sum(1 for x in Path(sources).read_text(encoding="utf-8").splitlines()[3:] if x.strip())
+        lines.append(f"Real visuals: {n}, sources saved in {Path(sources).name} (next to the video)")
+    elif (p.get("layout") or {}).get("type") in ("split", "dynamic") or p.get("top"):
         from .project import Job
         from .web import real_visuals
         try:

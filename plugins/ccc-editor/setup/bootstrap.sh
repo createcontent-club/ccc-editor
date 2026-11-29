@@ -25,7 +25,18 @@ py_path() {
 }
 plugin_version() { sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$CODE/.claude-plugin/plugin.json" 2>/dev/null | head -1; }
 
+LOCK_DIR="$HOME_DIR/.setup-lock"
 if [ "$MODE" = "--check" ]; then
+  # setup koji već radi (pokrenut kad se Claude otvorio): koliko otprilike još traje, da Claude kaže klijentu pre
+  # čekanja (29.11.: "One moment" uz do 10 min čekanja obećava kraće nego što jeste)
+  other="$(cat "$LOCK_DIR/pid" 2>/dev/null)"
+  if [ -n "$other" ] && kill -0 "$other" 2>/dev/null; then
+    start="$(cat "$LOCK_DIR/start" 2>/dev/null)"; now="$(date +%s)"
+    if [ -f "$HOME_DIR/installed.json" ]; then total=2; else total=9; fi  # dopuna posle ažuriranja / prvi put
+    left=$total; [ -n "$start" ] && left=$(( total - (now - start) / 60 ))
+    [ "$left" -ge 1 ] 2>/dev/null || left=1
+    echo "SETUP_RUNNING: about $left min left"; exit 0
+  fi
   if [ -z "$(py_path)" ] || [ ! -f "$HOME_DIR/installed.json" ]; then echo "NOT_INSTALLED"; exit 0; fi
   # version AND the parts themselves (a deleted model or font is REPAIR_NEEDED, not INSTALLED)
   "$(py_path)" "$CODE/setup/install.py" --home "$HOME_DIR" --check 2>/dev/null || echo "REPAIR_NEEDED: python"
@@ -37,8 +48,7 @@ die() { echo "  ✗ $1"; echo "SETUP_FAILED"; echo "SETUP_REASON: ${2:-other}"; 
 mkdir -p "$HOME_DIR" || die "can't create $HOME_DIR" permission
 # Jedan setup u isto vreme (16.11.): hook ga pokreće sam u pozadini čim se Claude otvori (hooks/auto-setup.sh), a skill
 # ga pokreće u Step 0 — drugi čeka prvi, pa samo proveri (sve je već tu, traje sekunde) i završi sa SETUP_OK.
-LOCK_DIR="$HOME_DIR/.setup-lock"
-take_lock() { mkdir "$LOCK_DIR" 2>/dev/null || return 1; echo $$ > "$LOCK_DIR/pid"; trap 'rm -rf "$LOCK_DIR"' EXIT; }
+take_lock() { mkdir "$LOCK_DIR" 2>/dev/null || return 1; echo $$ > "$LOCK_DIR/pid"; date +%s > "$LOCK_DIR/start"; trap 'rm -rf "$LOCK_DIR"' EXIT; }
 if ! take_lock; then
   other="$(cat "$LOCK_DIR/pid" 2>/dev/null)"
   if [ -n "$other" ] && kill -0 "$other" 2>/dev/null; then

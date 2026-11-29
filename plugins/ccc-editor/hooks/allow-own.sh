@@ -2,7 +2,10 @@
 # PreToolUse: the editor's OWN commands run without an "Allow?" prompt (Petar 16.11.). Approved only:
 #   CCC_HOME="<editor data>" bash "<editor code>/ccc" <args>        (every editor command, as SKILL.md writes it)
 #   bash "<editor code>/setup/bootstrap.sh" "<editor data>" [--check]
-#   Read of a file inside the editor's data folder (review sheets, candidate sheets, frames)
+#   Read of a file inside the editor's data folder (review sheets, candidate sheets, frames) or its code folder
+#   (formats/*.md, principles.md: the skill reads them in every Split/Dynamic edit)
+#   Write/Edit of a file inside <editor data>/work/ (research.json, the visual plan, critic answers; 29.11.: without
+#   this a client not in Auto mode got 3 to 6 "Allow?" prompts mid-edit, and an edit left alone stopped there)
 # Anything chained, piped, redirected or substituted (; & | ` < > $( newline) is NOT approved and asks as usual.
 # Deny/ask rules the client set still win (Claude Code evaluates them regardless of this hook).
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -69,6 +72,11 @@ if [ "$tool" = "Bash" ]; then
   fi
 elif [ "$tool" = "Read" ]; then
   f="$(unesc "$(field file_path)")" || exit 0
-  case "$f" in *..*) exit 0 ;; "$DATA"/*) allow "CCC Editor file" ;; esac
+  case "$f" in *..*) exit 0 ;; "$DATA"/*) allow "CCC Editor file" ;; "$ROOT"/*) allow "CCC Editor guide" ;; esac
+  case "$f" in "$CACHE"*) v="${f#"$CACHE"}"; v="${v%%/*}"; [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && allow "CCC Editor guide" ;; esac
+elif [ "$tool" = "Write" ] || [ "$tool" = "Edit" ]; then
+  f="$(unesc "$(field file_path)")" || exit 0
+  # project.json/choices.json menja samo engine (ručna izmena = bag alata, CLAUDE.md): one i dalje pitaju
+  case "$f" in *..* | */project.json | */choices.json) exit 0 ;; "$DATA"/work/?*/?*) allow "CCC Editor project file" ;; esac
 fi
 exit 0
