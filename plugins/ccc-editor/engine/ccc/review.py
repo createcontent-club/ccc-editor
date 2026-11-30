@@ -129,7 +129,8 @@ def client_report(p: dict, exported: str | None, sources=None) -> str:
         else:
             where = 'on the split line' if pos.startswith('na liniji') else 'above your head' if pos.startswith('iznad') else 'below the captions'
             lines.append(f"Text hook: {style}, {where}"
-                         + (" (it fits better there than in the spot you picked)" if "izabrano" in pos else ""))
+                         + (" (it fits better there than in the spot you picked)" if "izabrano" in pos else "")
+                         + (", on screen the whole video" if hook.get("duration") == "full" else ""))
     else:
         lines.append("Text hook: none")
     cs = p.get("caption_style", "clean")

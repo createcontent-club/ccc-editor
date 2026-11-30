@@ -1,6 +1,6 @@
 {
   "name": "ccc-editor",
-  "version": "0.25.5",
+  "version": "0.25.6",
   "description": "Create Content Club video editor: turns a raw talking-head video into a finished vertical reel in the CCC format you pick from the Editing Style Menu \u2014 Basic Edit (tight cuts, text hook, captions, camera zooms, clean audio), Split Screen (you below, animated visuals, real logos/headlines or your own screenshots above) and Dynamic Edit (you on camera with proof cards, split and full-screen scenes, sound effects); more formats arrive with updates.",
   "author": {
     "name": "Create Content Club"

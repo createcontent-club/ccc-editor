@@ -273,7 +273,8 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
             clear_face = hook["y"] >= face.get("chin", 0) or hook["bottom"] <= face.get("head_top", 0)
         else:  # Basic: pravi obris kose; dno hooka sme najviše do gornje trećine kose (camera.head_limits)
             from .camera import head_limits
-            clear_face = hook["y"] >= face.get("chin", 0) or hook["bottom"] <= head_limits(p, hook.get("end"))[1] + 0.5
+            from .hook import place_until
+            clear_face = hook["y"] >= face.get("chin", 0) or hook["bottom"] <= head_limits(p, place_until(hook))[1] + 0.5
         widest *= hook.get("scale", 1.0)
         in_frame = widest <= 960 and hook["y"] >= SAFE_TOP and hook["bottom"] <= SAFE_BOTTOM
         cap_ok = hook["text"][:1] == hook["text"][:1].upper()
@@ -285,7 +286,8 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
         _add(res, "hook", (clear_caption and clear_face and in_frame and cap_ok,
                     f"hook {hook.get('style', 'box')} ({hook.get('position')}): y {hook['y']}–{hook['bottom']}, titl {cap_top}–{cap_bottom}, "
                     f"lice {face.get('head_top')}–{face.get('chin')}, najširi boks {widest:.0f} px, "
-                    f"veliko početno slovo: {'da' if cap_ok else 'NE'}, do {hook['end']:.2f}s"))
+                    f"veliko početno slovo: {'da' if cap_ok else 'NE'}, do {hook['end']:.2f}s"
+                    + (f" (ceo video, mesto po prvih {hook['place_until']:.2f}s)" if hook.get("duration") == "full" else "")))
 
     # 3c2. Split Screen: govornik u donjoj polovini, teme ispod linije (titl/hook), lice ceo u kadru.
     lay = p.get("layout") or {}
@@ -384,7 +386,8 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
                + (f" · titl preko usta u {len(mouth)} kadr. (upozorenje)" if mouth else ""))
         if hook and hook.get("position", "").startswith("iznad glave"):
             from .camera import head_limits
-            clear, allowed = head_limits(p, hook.get("end"))
+            from .hook import place_until
+            clear, allowed = head_limits(p, place_until(hook))  # hook ceo video: mesto po prvim sekundama (Petar 30.11.)
             ok = ok and hook["bottom"] <= allowed + 0.5
             msg += (f", hook dno {hook['bottom']} ≤ {allowed:.0f} (vrh kose {clear:.0f}"
                     + (", pravi obris" if "hair_top" in p["face"] else ", procena") + ")")
@@ -448,6 +451,12 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
         # Uzorci posle kraja hooka: kutije hooka same pređu prag razlike, pa je kod kratkih videa sa hookom provera
         # padala bez greške (QA 0.8.0, P0). Kandidati = segmenti koji počinju posle hooka, raspoređeni kroz video.
         hook_end = float((p.get("hook") or {}).get("end") or 0.0)
+        hook_band = None
+        if (p.get("hook") or {}).get("duration") == "full":
+            # hook stoji ceo video: poredi se deo kadra bez trake hooka (ispod titla → iznad hooka; iznad glave → ispod)
+            hk = p["hook"]
+            hook_band = (0, max(2, int(hk["y"]) - 20)) if hk["y"] > 960 else (int(hk["bottom"]) + 20, 1900 - int(hk["bottom"]))
+            hook_end = float(hk.get("place_until") or 0.0)
         starts, ff = [], 0
         for s_ in segs:
             starts.append(ff / fps)
@@ -479,7 +488,7 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
                     h = int(min(p["captionY"] - _hh(p), card_box(p)[0] - 200))
                     out_c = src_c = (0, h)
                 else:
-                    out_c = src_c = None
+                    out_c = src_c = hook_band
                 diffs.append(float(np.abs(_frame(rendered, (out_f + mid + 0.5) / fps, crop=out_c)
                                           - _frame(src, (s["vFrom"] + mid + 0.5) / fps, zoom, crop=src_c)).mean()))
             out_f += s["vFrames"]

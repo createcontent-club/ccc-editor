@@ -33,6 +33,9 @@ from .fonts import IDS as FONT_IDS, SETS as FONT_SETS
 
 HOOK_STYLES = ["box", "serif", "color", "stack"]
 HOOK_POSITIONS = ["below", "above"]
+# Koliko hook stoji (Petar 30.11.): "start" = do kraja prve rečenice (~3.4 s, CCC standard), "full" = ceo video.
+# Samo Basic: u Split-u titlovi posle hooka stoje na njegovom mestu, u Dynamic-u se scene menjaju.
+HOOK_DURATIONS = ["start", "full"]
 FORMAT_ONLY = {"hook.positions": ["line", "auto"]}  # vrednosti koje Basic ne nudi, ali format sme da zaključa
 DEV = bool(os.environ.get("CCC_DEV"))       # razvoj: "soon" formati se mogu editovati (klijenti ne)
 CAPTION_STYLES = ["clean", "karaoke", "box", "minimal"]
@@ -41,7 +44,7 @@ VISUAL_LAYOUTS = ("split", "dynamic")  # formati sa planom vizuala (visuals.py)
 PACING_MODES = ["fast", "chill"]
 
 BASIC = {
-    "hook": {"styles": HOOK_STYLES, "positions": HOOK_POSITIONS, "optional": True},
+    "hook": {"styles": HOOK_STYLES, "positions": HOOK_POSITIONS, "durations": HOOK_DURATIONS, "optional": True},
     "captions": {"styles": CAPTION_STYLES},
     "camera": {"modes": CAMERA_MODES},
     "font": {"choices": FONT_IDS},
@@ -55,6 +58,7 @@ NAMES = {
     "hook.positions": {"below": "hook below the captions", "above": "hook above your head",
                        "line": "hook on the split line, then captions there",
                        "auto": "hook placed by the opening scene"},
+    "hook.durations": {"start": "hook only at the start", "full": "hook stays the whole video"},
     "captions.styles": {"clean": "Clean captions", "karaoke": "Karaoke captions", "box": "Box Fill captions",
                         "minimal": "Minimal captions"},
     "camera.modes": {"zoom": "zoom on jump cuts", "static": "static camera"},
@@ -103,7 +107,8 @@ FORMATS: list[dict] = [
     fmt("split-screen", "Split Screen",
         "You below, what you're talking about above: animated visuals, real logos and headlines, or your own screenshots.",
         status="ready",
-        from_basic={"hook": {"styles": ["box", "color", "stack"], "positions": ["line"]}, "camera": {"modes": ["static"]}},
+        from_basic={"hook": {"styles": ["box", "color", "stack"], "positions": ["line"], "durations": ["start"]},
+                    "camera": {"modes": ["static"]}},
         own=["50/50 split: visuals on top, you below", "top half filled automatically (or with your files)"],
         includes=["50/50 split", "Animated visuals", "Real logos & headlines", "Your screenshots", "Captions"],
         layout="split"),
@@ -112,7 +117,7 @@ FORMATS: list[dict] = [
     # (ne staje na liniju). Zum samo u sceni 1. Opcije vizuala kao Split Screen. "soon" dok se gradi (razvoj: CCC_DEV).
     fmt("dynamic", "Dynamic Edit",
         "Your talking-head video that keeps moving: you on camera, visuals under your captions, split and full-screen scenes.",
-        from_basic={"hook": {"styles": ["box", "color", "stack"], "positions": ["auto"]}},
+        from_basic={"hook": {"styles": ["box", "color", "stack"], "positions": ["auto"], "durations": ["start"]}},
         own=["three scenes: you + card, split, full screen", "visuals filled automatically (or with your files)"],
         includes=["Scene changes", "Animated visuals", "Real logos & headlines", "Your screenshots", "Captions"],
         status="ready", layout="dynamic"),  # Petar 27.11.: dostupan klijentima od 0.25.0
@@ -147,7 +152,7 @@ def menu() -> list[dict]:
     return [{k: f[k] for k in ("id", "title", "tagline", "status", "includes")} for f in FORMATS if DEV or not f["dev"]]
 
 
-CHOICE_KEYS = ("format", "hook_text", "hook_style", "hook_position", "caption_style", "font", "color", "camera",
+CHOICE_KEYS = ("format", "hook_text", "hook_style", "hook_position", "hook_duration", "caption_style", "font", "color", "camera",
                "pacing", "top_style", "web", "links", "assets", "sfx")
 
 
@@ -158,6 +163,7 @@ def carry_over(cur: dict, new_format: str) -> dict:
     el = f["elements"]
     allowed = {
         "hook_style": (el.get("hook") or {}).get("styles", []), "hook_position": (el.get("hook") or {}).get("positions", []),
+        "hook_duration": (el.get("hook") or {}).get("durations", []),
         "caption_style": el["captions"]["styles"], "camera": (el.get("camera") or {}).get("modes", []),
         "pacing": (el.get("pacing") or {}).get("modes", []), "font": (el.get("font") or {}).get("choices", []),
     }
@@ -200,7 +206,7 @@ def validate(d: dict) -> dict:
 
     hook = el.get("hook")
     text = (d.get("hook_text") or "").strip() if hook else ""
-    hook_style = pos = None
+    hook_style = pos = dur = None
     if hook:
         if not text and not hook["optional"]:
             raise ValueError("This format needs a text hook — please type one.")
@@ -211,6 +217,7 @@ def validate(d: dict) -> dict:
                 raise ValueError("Please pick a hook style.")
             hook_style = pick(d.get("hook_style"), hook["styles"], "hook.styles")
         pos = pick(d.get("hook_position"), hook["positions"], "hook.positions")
+        dur = pick(d.get("hook_duration"), hook["durations"], "hook.durations")
 
     caps = el["captions"]
     if not d.get("caption_style") and len(caps["styles"]) > 1:
@@ -255,5 +262,6 @@ def validate(d: dict) -> dict:
         except ValueError:
             raise ValueError("That color isn't valid — use a hex like #FF5A1F.")
     return {"format": f["id"], "hook_text": text, "hook_style": hook_style, "hook_position": pos or "below",
+            "hook_duration": dur or "start",
             "caption_style": cap, "font": font, "color": color, "camera": camera,
             "pacing": pacing, **split_extra}

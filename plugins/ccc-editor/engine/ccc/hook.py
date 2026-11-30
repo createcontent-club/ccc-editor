@@ -247,9 +247,8 @@ def _stack_layout(text: str, fid: str | None = None) -> dict:
             "height": height, "too_wide": any(w > STACK["max_w"] for w in widths)}
 
 
-def build(p: dict, text: str, style: str = "box", color: str | None = None, placement: str = "below") -> dict:
-    from .camera import head_limits, keep_head_clear
-
+def build(p: dict, text: str, style: str = "box", color: str | None = None, placement: str = "below",
+          duration: str = "start") -> dict:
     st = STYLES[style]
     fid = p.get("font") if p.get("font") in F.SETS else F.DEFAULT
     fps = p["fps"]
@@ -265,6 +264,24 @@ def build(p: dict, text: str, style: str = "box", color: str | None = None, plac
     else:
         in_window = [c for c in cuts if END_WINDOW[0] <= c <= END_WINDOW[1]]
         end = min(in_window, key=lambda c: abs(c - END_DEFAULT)) if in_window else round(END_DEFAULT * fps) / fps
+    hook = _build(p, text, style, color, placement, st, fid, end)
+    if duration == "full":
+        # Hook kroz ceo video (Petar 30.11.): mesto se računa kao i do sada, po kadrovima dok bi standardni hook
+        # trajao (`place_until`); kasnije glava na zumu sme da zakači hook. Remotion ga drži do poslednjeg kadra.
+        hook["place_until"] = hook["end"]
+        hook["end"] = round(sum(g["vFrames"] for g in p["segments"]) / fps, 4)
+    hook["duration"] = "full" if duration == "full" else "start"
+    return hook
+
+
+def place_until(hook: dict) -> float:
+    """Do kada važe provere mesta hooka (glava, zum): standardni kraj, i kad hook stoji ceo video."""
+    return float(hook.get("place_until", hook.get("end") or 0.0))
+
+
+def _build(p, text, style, color, placement, st, fid, end) -> dict:
+    from .camera import head_limits, keep_head_clear
+
     text = sentence_case(text.strip())
     # "|" je samo znak za prelom u Stacked stilu; u ostalim stilovima bi se video na ekranu ("How to grow | without")
     # — npr. kad klijent sa Stacked pređe na Box (QA 0.8.0). Novi redovi i višestruki razmaci → jedan razmak.

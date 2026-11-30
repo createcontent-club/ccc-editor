@@ -88,6 +88,11 @@
   .pv-pace .play { position: absolute; top: -8px; bottom: -8px; width: 2px; background: #fff; box-shadow: 0 0 10px rgba(255,255,255,.8); left: 0; animation: play 3.2s linear infinite; }
   .pv-pace .lbl { font: 600 11.5px/1.2 "Inter"; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   @keyframes play { from { left: 0; } to { left: 100%; } }
+  /* Trajanje hooka: traka videa i traka hooka (samo početak ili ceo video), ista linija puštanja kao Pacing */
+  .pv-dur .row { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 8px; }
+  .pv-dur .bar2 { position: relative; height: 16px; border-radius: 5px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .pv-dur .bar2 .on { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: linear-gradient(180deg, #3D8BFF, #0066FF); }
+  .pv-dur .bar2.vid .on { background: #3A4252; right: 0; }
   /* Kamera: na svakom rezu kadar skoči široko ↔ krupno (Zoom) ili stoji (Static) */
   .pv-cam .shot { position: absolute; inset: 0; transform-origin: 50% 40%; }
   .pv-cam.zoom .shot { animation: camcut 2.8s steps(1, end) infinite; }
@@ -295,6 +300,12 @@
     <div class="options" id="posOpts"></div>
   </section>
 
+  <section id="s-dur" data-step>
+    <h2><span class="n"></span> Hook duration</h2>
+    <p class="hint">How long the hook stays on screen.</p>
+    <div class="options" id="durOpts"></div>
+  </section>
+
   <section id="s-cap" data-step>
     <h2><span class="n"></span> Caption style</h2>
     <p class="hint">How the subtitles appear while you talk.</p>
@@ -381,7 +392,7 @@
 // Dashboard formata: prikazuje samo izbore koje format dozvoljava (pravila: engine/ccc/formats.py).
 // Element koji format ne koristi → sekcija sakrivena; jedna dozvoljena vrednost → zaključano i sakriveno.
 const FID = decodeURIComponent(location.pathname.split("/").filter(Boolean)[1] || "basic");
-const S = { hookText: "", noHook: null, hookStyle: null, position: "below", captionStyle: null, font: "ccc", color: null, camera: "zoom", pacing: "fast", topStyle: "dark", web: "on", sfx: "on", links: "", files: [], uploading: 0 };
+const S = { hookText: "", noHook: null, hookStyle: null, position: "below", duration: "start", captionStyle: null, font: "ccc", color: null, camera: "zoom", pacing: "fast", topStyle: "dark", web: "on", sfx: "on", links: "", files: [], uploading: 0 };
 const HOOKS = [
   { id: "box", name: "TikTok Box", desc: "Black text on white boxes" },
   { id: "serif", name: "Editorial Serif", desc: "Elegant serif, no box" },
@@ -484,6 +495,7 @@ function render() {
   press("#hookGrid .card", c => c.dataset.id === S.hookStyle);
   press("#capGrid .card", c => c.dataset.id === S.captionStyle);
   press("#posOpts .opt", o => o.dataset.id === S.position);
+  press("#durOpts .opt", o => o.dataset.id === S.duration);
   press("#camOpts .opt", o => o.dataset.id === S.camera);
   press("#paceOpts .opt", o => o.dataset.id === S.pacing);
   press("#topOpts .opt", o => o.dataset.id === S.topStyle);
@@ -493,7 +505,7 @@ function render() {
   $("serifNote").style.display = (hookOn() && S.hookStyle === "serif") ? "inline" : "none";
   // Prvo Da/Ne: dok klijent ne izabere "Yes", tekst, stil i pozicija hooka su zaključani.
   press("#hookYesNo .opt", o => (o.dataset.id === "no") === S.noHook && S.noHook !== null);
-  ["s-hook", "s-pos"].forEach(id => $(id).classList.toggle("disabled", !hookOn()));
+  ["s-hook", "s-pos", "s-dur"].forEach(id => $(id).classList.toggle("disabled", !hookOn()));
   $("hookTextBox").classList.toggle("locked", !hookOn());
   $("hookText").disabled = !hookOn();
   $("stackHint").style.display = (hookOn() && S.hookStyle === "stack") ? "inline" : "none";
@@ -707,6 +719,14 @@ async function init() {
     { id: "below", name: "Below captions", desc: "Under the subtitles", diagram: dia(106) },
     { id: "above", name: "Above the head", desc: "In the space above you", diagram: dia(10) },
   ];
+  // Trajanje hooka (Petar 30.11.): samo Basic; Split/Dynamic ga zaključavaju na "start" (sekcija sakrivena)
+  const durPv = (w) => `<div class="pv pv-pace pv-dur" aria-hidden="true">` +
+    `<div class="row"><span class="lbl">Hook</span><div class="bar2"><div class="on" style="width:${w}"></div></div></div>` +
+    `<div class="row"><span class="lbl">Video</span><div class="bar2 vid"><div class="on"></div></div></div></div>`;
+  const DUR = [
+    { id: "start", diagram: durPv("24%"), name: "Just the start", desc: "The first few seconds, then captions only" },
+    { id: "full", diagram: durPv("100%"), name: "Whole video", desc: "Stays on screen until the end" },
+  ];
   const camPv = (k) => `<div class="pv pv-cam ${k}" aria-hidden="true"><div class="shot"><div class="diagram" style="height:120px;margin:0;border-radius:0">` +
     `<div class="head"></div><div class="body"></div></div></div>${k === "zoom" ? '<div class="cut">CUT</div>' : ""}</div>`;
   const CAM = [
@@ -731,9 +751,11 @@ async function init() {
     cards("hookGrid", applyRule("s-hook", EL.hook.styles, HOOKS, "hookStyle"), "hook");
     S.position = EL.hook.positions[0];
     options("posOpts", applyRule("s-pos", EL.hook.positions, POS, "position"), "position");
+    S.duration = (EL.hook.durations || ["start"])[0];
+    options("durOpts", applyRule("s-dur", EL.hook.durations || ["start"], DUR, "duration"), "duration");
   } else {
     S.noHook = true;
-    ["s-text", "s-hook", "s-pos"].forEach(id => $(id).classList.add("hidden"));
+    ["s-text", "s-hook", "s-pos", "s-dur"].forEach(id => $(id).classList.add("hidden"));
   }
   cards("capGrid", applyRule("s-cap", EL.captions.styles, CAPS, "captionStyle"), "caption");
   if (EL.font) {
@@ -916,6 +938,7 @@ async function submit() {
     hook_text: hookOn() ? S.hookText.trim() : "",
     hook_style: hookOn() ? S.hookStyle : null,
     hook_position: S.position,
+    hook_duration: hookOn() ? S.duration : "start",
     caption_style: S.captionStyle,
     font: S.font,
     color: needsColor() ? (S.color || CFG.default_color) : null,

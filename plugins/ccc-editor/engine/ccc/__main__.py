@@ -13,7 +13,7 @@
   ./ccc previews <ime>               primeri svih stilova za Style Picker (jednom, iz agencijskog snimka)
   ./ccc picker <ime> [--format F]    otvori CCC Editing Style Menu (format → stil), sačekaj izbore → work/<ime>/choices.json
                                      (radi i dok priprema još traje; kod 2 = klijent nije izabrao u roku)
-  ./ccc choices <ime> k=v …          upiši/izmeni izbore bez stranice (format, hook_text, hook_style, hook_position,
+  ./ccc choices <ime> k=v …          upiši/izmeni izbore bez stranice (format, hook_text, hook_style, hook_position, hook_duration=start|full,
                                      caption_style, color, camera; Split: top_style, web=on|off, links="url url"; Dynamic: + sfx=on|off)
                                      — rezervni put i izmene posle isporuke
   ./ccc formats                      formati u meniju i šta svaki preuzima iz Basic-a (pravila u engine/ccc/formats.py)
@@ -226,7 +226,8 @@ def _build(job: Job, name: str) -> None:
         if pos == "auto":  # Dynamic: hook prati scenu otvaranja (1 → ispod titla, 2 → na liniji)
             from .dynamic import hook_position
             pos = hook_position(job.load())
-        main(["hook", name, choices["hook_text"], "--style", hs, "--position", pos]
+        main(["hook", name, choices["hook_text"], "--style", hs, "--position", pos,
+              "--duration", choices.get("hook_duration") or "start"]
              + (["--color", color] if color and hs in ("color", "stack") else []))
     else:
         main(["hook", name, ""])
@@ -433,6 +434,8 @@ def main(argv: list[str]) -> None:
     sh.add_argument("--color", help="boja brenda za Stil 3/4 (hex ili naziv); podrazumevano: boja brenda iz titlova")
     sh.add_argument("--position", choices=["below", "above", "line"],
                     help="below = ispod titla (podrazumevano), above = iznad glave, line = linija podele (Split Screen)")
+    sh.add_argument("--duration", choices=["start", "full"],
+                    help="start = samo na početku (podrazumevano), full = ceo video (samo Basic)")
     spk = sub.add_parser("picker"); spk.add_argument("name")
     spk.add_argument("--timeout", type=float, default=1800, help="sekunde čekanja na izbor (podrazumevano 30 min)")
     spk.add_argument("--no-open", action="store_true", help="ne otvaraj pregledač (samo ispiši adresu)")
@@ -1051,7 +1054,8 @@ def main(argv: list[str]) -> None:
             if dyn:
                 from .dynamic import hook_position
                 place = hook_position(p)  # plan je možda promenio scenu otvaranja
-            p["hook"] = build_hook(p, p["hook"]["text"], p["hook"].get("style", "box"), p["hook"].get("bg"), place)
+            p["hook"] = build_hook(p, p["hook"]["text"], p["hook"].get("style", "box"), p["hook"].get("bg"), place,
+                                   p["hook"].get("duration", "start"))
         job.save(p)
         accent = f" · naglasak {p.get('caption_accent') or 'podrazumevani'}" if p["caption_style"] == "karaoke" else ""
         print(f"✓ {len(p['captions'])} titlova ({p['caption_style']}{accent}) · y={p['captionY']} · lice: {face}")
@@ -1134,11 +1138,16 @@ def main(argv: list[str]) -> None:
             if (p.get("layout") or {}).get("type") == "dynamic":
                 from .dynamic import hook_position
                 place = hook_position(p)  # hook prati scenu otvaranja, ne bira se
-            p["hook"] = build_hook(p, a.text.strip(), style, color or prev.get("bg"), place)
+            dur = a.duration or prev.get("duration") or "start"
+            if dur == "full" and (p.get("layout") or {}).get("type") in ("split", "dynamic"):
+                dur = "start"  # samo Basic: Split/Dynamic posle hooka koriste njegovo mesto (titlovi, scene)
+                print("! hook ceo video postoji samo u Basic Edit-u: ovde stoji samo na početku")
+            p["hook"] = build_hook(p, a.text.strip(), style, color or prev.get("bg"), place, dur)
             job.save(p)
             h = p["hook"]
             colors = f", boks {h['bg']} / tekst {h['fg']}" if h.get("bg") else ""
-            print(f"✓ hook ({h['style']}{colors}): {len(h['lines'])} reda, {h['position']}, y {h['y']}–{h['bottom']}, traje 0–{h['end']:.2f}s")
+            print(f"✓ hook ({h['style']}{colors}): {len(h['lines'])} reda, {h['position']}, y {h['y']}–{h['bottom']}, traje 0–{h['end']:.2f}s"
+                  + (" (ceo video; mesto po prvih {:.2f}s)".format(h["place_until"]) if h.get("duration") == "full" else ""))
             from .hook import text_warnings
             for m in text_warnings(p, a.text):
                 print(f"! hook: {m}")

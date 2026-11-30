@@ -68,6 +68,26 @@
     "why": "Works for almost every shot."
    }
   },
+  "s-dur": {
+   "title": "How long should the hook stay?",
+   "what": "Your hook can show for the first few seconds or stay on screen for the whole video.",
+   "options": [
+    {
+     "name": "Just the start",
+     "when": "Most videos. The hook grabs attention, then your captions take over."
+    },
+    {
+     "name": "Whole video",
+     "when": "The hook is the topic people should see the whole time, like a title or a question you answer."
+    }
+   ],
+   "tip": "The hook keeps the same spot all the way through.",
+   "recommended": {
+    "box": "durOpts",
+    "id": "start",
+    "why": "Keeps the screen clean after the first seconds."
+   }
+  },
   "s-cap": {
    "title": "Which caption style?",
    "what": "How the subtitles appear while you talk. Most people watch without sound, so captions matter.",
