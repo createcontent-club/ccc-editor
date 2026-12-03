@@ -27,7 +27,7 @@ NUM_WORDS = {"zero", "one", "two", "three", "four", "five", "six", "seven", "eig
 
 
 def _n(t: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", t.lower())
+    return re.sub(r"[^\w]|_", "", t.lower())  # slova svih jezika (è, perché)
 
 
 def _seg_of(segs: list[tuple[float, float]], t: float) -> tuple[int, float]:

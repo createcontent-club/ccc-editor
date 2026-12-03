@@ -1,4 +1,5 @@
 import React from 'react';
+import {t as tr} from '../i18n';
 import {MOTION, reflowK} from '../motion';
 import {Easing, interpolate} from 'remotion';
 import * as Ph from '@phosphor-icons/react';
@@ -113,7 +114,7 @@ const claude: Skin = {
           transform: `translateY(${-st.sendP * 40}px)`}}>
           <ClaudeMark size={50} />
           <span style={{fontFamily: `"${SERIF_FONT}", Georgia, serif`, fontSize: 56, color: p.ink, letterSpacing: '-0.01em'}}>
-            {txt(st.d.greeting) || 'Good afternoon'}
+            {txt(st.d.greeting) || tr('Good afternoon')}
           </span>
         </div>
         <UserBubble st={st} right={860} top={80} maxW={560} />
@@ -128,7 +129,7 @@ const claude: Skin = {
         <div style={abs(a.input, {background: p.card, border: `1.5px solid ${p.line}`, borderRadius: 26,
           boxShadow: st.dark ? '0 10px 30px rgba(0,0,0,0.35)' : '0 10px 30px rgba(60,50,30,0.08)'})}>
           <div style={{position: 'absolute', left: 28, top: 28, right: 28, ...ui(has ? 500 : 400, 28, has ? p.ink : p.mut, 1.3)}}>
-            {has ? st.typed : txt(st.d.placeholder) || 'How can I help you today?'}
+            {has ? st.typed : txt(st.d.placeholder) || tr('How can I help you today?')}
             <Caret st={st} size={28} color={p.ink} />
           </div>
         </div>
@@ -152,7 +153,7 @@ const claude: Skin = {
           {['Project or folder', 'Ask'].map((s, i) => (
             <div key={s} style={{display: 'flex', alignItems: 'center', gap: 8}}>
               {i === 0 ? <Ph.FolderSimple size={24} color={p.mut} /> : <Ph.HandPalm size={24} color={p.mut} />}
-              <span style={ui(500, 21, p.mut)}>{s}</span><Ph.CaretDown size={16} color={p.mut} />
+              <span style={ui(500, 21, p.mut)}>{tr(s)}</span><Ph.CaretDown size={16} color={p.mut} />
             </div>
           ))}
         </div>
@@ -189,7 +190,7 @@ const chatgpt: Skin = {
         <div style={{position: 'absolute', right: 26, top: 56, width: 38, height: 38, borderRadius: 19, background: '#7C5CFF',
           display: 'grid', placeItems: 'center', ...ui(700, 17, '#fff')}}>{String(st.d.user ?? 'A').slice(0, 1).toUpperCase()}</div>
         <div style={{...abs(a.greeting), display: 'grid', placeItems: 'center', opacity: Math.max(0, 1 - st.sendP * 2.5) * (1 - Math.min(1, 1.6 * (st.menuK ?? 0))), ...ui(600, 42, p.ink)}}>
-          {txt(st.d.greeting) || 'What can I help with?'}
+          {txt(st.d.greeting) || tr('What can I help with?')}
         </div>
         <UserBubble st={st} right={860} top={80} maxW={560} />
         {st.sendP > 0 ? (
@@ -202,7 +203,7 @@ const chatgpt: Skin = {
         <div style={abs(a.input, {background: p.card, border: `1.5px solid ${p.line}`, borderRadius: 32,
           boxShadow: st.dark ? '0 8px 26px rgba(0,0,0,0.4)' : '0 8px 26px rgba(0,0,0,0.07)'})}>
           <div style={{position: 'absolute', left: 32, top: 22, right: 32, ...ui(has ? 500 : 400, 28, has ? p.ink : p.mut, 1.3)}}>
-            {has ? st.typed : txt(st.d.placeholder) || 'Ask anything'}<Caret st={st} size={28} color={p.ink} />
+            {has ? st.typed : txt(st.d.placeholder) || tr('Ask anything')}<Caret st={st} size={28} color={p.ink} />
           </div>
         </div>
         <div style={{...abs(a.plus), display: 'grid', placeItems: 'center'}}><Ph.Plus size={30} color={p.ink} /></div>
@@ -229,7 +230,7 @@ const notion: Skin = {
   },
   Body: ({st, a}) => {
     const p = st.pal;
-    const pages: string[] = (st.d.pages ?? [txt(st.d.title) || 'Weekly Report', 'Content ideas', 'Clients']).map(txt);
+    const pages: string[] = (st.d.pages ?? [txt(st.d.title) || tr('Weekly Report'), 'Content ideas', 'Clients']).map(txt);
     const blocks: any[] = st.d.blocks ?? [];
     return (
       <>
@@ -239,25 +240,25 @@ const notion: Skin = {
               <div style={{width: 28, height: 28, borderRadius: 6, background: st.dark ? '#3A3A3A' : '#E3E2E0', display: 'grid', placeItems: 'center',
                 ...ui(700, 16, p.ink)}}>{txt(st.d.workspace).slice(0, 1).toUpperCase()}</div>
             ) : <NotionMark size={30} />}
-            <span style={ui(600, 20, p.ink)}>{txt(st.d.workspace) || 'Workspace'}</span>
+            <span style={ui(600, 20, p.ink)}>{txt(st.d.workspace) || tr('Workspace')}</span>
           </div>
           {[[Ph.MagnifyingGlass, 'Search'], [Ph.House, 'Home'], [Ph.Tray, 'Inbox']].map(([I, s]: any, i) => (
             <div key={s} style={{position: 'absolute', left: 20, top: 66 + i * 40, display: 'flex', alignItems: 'center', gap: 10}}>
-              <I size={21} color={p.mut} /><span style={ui(500, 19, p.mut)}>{s}</span>
+              <I size={21} color={p.mut} /><span style={ui(500, 19, p.mut)}>{tr(s)}</span>
             </div>
           ))}
           <div style={{position: 'absolute', left: 20, top: 200, ...ui(600, 15, p.mut)}}>Private</div>
           {pages.slice(0, 5).map((s, i) => (
             <div key={i} style={{position: 'absolute', left: 10, right: 10, top: 228 + i * 40, height: 36, borderRadius: 6, background: i === 0 ? p.bubble : undefined,
               display: 'flex', alignItems: 'center', gap: 10, paddingLeft: 10}}>
-              <Ph.FileText size={21} color={p.mut} /><span style={{...ui(i === 0 ? 600 : 500, 19, p.ink), whiteSpace: 'nowrap', overflow: 'hidden'}}>{s}</span>
+              <Ph.FileText size={21} color={p.mut} /><span style={{...ui(i === 0 ? 600 : 500, 19, p.ink), whiteSpace: 'nowrap', overflow: 'hidden'}}>{tr(s)}</span>
             </div>
           ))}
         </div>
         <div style={{position: 'absolute', left: 280, top: 70}}>
           {st.d.icon ? <span style={{fontSize: 58}}>{txt(st.d.icon)}</span> : <Ph.FileText size={62} weight="duotone" color={p.mut} />}
         </div>
-        <div style={{...abs(a.title), ...ui(700, 44, p.ink, 1.2), whiteSpace: 'nowrap', overflow: 'hidden'}}>{txt(st.d.title) || 'Weekly Report'}</div>
+        <div style={{...abs(a.title), ...ui(700, 44, p.ink, 1.2), whiteSpace: 'nowrap', overflow: 'hidden'}}>{txt(st.d.title) || tr('Weekly Report')}</div>
         {blocks.map((b, i) => {
           const s = txt(b);
           const todo = /^\[( |x)\]\s*/i.exec(s);
@@ -314,10 +315,10 @@ const sheets: Skin = {
     return (
       <>
         <div style={{position: 'absolute', left: 20, top: 52}}><SheetsMark size={40} /></div>
-        <div style={{...abs(a.title), ...ui(500, 24, p.ink), whiteSpace: 'nowrap'}}>{txt(st.d.title) || 'Untitled spreadsheet'}</div>
+        <div style={{...abs(a.title), ...ui(500, 24, p.ink), whiteSpace: 'nowrap'}}>{txt(st.d.title) || tr('Untitled spreadsheet')}</div>
         <div style={{position: 'absolute', left: 70, top: 90, display: 'flex', gap: 16}}>
           {['File', 'Edit', 'View', 'Insert', 'Format', 'Data', 'Tools', 'Extensions', 'Help'].map((s) => (
-            <span key={s} style={ui(500, 17, p.ink)}>{s}</span>
+            <span key={s} style={ui(500, 17, p.ink)}>{tr(s)}</span>
           ))}
         </div>
         <div style={abs(a.toolbar, {background: p.rail, borderRadius: 20, display: 'flex', alignItems: 'center', gap: 22, paddingLeft: 22})}>
@@ -417,10 +418,10 @@ const Menu: React.FC<{st: St; r: Rect; items: string[]; hl: number; hlT: number;
           <div key={i} style={{position: 'relative', height: 56, borderRadius: 12, display: 'flex', alignItems: 'center', gap: 16, paddingLeft: 16,
             background: on ? rgba(st.acc, 0.18 * on) : undefined, boxShadow: on ? `inset 0 0 0 ${2.5 * on}px ${st.acc}` : undefined}}>
             <I size={26} weight={on > 0.5 ? 'bold' : 'regular'} color={on > 0.5 ? p.ink : p.mut} />
-            <span style={{...ui(on > 0.5 ? 700 : 500, 24, p.ink), whiteSpace: 'nowrap'}}>{s}</span>
+            <span style={{...ui(on > 0.5 ? 700 : 500, 24, p.ink), whiteSpace: 'nowrap'}}>{tr(s)}</span>
             {i === hl && badge && bk > 0 ? (
               <span style={{marginLeft: 6, padding: '4px 12px', borderRadius: 999, background: st.acc, ...ui(800, 16, '#0A0A0B'), letterSpacing: '0.04em',
-                transform: `scale(${bk})`, display: 'inline-block'}}>{txt(badge) || 'NEW'}</span>
+                transform: `scale(${bk})`, display: 'inline-block'}}>{txt(badge) || tr('NEW')}</span>
             ) : null}
           </div>
         );
@@ -451,7 +452,7 @@ const SkillCard: React.FC<{st: St; r: Rect}> = ({st, r}) => {
       opacity: k, transform: `translateX(${(1 - k) * 80}px)`})}>
       <div style={{display: 'flex', alignItems: 'center', gap: 10}}>
         <Ph.Sparkle size={24} weight="fill" color={st.acc} />
-        <span style={{...ui(800, 15, p.mut), letterSpacing: '0.14em'}}>{txt(c.kicker) || 'SKILL'}</span>
+        <span style={{...ui(800, 15, p.mut), letterSpacing: '0.14em'}}>{txt(c.kicker) || tr('SKILL')}</span>
         {status ? (
           <span style={{marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, padding: '4px 12px', borderRadius: 999,
             background: badIn ? rgba(RED, 0.18) : allDone ? rgba(st.acc, 0.2) : p.bubble, ...ui(700, 15, badIn ? RED : p.ink)}}>

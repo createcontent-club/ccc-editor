@@ -14,14 +14,13 @@ import difflib
 import os
 import re
 
+from . import lang
 from .energy import HOP, Voice
+from .lang import norm  # noqa: F401  (slova svih jezika; ranije [^a-z0-9$'] je brisalo è, perché…)
 
-FILLERS = {"um", "uh", "uhm", "umm", "uhh", "erm", "er", "ah", "ahh", "hmm", "hm", "mm", "mhm", "eh"}
-REPEAT_OK = {"that", "had", "is", "very", "really", "so", "no", "yeah", "yes", "bye", "ha", "go", "okay", "ok"}
-
-
-def norm(t: str) -> str:
-    return re.sub(r"[^a-z0-9$']", "", t.lower())
+# Liste reči zavise od jezika govora (lang.py); ova imena ostaju = engleski paket (stari uvozi, testovi).
+FILLERS, REPEAT_OK = lang.EN.fillers, lang.EN.repeat_ok
+L = lang.cur  # aktivni jezik projekta (Job.load / prepare)
 
 
 # ------------------------------------------------------------------ automatske odluke
@@ -33,8 +32,8 @@ def _retakes(words: list[dict], utterances: list[dict], ahead: int = 2, pairs: d
     out = set()
 
     def content(ts):  # bez poštapalica i bez ćaskanja na kraju pokušaja ("…see this... Okay.")
-        ts = [t for t in ts if t and t not in FILLERS]
-        while ts and ts[-1] in CHATTER_TAIL:
+        ts = [t for t in ts if t and t not in L().fillers]
+        while ts and ts[-1] in L().chatter_tail:
             ts = ts[:-1]
         return ts
     for i, a in enumerate(toks):
@@ -42,7 +41,8 @@ def _retakes(words: list[dict], utterances: list[dict], ahead: int = 2, pairs: d
         if not a:
             continue
         # prekinut pokušaj: "…" pre završnog ćaskanja ("…if you want to see this... Okay.") — revizija humanoid-dyn
-        text = re.sub(r"(\s+(okay|ok|sorry|wait|again|alright|yeah)[.!?,]*)+$", "", utterances[i]["text"].rstrip(), flags=re.I)
+        tail = "|".join(sorted(map(re.escape, L().chatter_tail)))
+        text = re.sub(rf"(\s+({tail})[.!?,]*)+$", "", utterances[i]["text"].rstrip(), flags=re.I)
         cut_off = text.endswith(("...", "…", "-", "—"))
         complete = not cut_off and text.endswith((".", "!", "?"))
         # sledeća 1–2 dela SA rečima (prazni delovi, samo "um" i samo ćaskanje "Okay." između pokušaja se preskaču)
@@ -126,13 +126,13 @@ def _sentence_retakes(words: list[dict]) -> set[str]:
     starts = {j for j, _ in pairs.values()}
     toks = [[norm(words[k]["text"]) for k in ks] for ks in sents]
     for i, (j, strong) in pairs.items():
-        a = [t for t in toks[i] if t and t not in FILLERS]
+        a = [t for t in toks[i] if t and t not in L().fillers]
         # samo prava rečenica (3+ reči, ne "Thank you." ×2 — aazar-trial-1: obrisalo bi "Kylie? She just dropped…" između)
-        if strong and j - i <= 6 and len(a) >= 3 and not _chatter(a) and not set(a) <= {"thank", "you", "thanks"}:
+        if strong and j - i <= 6 and len(a) >= 3 and not _chatter(a) and not set(a) <= L().thanks:
             def restarts(x):  # liči na rečenicu iz odbačenog bloka (do 4 pre) = početak novog pokušaja, ostaje
-                bx = [t for t in toks[x] if t and t not in FILLERS]
+                bx = [t for t in toks[x] if t and t not in L().fillers]
                 for y in range(max(0, i - 3), i + 1):
-                    ay = [t for t in toks[y] if t and t not in FILLERS]
+                    ay = [t for t in toks[y] if t and t not in L().fillers]
                     if len(bx) >= 2 and ay and (ay[:2] == bx[:2] or difflib.SequenceMatcher(None, ay, bx).ratio() >= 0.6):
                         return True
                 return False
@@ -141,13 +141,13 @@ def _sentence_retakes(words: list[dict]) -> set[str]:
     for si in range(len(sents) - 1):
         if si in drop:
             continue
-        a = [t for t in toks[si] if t and t not in FILLERS]
+        a = [t for t in toks[si] if t and t not in L().fillers]
         if len(a) < 6:
             continue
         cands = [x for x in range(si + 1, min(len(sents), si + 5)) if x not in drop and not _chatter(toks[x])][:2]
         done = False
         for nj in cands:
-            b = [t for t in toks[nj] if t and t not in FILLERS]
+            b = [t for t in toks[nj] if t and t not in L().fillers]
             if len(b) < 3:
                 continue
             for p0 in range(len(a) // 2, len(a) - 2):
@@ -165,12 +165,12 @@ def _sentence_retakes(words: list[dict]) -> set[str]:
                 # poklapanje mora imati bar 2 SADRŽAJNE reči (forbes 26.11.: "…invite you to pitch." ≈ "You have to do
                 # something different." samo preko "you"/"to" → izbacilo pravu rečenicu "Remember, they get thousands…")
                 same = [t for m in sm.get_matching_blocks() for t in tail[m.a:m.a + m.size]]
-                if sum(t not in STUTTER_WORDS for t in same) < 2:
+                if sum(t not in L().stutter_words for t in same) < 2:
                     continue
                 seen, cut_from = 0, None
                 for k in sents[si]:
                     t = norm(words[k]["text"])
-                    if t and t not in FILLERS:
+                    if t and t not in L().fillers:
                         if seen == p0:
                             cut_from = k
                             break
@@ -187,23 +187,21 @@ def _sentence_retakes(words: list[dict]) -> set[str]:
 
 # Mucanje = ponovljena FUNKCIJSKA reč ("I I think", "the the") ili vrlo brzo ponavljanje (< 80 ms između).
 # Sadržajne reči se ponavljaju namerno ("much much better", "please please", "knock knock") — QA 0.8.0, P0.
-STUTTER_WORDS = {"i", "a", "an", "the", "to", "and", "but", "or", "of", "in", "on", "at", "it", "its", "it's", "im",
-                 "i'm", "we", "you", "they", "he", "she", "this", "my", "your", "our", "for", "with", "if", "as", "be",
-                 "we're", "you're", "they're", "there", "what", "when", "how", "can", "do", "did", "was", "are"}
+STUTTER_WORDS = lang.EN.stutter_words  # aktivni jezik: L().stutter_words
 
 
 # Ćaskanje na ivicama snimka (revizija 24.11., e2e: "All right. I, I, I…" na početku, "Yeah. Okay. Okay. Click." na
 # kraju): kratak deo (≤ EDGE_MAX reči) samo od ovih reči, PRE prve prave rečenice ili POSLE poslednje → off-script.
-EDGE_CHATTER = {"all", "right", "alright", "allright", "okay", "ok", "yeah", "yep", "yes", "so", "um", "uh", "click", "cut",
-                "bye", "test", "testing", "ready", "action", "go", "and", "i", "one", "two", "three", "hmm", "mm", "uhh",
-                "umm", "oh", "okayokay", "good", "cool", "right"}
+EDGE_CHATTER = lang.EN.edge_chatter  # aktivni jezik: L().edge_chatter
 EDGE_MAX = 4
-CHATTER_TAIL = {"okay", "ok", "sorry", "wait", "again", "alright", "yeah"}  # reč na kraju prekinutog pokušaja
+CHATTER_TAIL = lang.EN.chatter_tail  # reč na kraju prekinutog pokušaja; aktivni jezik: L().chatter_tail
 
 
 def _chatter(toks: list[str]) -> bool:
     t = [x for x in toks if x]
-    return bool(t) and len(t) <= EDGE_MAX and all(x in EDGE_CHATTER or re.fullmatch(r"(m+|h*m+|u+h+|u+m+|a+h+)", x) for x in t)
+    ch = L().edge_chatter
+    return bool(t) and len(t) <= EDGE_MAX and all(x in ch or re.fullmatch(r"(m+|h*m+|u+h+|u+m+|a+h+|e+h+m*|e+m+)", x)
+                                                   for x in t)
 
 
 def _edge_chatter(words: list[dict], utterances: list[dict]) -> set[int]:
@@ -238,10 +236,10 @@ def auto_removals(words: list[dict], utterances: list[dict]) -> dict[str, str]:
     sents = _sentences(words)
     gone = [all(words[k]["id"] in out for k in ks) for ks in sents]
     # "Okay." / "Sorry." / "Wait." kao CELA rečenica usred monologa je oznaka između pokušaja, nikad sadržaj
-    marker = {"okay", "ok", "alright", "sorry", "wait", "again"}
+    marker = L().markers
     for si, ks in enumerate(sents):
         tk = [t for t in (norm(words[k]["text"]) for k in ks) if t]
-        thanks = bool(tk) and set(tk) <= {"thank", "you", "thanks"}  # "Thank you." usred monologa = nekom van kadra (test-24-10)
+        thanks = bool(tk) and set(tk) <= L().thanks  # "Thank you." usred monologa = nekom van kadra (test-24-10)
         if gone[si] or not (_chatter(tk) or thanks):
             continue
         if set(tk) <= marker or thanks or any(gone[x] for x in range(max(0, si - 2), min(len(sents), si + 3)) if x != si):
@@ -252,13 +250,13 @@ def auto_removals(words: list[dict], utterances: list[dict]) -> dict[str, str]:
         if w["id"] in out:
             continue
         n = norm(w["text"])
-        if n in FILLERS:
+        if n in L().fillers:
             out[w["id"]] = "filler"
         elif i + 1 < len(words):
             nxt = words[i + 1]
-            if (n and n == norm(nxt["text"]) and n not in REPEAT_OK and nxt["u"] == w["u"]
+            if (n and n == norm(nxt["text"]) and n not in L().repeat_ok and nxt["u"] == w["u"]
                     and not re.search(r"[.,!?;:]$", w["text"]) and nxt["start"] - w["end"] < 0.5
-                    and (n in STUTTER_WORDS or nxt["start"] - w["end"] < 0.08)):
+                    and (n in L().stutter_words or nxt["start"] - w["end"] < 0.08)):
                 out[w["id"]] = "stutter"
     return out
 

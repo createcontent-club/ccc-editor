@@ -16,7 +16,9 @@ from .media import decode_mono
 from .project import MODELS
 
 # Whisper inače "počisti" poštapalice iz teksta; ovaj prompt ga tera da ih zapiše.
-FILLER_PROMPT = "Umm, let me think like, hmm... Okay, here's what I'm, like, thinking. Uh, so, you know, I mean."
+from . import lang
+
+FILLER_PROMPT = lang.EN.filler_prompt  # podsetnik za poštapalice; po jeziku: lang.pack(code).filler_prompt
 PAD = 0.15  # malo tišine oko svakog dela da Whisper ne odseče prvu/poslednju reč
 LONG_PART = 28.0  # s: duži deo paket ne transkribuje do kraja (limit 30 s) → pojedinačna transkripcija
 
@@ -32,7 +34,8 @@ class _Shift:
         self.words = [self._W(w, d) for w in sg.words or []]
 
 
-def transcribe(audio_path, utterance_gap: float, language: str = "en") -> dict:
+def transcribe(audio_path, utterance_gap: float, language: str | None = None) -> dict:
+    """language=None: jezik se prepoznaje iz govora (podržani u lang.SUPPORTED; nesiguran uzorak → engleski)."""
     from faster_whisper import BatchedInferencePipeline, WhisperModel
 
     audio = decode_mono(audio_path)
@@ -54,15 +57,21 @@ def transcribe(audio_path, utterance_gap: float, language: str = "en") -> dict:
         if n >= 30 * 16000:
             break
     import numpy as np
+    from . import lang as L
     lang, prob, _ = model.detect_language(audio=np.concatenate(sample)[:30 * 16000])
     detected = {"language": lang, "probability": round(float(prob), 3)}
-    if language == "en" and lang != "en" and prob >= 0.6:
-        raise SystemExit(f"CCC_NOT_ENGLISH:{lang}:{prob:.2f}: the speech in this video is not English "
-                         f"(detected '{lang}', {prob:.0%} sure). The editor supports English speech only.")
+    if language is None:  # 3.12.: klijent ne bira jezik; plugin ga prepozna (engleski, italijanski)
+        if prob >= L.MIN_PROB and not L.supported(lang):
+            names = ", ".join(L.NAMES[c] for c in L.SUPPORTED)
+            raise SystemExit(f"CCC_LANGUAGE_NOT_SUPPORTED:{lang}:{prob:.2f}: the speech in this video is '{lang}' "
+                             f"({prob:.0%} sure). The editor supports: {names}.")
+        language = lang if prob >= L.MIN_PROB else "en"
+    L.use(language)
+    FP = L.pack(language).filler_prompt
     pipe = BatchedInferencePipeline(model)
     clips = [{"start": max(0.0, s - PAD), "end": min(dur, e + PAD)} for s, e in utts]
     segs, _ = pipe.transcribe(audio, language=language, clip_timestamps=clips, word_timestamps=True,
-                              batch_size=8, initial_prompt=FILLER_PROMPT, condition_on_previous_text=False)
+                              batch_size=8, initial_prompt=FP, condition_on_previous_text=False)
     segs = list(segs)
 
     # Paket (BatchedInferencePipeline) transkribuje SAMO prvih 30 s svakog dela, a reči posle toga nestanu ili dobiju
@@ -77,7 +86,7 @@ def transcribe(audio_path, utterance_gap: float, language: str = "en") -> dict:
             s0 = max(0.0, us - PAD)
             clip = audio[int(s0 * 16000):int(min(dur, ue + PAD) * 16000)]
             rs, _ = model.transcribe(clip, language=language, word_timestamps=True, vad_filter=False,
-                                     condition_on_previous_text=False, initial_prompt=FILLER_PROMPT)
+                                     condition_on_previous_text=False, initial_prompt=FP)
             redo[ui] = [_Shift(sg, s0) for sg in rs]
     # Reč presečena pauzom u sredini (forbes 26.11.: "topic" → "…your time." od 20 ms + novi deo "I'll pick."):
     # deo se završava "slepljenom" reči (< 40 ms), a sledeći kratak deo (≤ 3 reči) kreće odmah → oba dela zajedno
@@ -95,7 +104,7 @@ def transcribe(audio_path, utterance_gap: float, language: str = "en") -> dict:
             continue
         s0, e0 = max(0.0, utts[ui][0] - PAD), min(dur, utts[ui + 1][1] + PAD)
         rs, _ = model.transcribe(audio[int(s0 * 16000):int(e0 * 16000)], language=language, word_timestamps=True,
-                                 vad_filter=False, condition_on_previous_text=False, initial_prompt=FILLER_PROMPT)
+                                 vad_filter=False, condition_on_previous_text=False, initial_prompt=FP)
         joined = [_Shift(sg, s0) for sg in rs]
         redo[ui] = joined
         redo[ui + 1] = [sg for sg in joined if (sg.start + sg.end) / 2 > utts[ui][1] + PAD]  # bez duplih reči
@@ -119,8 +128,10 @@ def transcribe(audio_path, utterance_gap: float, language: str = "en") -> dict:
                 text = w.word.strip()
                 if not text:
                     continue
-                # Whisper cepa brojeve i složenice ("$3" ",600", "12" "-year") — spajamo ih.
-                if len(words) > first and (text[0] in ",.%-" or words[-1]["text"].endswith("-")):
+                # Whisper cepa brojeve i složenice ("$3" ",600", "12" "-year") — spajamo ih. Isto i elizija
+                # ("l" "'attenzione", "all" "'azione" → l'attenzione; "Kevin" "'s"), inače titl: "l attenzione" (3.12.).
+                elided = text[0] in "'’" and len(text) > 1 and words[-1]["text"][-1:].isalpha() if len(words) > first else False
+                if len(words) > first and (text[0] in ",.%-" or words[-1]["text"].endswith("-") or elided):
                     words[-1]["text"] += text
                     words[-1]["end"] = round(min(w.end, ue), 3)
                     continue
@@ -139,7 +150,7 @@ def transcribe(audio_path, utterance_gap: float, language: str = "en") -> dict:
     filled = fill_gaps(audio, words, model, language)
     if filled:
         print(f"  ispuštene reči vraćene (glas bez reči između reči): {len(filled)} · " + " · ".join(filled))
-    retime_numbers(audio_path, words, utterances, model)
+    retime_numbers(audio_path, words, utterances, model, language)
     return {"language": language, "detected": detected, "words": words, "utterances": utterances,
             "seconds": round(time.time() - t0, 1)}
 
@@ -205,16 +216,16 @@ def fill_gaps(audio, words: list[dict], model, language: str = "en") -> list[str
 
 
 # ------------------------------------------------------------------ brojevi
-NUMBER_PROMPT = ("Thirty six hundred dollars. One hundred and fifty thousand dollars. Twelve percent. "
-                 "Nineteen ninety nine. Two thousand and twenty five.")
+NUMBER_PROMPT = lang.EN.number_prompt  # po jeziku: lang.pack(code).number_prompt
 _HAS_NUMBER = re.compile(r"[\d$€£%]")
 
 
 def _norm(t: str) -> str:
-    return re.sub(r"[^a-z0-9']", "", t.lower())
+    return lang.norm(t).replace("$", "")  # slova svih jezika (è, perché)
 
 
-def retime_numbers(audio_path, words: list[dict], utterances: list[dict], model=None) -> list[str]:
+def retime_numbers(audio_path, words: list[dict], utterances: list[dict], model=None,
+                   language: str | None = None) -> list[str]:
     """Whisper broj ("$3,600") zapiše kao jedan token i da mu prekratko vreme — pa i susedne reči
     dobiju pogrešna vremena (u test-video-1 je "but" krenuo usred "dollars"). Za svaki izgovoreni deo
     sa brojem ili simbolom radimo drugi prolaz u kom se brojevi pišu rečima ("thirty six hundred
@@ -232,8 +243,8 @@ def retime_numbers(audio_path, words: list[dict], utterances: list[dict], model=
             continue
         s0 = max(0.0, u["start"] - PAD)
         clip = audio[int(s0 * 16000):int((u["end"] + PAD) * 16000)]
-        segs, _ = model.transcribe(clip, language="en", word_timestamps=True, vad_filter=False,
-                                   condition_on_previous_text=False, initial_prompt=NUMBER_PROMPT)
+        segs, _ = model.transcribe(clip, language=lang.pack(language).code, word_timestamps=True, vad_filter=False,
+                                   condition_on_previous_text=False, initial_prompt=lang.pack(language).number_prompt)
         sp = [(w.word.strip(), s0 + w.start, s0 + w.end) for sg in segs for w in sg.words or [] if w.word.strip()]
         if _HAS_NUMBER.search(" ".join(t for t, _, _ in sp)):
             continue  # drugi prolaz je opet napisao cifre — nema boljeg tajminga
@@ -256,7 +267,7 @@ def retime_numbers(audio_path, words: list[dict], utterances: list[dict], model=
     return changed
 
 
-def listen(audio_path, start: float, end: float) -> list[tuple[float, float, str, float]]:
+def listen(audio_path, start: float, end: float, language: str | None = None) -> list[tuple[float, float, str, float]]:
     """Ponovo preslušaj deo snimka (izvorno vreme, s) — za nesigurne reči: ime koje Whisper nije čuo, pogrešna reč
     u hook-u (test ai-actor-0: "The first…" je bilo "The most…", a ime "Fang Taozi" je bilo progutano u "And")."""
     from faster_whisper import WhisperModel
@@ -264,6 +275,7 @@ def listen(audio_path, start: float, end: float) -> list[tuple[float, float, str
     clip = audio[int(max(0.0, start) * 16000):int(end * 16000)]
     model = WhisperModel(str(MODELS / "whisper" / "large-v3-turbo"), device="cpu", compute_type="int8",
                          cpu_threads=os.cpu_count() or 4)
-    segs, _ = model.transcribe(clip, language="en", word_timestamps=True, condition_on_previous_text=False)
+    segs, _ = model.transcribe(clip, language=lang.pack(language).code, word_timestamps=True,
+                               condition_on_previous_text=False)
     return [(round(start + w.start, 2), round(start + w.end, 2), w.word.strip(), round(w.probability, 2))
             for sg in segs for w in sg.words]

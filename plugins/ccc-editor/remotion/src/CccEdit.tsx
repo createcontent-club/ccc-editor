@@ -8,6 +8,7 @@ import {DynamicBody, SplitTop} from './Dynamic';
 import type {DynSpec} from './Dynamic';
 import {DEFAULT_FONT, FontCtx, useCccFonts} from './style';
 import {GeomProbe, Tag} from './components/GeomProbe';
+import {setLang} from './i18n';
 
 export const segmentFrames = (s: Segment, fps: number) => s.vFrames ?? Math.round((s.srcEnd - s.srcStart) * fps);
 const segmentFrom = (s: Segment, fps: number) => s.vFrom ?? Math.round(s.srcStart * fps);
@@ -61,7 +62,8 @@ const SplitTopNow: React.FC<{spec: any; line: number}> = ({spec, line}) => {
 };
 
 /** Slojevi (dole → gore): snimak (sa zumom) → hook → titlovi; tekst se ne zumira. */
-export const CccEdit: React.FC<EditProps> = ({video, audio, segments, captions, hook, captionY, captionStyle, captionAccent, camera, font, layout, captionsFrom, top, fps, probe}) => {
+export const CccEdit: React.FC<EditProps> = ({video, audio, segments, captions, hook, captionY, captionStyle, captionAccent, camera, font, layout, captionsFrom, top, fps, probe, lang}) => {
+  setLang(lang); // pre dece: šabloni čitaju jezik dok se crtaju (i18n.ts)
   const spec = font ?? DEFAULT_FONT;
   const fontsReady = useCccFonts(spec);
   return (

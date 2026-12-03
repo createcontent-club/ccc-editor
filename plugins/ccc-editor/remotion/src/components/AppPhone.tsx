@@ -1,4 +1,5 @@
 import React from 'react';
+import {t as tr} from '../i18n';
 import {Img, staticFile, useVideoConfig} from 'remotion';
 import * as Ph from '@phosphor-icons/react';
 import {
@@ -134,7 +135,7 @@ const IgProfile: React.FC<{st: St; a: Record<string, Rect>}> = ({st, a}) => {
           <div key={k} style={{...abs(r), display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', borderRadius: 14,
             background: g > 0 ? rgba(st.acc, 0.16 * g) : undefined, boxShadow: g > 0 ? `inset 0 0 0 ${2.5 * g}px ${st.acc}` : undefined}}>
             <span style={ui(700, 22, p.ink, 1.1)}>{stat(d[k], k === 'posts' ? '128' : k === 'followers' ? '12.4K' : '310')}</span>
-            <span style={ui(400, 16, p.ink, 1.3)}>{label}</span>
+            <span style={ui(400, 16, p.ink, 1.3)}>{tr(label)}</span>
           </div>
         );
       })}
@@ -148,16 +149,16 @@ const IgProfile: React.FC<{st: St; a: Record<string, Rect>}> = ({st, a}) => {
       <div style={{position: 'absolute', left: 16, top: 346, width: PW - 32, height: 38, display: 'flex', gap: 8}}>
         {own ? (
           <>
-            <div style={{flex: 1, borderRadius: 10, background: p.bubble, display: 'grid', placeItems: 'center', ...ui(600, 16, p.ink)}}>Edit profile</div>
-            <div style={{flex: 1, borderRadius: 10, background: p.bubble, display: 'grid', placeItems: 'center', ...ui(600, 16, p.ink)}}>Share profile</div>
+            <div style={{flex: 1, borderRadius: 10, background: p.bubble, display: 'grid', placeItems: 'center', ...ui(600, 16, p.ink)}}>{tr('Edit profile')}</div>
+            <div style={{flex: 1, borderRadius: 10, background: p.bubble, display: 'grid', placeItems: 'center', ...ui(600, 16, p.ink)}}>{tr('Share profile')}</div>
           </>
         ) : (
           <>
             <div style={{flex: 1, borderRadius: 10, background: followed ? p.bubble : IG_BLUE, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
               transform: `scale(${followed ? 0.96 + 0.04 * fk : 1})`, ...ui(600, 16, followed ? p.ink : '#fff')}}>
-              {followed ? <>Following<Ph.CaretDown size={14} weight="bold" /></> : txt(d.button) || 'Follow'}
+              {followed ? <>{tr('Following')}<Ph.CaretDown size={14} weight="bold" /></> : txt(d.button) || tr('Follow')}
             </div>
-            <div style={{flex: 1, borderRadius: 10, background: p.bubble, display: 'grid', placeItems: 'center', ...ui(600, 16, p.ink)}}>Message</div>
+            <div style={{flex: 1, borderRadius: 10, background: p.bubble, display: 'grid', placeItems: 'center', ...ui(600, 16, p.ink)}}>{tr('Message')}</div>
             <div style={{width: 38, borderRadius: 10, background: p.bubble, display: 'grid', placeItems: 'center'}}><Ph.UserPlus size={18} weight="bold" color={p.ink} /></div>
           </>
         )}
@@ -232,15 +233,15 @@ const IgInsights: React.FC<{st: St; a: Record<string, Rect>}> = ({st, a}) => {
     <>
       <div style={{position: 'absolute', left: 0, top: 54, width: PW, height: 52, display: 'flex', alignItems: 'center', padding: '0 16px'}}>
         <Ph.CaretLeft size={28} weight="bold" color={p.ink} />
-        <span style={{...ui(700, 21, p.ink), flex: 1, textAlign: 'center', marginRight: 28}}>{txt(d.title) || 'Insights'}</span>
+        <span style={{...ui(700, 21, p.ink), flex: 1, textAlign: 'center', marginRight: 28}}>{txt(d.title) || tr('Insights')}</span>
       </div>
       <div style={{...abs(a.period), display: 'flex', alignItems: 'center', justifyContent: 'space-between'}}>
         <span style={{padding: '8px 14px', borderRadius: 10, background: p.bubble, display: 'flex', alignItems: 'center', gap: 6, ...ui(600, 15, p.ink)}}>
-          {txt(d.period) || 'Last 30 days'}<Ph.CaretDown size={13} weight="bold" /></span>
-        <span style={ui(400, 15, p.mut)}>{txt(d.dates) || 'Oct 15 – Nov 13'}</span>
+          {txt(d.period) || tr('Last 30 days')}<Ph.CaretDown size={13} weight="bold" /></span>
+        <span style={ui(400, 15, p.mut)}>{txt(d.dates) || tr('Oct 15 – Nov 13')}</span>
       </div>
       <div style={abs(a.metric)}>
-        <div style={ui(500, 17, p.mut)}>{txt(m.label) || 'Views'}</div>
+        <div style={ui(500, 17, p.mut)}>{tr(txt(m.label) || tr('Views'))}</div>
         <div style={{display: 'flex', alignItems: 'center', gap: 12, marginTop: 4}}>
           <span style={ui(700, 46, p.ink, 1.1)}>{isFinite(val) ? fmtNum(val, m.value ?? m.to) : txt(m.value)}</span>
           {delta && dk > 0 ? (
@@ -307,11 +308,11 @@ const IgInbox: React.FC<{st: St; a: Record<string, Rect>}> = ({st, a}) => {
         <Ph.PencilSimpleLine size={28} color={p.ink} style={{marginLeft: 'auto'}} />
       </div>
       <div style={{...abs(a.search), borderRadius: 12, background: p.bubble, display: 'flex', alignItems: 'center', gap: 10, paddingLeft: 14}}>
-        <Ph.MagnifyingGlass size={20} color={p.mut} /><span style={ui(400, 17, p.mut)}>Search</span>
+        <Ph.MagnifyingGlass size={20} color={p.mut} /><span style={ui(400, 17, p.mut)}>{tr('Search')}</span>
       </div>
-      <span style={{position: 'absolute', left: 16, top: 166, ...ui(700, 18, p.ink)}}>Messages</span>
+      <span style={{position: 'absolute', left: 16, top: 166, ...ui(700, 18, p.ink)}}>{tr('Messages')}</span>
       <span style={{position: 'absolute', right: 16, top: 166, ...ui(600, 17, IG_BLUE)}}>
-        {isFinite(req) ? `Requests (${fmtIG(req)})` : 'Requests'}</span>
+        {isFinite(req) ? `${tr('Requests')} (${fmtIG(req)})` : tr('Requests')}</span>
       {list.map((x, idx) => {
         const r = x.r ?? {};
         const y = INBOX_TOP + slotY(list, idx, ROW);
@@ -324,7 +325,7 @@ const IgInbox: React.FC<{st: St; a: Record<string, Rect>}> = ({st, a}) => {
             <div style={{flex: 1, minWidth: 0}}>
               <div style={{...ui(unread ? 700 : 500, 17, p.ink), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>{txt(r.name)}</div>
               <div style={{...ui(unread ? 600 : 400, 15, unread ? p.ink : p.mut), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>
-                {txt(r.text)}<span style={{color: p.mut, fontWeight: 400}}>{` · ${txt(r.time) || (x.T >= 0 ? 'now' : '2h')}`}</span>
+                {txt(r.text)}<span style={{color: p.mut, fontWeight: 400}}>{` · ${txt(r.time) || tr(x.T >= 0 ? 'now' : '2h')}`}</span>
               </div>
             </div>
             {unread ? <div style={{width: 10, height: 10, borderRadius: 5, background: IG_BLUE, flex: 'none'}} /> : <Ph.Camera size={26} color={p.mut} />}
@@ -406,7 +407,7 @@ const IgStories: React.FC<{st: St; a: Record<string, Rect>}> = ({st, a}) => {
       {d.spotlight && ring > 0 ? (
         <div style={{position: 'absolute', left: slot(0) + 4, top: TRAY_Y + 128, padding: '5px 12px', borderRadius: 999, background: IgGradient,
           ...ui(700, 13, '#fff', 1), opacity: ring, transform: `scale(${0.7 + 0.3 * ring})`, transformOrigin: '20% 0%', zIndex: 6}}>
-          {txt(d.spotlight.label) || 'Shown first'}</div>
+          {txt(d.spotlight.label) || tr('Shown first')}</div>
       ) : null}
       {st.comp ? null : <div style={{position: 'absolute', left: 0, top: 290, width: PW, borderTop: `1px solid ${p.line}`}}>
         <div style={{display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px'}}>
@@ -470,7 +471,7 @@ const IgStory: React.FC<{st: St; a: Record<string, Rect>}> = ({st, a}) => {
           <div style={{display: 'flex'}}>{[0, 1, 2].map((i) => <div key={i} style={{marginLeft: i ? -12 : 0, border: '2px solid #000', borderRadius: 99}}>
             <Avatar src={null} name={'abc'[i]} size={34} i={i + 2} /></div>)}</div>
           <span style={{...ui(600, 17, '#fff'), display: 'flex', alignItems: 'center', gap: 6}}><Ph.Eye size={20} color="#fff" />
-            {isFinite(views) ? `Seen by ${fmtIG(views)}` : 'Activity'}</span>
+            {isFinite(views) ? `${tr('Seen by')} ${fmtIG(views)}` : tr('Activity')}</span>
           {d.replays ? (
             <span style={{marginLeft: 'auto', padding: '6px 12px', borderRadius: 999, background: rgba(st.acc, 0.9), display: 'flex', alignItems: 'center', gap: 6,
               ...ui(700, 16, '#000'), transform: `scale(${rk})`}}><Ph.ArrowsClockwise size={18} weight="bold" />
@@ -479,14 +480,14 @@ const IgStory: React.FC<{st: St; a: Record<string, Rect>}> = ({st, a}) => {
         </div>
       ) : (
         <div style={{...abs(a.input), borderRadius: 26, border: '1.5px solid rgba(255,255,255,0.7)', display: 'flex', alignItems: 'center', padding: '0 18px', gap: 12}}>
-          <span style={{...ui(400, 17, 'rgba(255,255,255,0.85)'), flex: 1}}>{txt(d.input) || 'Send message'}</span>
+          <span style={{...ui(400, 17, 'rgba(255,255,255,0.85)'), flex: 1}}>{txt(d.input) || tr('Send message')}</span>
           <Ph.Heart size={26} color="#fff" /><Ph.PaperPlaneTilt size={26} color="#fff" /></div>
       )}
       {sheet && sk > 0 ? (
         <div style={{position: 'absolute', left: 0, right: 0, bottom: 0, height: igSheetH(d), transform: `translateY(${(1 - sk) * (igSheetH(d) + 10)}px)`, background: '#fff',
           borderRadius: '22px 22px 0 0', padding: '14px 18px', boxSizing: 'border-box', zIndex: 20}}>
           <div style={{width: 40, height: 5, borderRadius: 3, background: '#D0D0D0', margin: '0 auto 14px'}} />
-          <div style={{...ui(700, 19, '#000'), marginBottom: 10}}>{txt(sheet.title) || 'Viewers'}</div>
+          <div style={{...ui(700, 19, '#000'), marginBottom: 10}}>{txt(sheet.title) || tr('Viewers')}</div>
           {arrivals(rows, t).slice(0, 5).map((x, idx) => {
             const r = x.r ?? {};
             const hot = r.tone === 'good' || /×|x\b|times/i.test(txt(r.note));
@@ -520,7 +521,7 @@ const IgReel: React.FC<{st: St; a: Record<string, Rect>}> = ({st, a}) => {
     <>
       <div style={{position: 'absolute', inset: 0, background: '#000'}}>{media(d.media, 6)}
         <div style={{position: 'absolute', left: 0, right: 0, bottom: 0, height: 360, background: 'linear-gradient(0deg, rgba(0,0,0,0.65), rgba(0,0,0,0))'}} /></div>
-      <div style={{position: 'absolute', left: 16, top: 66, ...ui(700, 24, '#fff')}}>Reels</div>
+      <div style={{position: 'absolute', left: 16, top: 66, ...ui(700, 24, '#fff')}}>{tr('Reels')}</div>
       {isFinite(views) ? <div style={{position: 'absolute', right: 16, top: 70, display: 'flex', alignItems: 'center', gap: 6, ...ui(700, 17, '#fff')}}>
         <Ph.Play size={18} weight="fill" color="#fff" />{fmtIG(views)}</div> : null}
       <div style={{...abs(a.rail), display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 22}}>
@@ -538,10 +539,10 @@ const IgReel: React.FC<{st: St; a: Record<string, Rect>}> = ({st, a}) => {
         <div style={{display: 'flex', alignItems: 'center', gap: 10}}>
           <Avatar src={file(d.avatar)} name={txt(d.handle) || 'yourbrand'} size={36} i={0} />
           <span style={ui(700, 16, '#fff')}>{txt(d.handle) || 'yourbrand'}</span>
-          <span style={{padding: '4px 12px', borderRadius: 8, border: '1.5px solid rgba(255,255,255,0.8)', ...ui(600, 14, '#fff')}}>Follow</span>
+          <span style={{padding: '4px 12px', borderRadius: 8, border: '1.5px solid rgba(255,255,255,0.8)', ...ui(600, 14, '#fff')}}>{tr('Follow')}</span>
         </div>
         {txt(d.caption) ? <div style={{...ui(400, 16, '#fff', 1.3), maxHeight: 44, overflow: 'hidden'}}>{txt(d.caption)}</div> : null}
-        <div style={{display: 'flex', alignItems: 'center', gap: 8, ...ui(400, 14, '#fff')}}><Ph.MusicNotesSimple size={16} color="#fff" />{txt(d.sound) || 'Original audio'}</div>
+        <div style={{display: 'flex', alignItems: 'center', gap: 8, ...ui(400, 14, '#fff')}}><Ph.MusicNotesSimple size={16} color="#fff" />{txt(d.sound) || tr('Original audio')}</div>
       </div>
     </>
   );
@@ -575,8 +576,8 @@ const IgDm: React.FC<{st: St; a: Record<string, Rect>}> = ({st, a}) => {
       <div style={{position: 'absolute', left: 0, top: 54, width: PW, height: 60, display: 'flex', alignItems: 'center', padding: '0 14px', gap: 12,
         borderBottom: `1px solid ${p.line}`}}>
         <Ph.CaretLeft size={26} weight="bold" color={p.ink} />
-        <Avatar src={file(d.avatar)} name={txt(d.name) || 'Lead'} size={40} i={3} />
-        <div><div style={ui(700, 17, p.ink)}>{txt(d.name) || 'New lead'}</div><div style={ui(400, 13, p.mut)}>{txt(d.status) || 'Active now'}</div></div>
+        <Avatar src={file(d.avatar)} name={txt(d.name) || tr('Lead')} size={40} i={3} />
+        <div><div style={ui(700, 17, p.ink)}>{txt(d.name) || tr('New lead')}</div><div style={ui(400, 13, p.mut)}>{txt(d.status) || tr('Active now')}</div></div>
       </div>
       {msgs.map((m0, i) => {
         const m = m0 ?? {};
@@ -606,13 +607,13 @@ const IgDm: React.FC<{st: St; a: Record<string, Rect>}> = ({st, a}) => {
             opacity: Math.min(1, k * 1.4), transform: `scale(${0.85 + 0.15 * k})`, transformOrigin: you ? '100% 50%' : '0% 50%'}}>
             <div style={{maxWidth: 300, padding: '12px 16px', borderRadius: 22, background: you ? 'linear-gradient(135deg,#7B3FE4,#3D7BFF)' : p.bubble,
               ...ui(isKw ? 800 : 400, isKw ? 20 : 17, you ? '#fff' : p.ink, 1.3), letterSpacing: isKw ? '0.04em' : undefined}}>{isKw ? text.toUpperCase() : text}</div>
-            {m.auto ? <div style={{marginTop: 4, display: 'flex', alignItems: 'center', gap: 4, ...ui(500, 12, p.mut)}}><Ph.Sparkle size={12} weight="fill" color={p.mut} />Sent automatically</div> : null}
-            {seen ? <div style={{marginTop: 3, ...ui(500, 12, p.mut), opacity: ease(t, T0 + 1.0, 0.3)}}>Seen</div> : null}
+            {m.auto ? <div style={{marginTop: 4, display: 'flex', alignItems: 'center', gap: 4, ...ui(500, 12, p.mut)}}><Ph.Sparkle size={12} weight="fill" color={p.mut} />{tr('Sent automatically')}</div> : null}
+            {seen ? <div style={{marginTop: 3, ...ui(500, 12, p.mut), opacity: ease(t, T0 + 1.0, 0.3)}}>{tr('Seen')}</div> : null}
           </div>
         );
       })}
       <div style={{...abs(a.input), borderRadius: 26, background: p.bubble, display: 'flex', alignItems: 'center', padding: '0 18px', gap: 12}}>
-        <span style={{...ui(400, 17, p.mut), flex: 1}}>Message…</span><Ph.Microphone size={24} color={p.ink} /><Ph.Image size={24} color={p.ink} />
+        <span style={{...ui(400, 17, p.mut), flex: 1}}>{tr('Message…')}</span><Ph.Microphone size={24} color={p.ink} /><Ph.Image size={24} color={p.ink} />
       </div>
     </>
   );
@@ -684,7 +685,7 @@ const iphone: Skin = {
         {st.comp ? null : (
           <>
             <div style={{position: 'absolute', left: 0, top: 62, width: PW, display: 'flex', justifyContent: 'center'}}><Ph.LockSimple size={22} weight="fill" color="rgba(255,255,255,0.9)" /></div>
-            <div style={{position: 'absolute', left: 0, top: 96, width: PW, textAlign: 'center', ...ui(600, 22, 'rgba(255,255,255,0.92)')}}>{txt(d.date) || 'Friday, November 14'}</div>
+            <div style={{position: 'absolute', left: 0, top: 96, width: PW, textAlign: 'center', ...ui(600, 22, 'rgba(255,255,255,0.92)')}}>{txt(d.date) || tr('Friday, November 14')}</div>
             <div style={{position: 'absolute', left: 0, top: 118, width: PW, textAlign: 'center', ...ui(600, 108, 'rgba(255,255,255,0.95)', 1), letterSpacing: '-0.02em'}}>
               {txt(d.time) || '9:41'}</div>
           </>
@@ -705,7 +706,7 @@ const iphone: Skin = {
               <div style={{flex: 1, minWidth: 0}}>
                 <div style={{display: 'flex', alignItems: 'baseline', gap: 8}}>
                   <span style={{...ui(700, 17, glass.ink), flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>{txt(n.title)}</span>
-                  <span style={ui(400, 14, glass.mut)}>{txt(n.time) || (x.T >= 0 ? 'now' : '2m ago')}</span>
+                  <span style={ui(400, 14, glass.mut)}>{txt(n.time) || tr(x.T >= 0 ? 'now' : '2m ago')}</span>
                 </div>
                 <div style={{...ui(400, 16, glass.ink, 1.3), display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden'}}>{txt(n.body)}</div>
               </div>

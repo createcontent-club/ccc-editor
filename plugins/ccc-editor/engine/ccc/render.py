@@ -53,6 +53,7 @@ def render_props(job: Job, p: dict) -> Path:
         # Nikad iznad MAX_FPS: snimak od 60 fps je dao izvoz od 120 fps (aazar-trial-1) — telefoni i QuickTime
         # ne stignu da ga dekodiraju u realnom vremenu, pa video izgleda usporeno i "traje" minutima.
         "fpsMult": fps_mult(p),
+        "lang": p.get("language") or "en",  # oznake šablona na jeziku govora (remotion/src/i18n.ts)
     }
     path = job.dir / "render-props.json"
     path.write_text(json.dumps(props, ensure_ascii=False))

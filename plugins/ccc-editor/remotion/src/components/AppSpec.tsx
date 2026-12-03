@@ -1,4 +1,5 @@
 import React from 'react';
+import {t as tr} from '../i18n';
 import {Img, staticFile} from 'remotion';
 import {MOTION} from '../motion';
 import * as Ph from '@phosphor-icons/react';
@@ -56,7 +57,7 @@ export const chatApp = (c: ChatSpec): Skin => ({
     const p = st.pal, d = st.d, t = st.t;
     const has = st.typed.length > 0;
     const Rail = c.rail ?? [Ph.List, Ph.NotePencil, Ph.MagnifyingGlass, Ph.ClockCounterClockwise];
-    const g = txt(d.greeting) || c.greeting || `How can I help, ${txt(d.user) || 'today'}?`;
+    const g = txt(d.greeting) || tr(c.greeting || '') || `${tr('How can I help,')} ${txt(d.user) || tr('today')}?`;
     return (
       <>
         <div style={abs(a.rail, {background: p.bubble})}>
@@ -81,11 +82,11 @@ export const chatApp = (c: ChatSpec): Skin => ({
         ) : null}
         <div style={abs(a.input, {background: p.card, border: `1.5px solid ${p.line}`, borderRadius: 30, boxShadow: '0 6px 24px rgba(0,0,0,0.06)'})}>
           <div style={{position: 'absolute', left: 30, top: 24, right: 30, ...ui(has ? 500 : 400, 27, has ? p.ink : p.mut, 1.3)}}>
-            {has ? st.typed : txt(d.placeholder) || c.placeholder || `Message ${c.name}`}<Caret st={st} size={27} color={p.ink} /></div>
+            {has ? st.typed : txt(d.placeholder) || tr(c.placeholder || '') || `${tr('Message')} ${c.name}`}<Caret st={st} size={27} color={p.ink} /></div>
         </div>
         <div style={{...abs(a.plus), display: 'grid', placeItems: 'center'}}><Ph.Plus size={28} color={p.ink} /></div>
         <div style={{position: 'absolute', left: 200, top: a.plus.y + 4, display: 'flex', gap: 10}}>
-          {(c.chips ?? []).map((s) => <span key={s} style={{padding: '6px 14px', borderRadius: 999, border: `1.5px solid ${p.line}`, ...ui(500, 17, p.ink)}}>{s}</span>)}
+          {(c.chips ?? []).map((s) => <span key={s} style={{padding: '6px 14px', borderRadius: 999, border: `1.5px solid ${p.line}`, ...ui(500, 17, p.ink)}}>{tr(s)}</span>)}
         </div>
         <div style={{...abs(a.mic), display: 'grid', placeItems: 'center'}}><Ph.Microphone size={26} color={p.mut} /></div>
         <div style={abs(a.send, {borderRadius: 24, background: has || st.sendP > 0 ? c.accent : p.bubble, display: 'grid', placeItems: 'center'})}>
@@ -130,7 +131,7 @@ export const listApp = (c: ListSpec): Skin => ({
             const I = icons[i % icons.length];
             return <div key={s} style={{position: 'absolute', left: 8, right: 8, top: 64 + i * 42, height: 38, borderRadius: 8, background: i === 0 ? rgba(c.accent, side === '#FFFFFF' ? 0.12 : 0.3) : undefined,
               display: 'flex', alignItems: 'center', gap: 10, paddingLeft: 12, ...ui(i === 0 ? 700 : 500, 17, i === 0 && side === '#FFFFFF' ? c.accent : sInk)}}>
-              <I size={19} />{s}
+              <I size={19} />{tr(s)}
               {i === 0 && newN > 0 ? <span style={{marginLeft: 'auto', marginRight: 10, padding: '1px 8px', borderRadius: 10, background: c.accent, ...ui(700, 13, onAcc(c.accent))}}>{newN}</span> : null}
             </div>;
           })}
@@ -143,7 +144,7 @@ export const listApp = (c: ListSpec): Skin => ({
           </div>
         </div>
         <div style={{...abs(a.button), borderRadius: 8, background: c.accent, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, ...ui(700, 16, onAcc(c.accent))}}>
-          <Ph.Plus size={16} weight="bold" />{txt(d.button) || c.button || 'New'}</div>
+          <Ph.Plus size={16} weight="bold" />{txt(d.button) || c.button || tr('New')}</div>
         <div style={{position: 'absolute', left: 214, top: L_TOP - 40, width: 670, height: 40, borderRadius: '10px 10px 0 0', background: p.card, borderBottom: `1px solid ${p.line}`,
           display: 'flex', alignItems: 'center', paddingLeft: 14, gap: 12, ...ui(700, 14, p.mut)}}>
           {c.cols.map((col) => <span key={col.key} style={{width: col.w, flex: col.w ? 'none' : 1, textAlign: col.right ? 'right' : 'left'}}>{col.label ?? col.key}</span>)}
@@ -216,11 +217,11 @@ export const dashApp = (c: DashSpec): Skin => ({
         <div style={abs(a.sidebar, {background: c.side ?? '#F6F8FA', borderRight: `1px solid ${p.line}`})}>
           <div style={{position: 'absolute', left: 18, top: 14, display: 'flex', alignItems: 'center', gap: 10}}>{c.mark(30)}<span style={ui(800, 20, p.ink)}>{c.name}</span></div>
           {c.nav.map((s, i) => <div key={s} style={{position: 'absolute', left: 10, right: 10, top: 64 + i * 40, height: 36, borderRadius: 8, background: i === 0 ? '#FFFFFF' : undefined,
-            display: 'flex', alignItems: 'center', paddingLeft: 12, ...ui(i === 0 ? 700 : 500, 17, p.ink)}}>{s}</div>)}
+            display: 'flex', alignItems: 'center', paddingLeft: 12, ...ui(i === 0 ? 700 : 500, 17, p.ink)}}>{tr(s)}</div>)}
         </div>
         <div style={{position: 'absolute', left: 214, top: 50, display: 'flex', alignItems: 'center', gap: 10}}>{c.mark(30)}<span style={ui(800, 20, inkOf(c.accent))}>{c.name}</span></div>
         <div style={abs(a.metric)}>
-          <div style={ui(500, 18, p.mut)}>{txt(m.label) || c.metric}</div>
+          <div style={ui(500, 18, p.mut)}>{txt(m.label) || tr(c.metric)}</div>
           <div style={{display: 'flex', alignItems: 'center', gap: 12, marginTop: 2}}>
             <span style={ui(700, 46, p.ink, 1.15)}>{isFinite(val) ? fmtNum(val, m.value ?? m.to) : txt(m.value)}</span>
             {delta && dk > 0 ? <span style={{padding: '4px 10px', borderRadius: 8, background: bad ? rgba(RED, 0.14) : 'rgba(0,168,107,0.14)', transform: `scale(${dk})`,
@@ -234,7 +235,7 @@ export const dashApp = (c: DashSpec): Skin => ({
             <line x1={0} y1={r.h - 14} x2={r.w} y2={r.h - 14} stroke={p.line} strokeWidth={1.5} />
           </svg>
         </div>
-        <div style={{position: 'absolute', left: 214, top: DL - 34, ...ui(700, 19, p.ink)}}>{txt(d.title) || c.list}</div>
+        <div style={{position: 'absolute', left: 214, top: DL - 34, ...ui(700, 19, p.ink)}}>{txt(d.title) || tr(c.list)}</div>
         {rows.map((x, idx) => {
           const e = x.r ?? {};
           const y = DL + slotY(rows, idx, DR);
@@ -245,8 +246,8 @@ export const dashApp = (c: DashSpec): Skin => ({
               borderBottom: `1px solid ${p.line}`, opacity: x.k, transform: `translateY(${(1 - x.k) * (st.comp ? 0 : MOTION.dy)}px)`, background: fresh > 0 ? rgba(c.accent, 0.1 * fresh) : undefined}}>
               {cols.map((col, j) => <span key={col.key} style={{width: col.w || undefined, flex: col.w ? 'none' : 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                 ...ui(col.bold ? 700 : 500, col.bold ? 19 : 17, col.bold ? (ebad ? RED : p.ink) : p.mut)}}>{txt(e[col.key])}</span>).concat(
-                <span key="chip" style={{padding: '2px 10px', borderRadius: 6, background: ebad ? rgba(RED, 0.14) : rgba(c.accent, 0.18), ...ui(700, 14, ebad ? RED : inkOf(c.accent))}}>{txt(e.status) || c.chip}</span>,
-                <span key="time" style={{...ui(500, 15, p.mut), marginRight: 14}}>{txt(e.time) || (x.T >= 0 ? 'Just now' : 'Today')}</span>)}
+                <span key="chip" style={{padding: '2px 10px', borderRadius: 6, background: ebad ? rgba(RED, 0.14) : rgba(c.accent, 0.18), ...ui(700, 14, ebad ? RED : inkOf(c.accent))}}>{txt(e.status) || tr(c.chip)}</span>,
+                <span key="time" style={{...ui(500, 15, p.mut), marginRight: 14}}>{txt(e.time) || tr(x.T >= 0 ? 'Just now' : 'Today')}</span>)}
             </div>
           );
         })}
@@ -306,7 +307,7 @@ export const customSkin = (d: any): Skin => {
   const cols: Col[] = (d.columns ?? []).map((c0: any, i: number) => ({key: String(c0.key ?? c0), label: txt(c0.label) || String(c0.key ?? c0), w: Number(c0.w ?? (i === 0 ? 0 : 140)),
     bold: c0.bold ?? i === 0, chip: Boolean(c0.chip), right: Boolean(c0.right)}));
   const skin = type === 'chat' ? chatApp({name, mark, accent: color, greeting: txt(b.greeting) || undefined, placeholder: txt(b.placeholder) || undefined})
-    : type === 'dashboard' ? dashApp({name, mark, accent: color, nav, metric: txt(b.metric) || 'Revenue', list: txt(b.list) || 'Recent activity', chip: txt(b.chip) || 'New',
+    : type === 'dashboard' ? dashApp({name, mark, accent: color, nav, metric: txt(b.metric) || tr('Revenue'), list: txt(b.list) || tr('Recent activity'), chip: txt(b.chip) || tr('New'),
       cols: cols.length ? cols.map((c0) => ({key: c0.key, w: c0.w, bold: c0.bold})) : undefined})
       : listApp({name, mark, accent: color, nav, button: txt(b.button) || undefined, cols: cols.length ? cols : [{key: 'name', label: 'Name', w: 0, bold: true}, {key: 'status', label: 'Status', w: 140, chip: true}, {key: 'time', label: 'Updated', w: 100, right: true, muted: true}]});
   customCache.set(key, skin);

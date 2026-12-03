@@ -6,6 +6,7 @@ import {fitReport} from './appCore';
 import {Camera, Check, Heart, User, Video} from 'lucide-react';
 import * as Ph from '@phosphor-icons/react';
 import {CAPTION_FONT, useFontSpec} from '../style';
+import {t as tr} from '../i18n';
 import {AppMoment} from './AppUI';
 import {LAND, BORDERS, MAP_W, MAP_K} from './worldMap';
 
@@ -605,7 +606,7 @@ const Steps: React.FC<{d: any}> = ({d}) => {
   return (
     <div style={{width: 900, display: 'flex', flexDirection: 'column', alignItems: 'center', ...pop(prog(c, 0))}}>
       <div style={{display: 'flex', alignItems: 'center', gap: 20, marginBottom: 26}}>
-        <div style={{...font(800, 36), letterSpacing: '0.14em', color: c.th.mut}}>STEP {a + 1} / {n}</div>
+        <div style={{...font(800, 36), letterSpacing: '0.14em', color: c.th.mut}}>{tr('STEP')} {a + 1} / {n}</div>
         <div style={{display: 'flex', gap: 10}}>
           {items.map((_, i) => (
             // staza ne seče: traka ima svoje zaobljenje, pa se i njen sjaj vidi ceo (principles.md 71, geometrijska proba)
@@ -934,7 +935,7 @@ const IgChat: React.FC<{d: any}> = ({d}) => {
         <IgAvatar size={78} ring />
         <div style={{flex: 1}}>
           <div style={{...font(700, 38, 1.1), letterSpacing: '-0.01em', color: P.ink}}>{d.title ?? 'your.client'}</div>
-          <div style={{...font(500, 28, 1.2), letterSpacing: 0, color: P.mut}}>Active now</div>
+          <div style={{...font(500, 28, 1.2), letterSpacing: 0, color: P.mut}}>{tr('Active now')}</div>
         </div>
         <Video size={46} color={P.ink} strokeWidth={2} />
       </div>
@@ -959,7 +960,7 @@ const IgChat: React.FC<{d: any}> = ({d}) => {
         <div style={{width: 62, height: 62, borderRadius: 99, background: IG.blue, display: 'grid', placeItems: 'center'}}>
           <Camera size={34} color="#FFFFFF" strokeWidth={2.2} />
         </div>
-        <div style={{...font(500, 34), letterSpacing: 0, color: P.mut}}>Message...</div>
+        <div style={{...font(500, 34), letterSpacing: 0, color: P.mut}}>{tr('Message...')}</div>
       </div>
     </div>
   );
@@ -980,7 +981,7 @@ const IgComment: React.FC<{d: any}> = ({d}) => {
           {name} <span style={{fontWeight: 500, color: P.mut}}>{author ? '· Author' : '2m'}</span>
         </div>
         <div style={{...font(500, author ? 40 : 52, 1.25), letterSpacing: '-0.01em', color: P.ink, marginTop: 6}}>{text}</div>
-        <div style={{...font(600, 28), letterSpacing: 0, color: P.mut, marginTop: 10}}>Reply</div>
+        <div style={{...font(600, 28), letterSpacing: 0, color: P.mut, marginTop: 10}}>{tr('Reply')}</div>
       </div>
       <Heart size={36} color={P.mut} strokeWidth={2} />
     </div>
@@ -997,15 +998,15 @@ const IgComment: React.FC<{d: any}> = ({d}) => {
       <div style={{...pop(prog(c, 0)), width: 880, background: P.bg, borderRadius: 44, border: `1.5px solid ${P.line}`,
         padding: '30px 34px', boxShadow: c.th.shadow, boxSizing: 'border-box', fontFamily: CAPTION_FONT}}>
         <div style={{...font(700, 34, 1), letterSpacing: 0, color: P.ink, textAlign: 'center', paddingBottom: 22,
-          borderBottom: `1.5px solid ${P.line}`, marginBottom: 26}}>Comments</div>
+          borderBottom: `1.5px solid ${P.line}`, marginBottom: 26}}>{tr('Comments')}</div>
         {posted > 0.01 ? (
           <div style={{...pop(posted, 20), display: 'flex', gap: 22, alignItems: 'flex-start'}}>
             <IgAvatar size={84} />
             <div style={{flex: 1}}>
-              <div style={{...font(700, 32, 1.2), letterSpacing: 0, color: P.ink}}>{d.user ?? 'your.viewer'} <span style={{fontWeight: 500, color: P.mut}}>now</span></div>
+              <div style={{...font(700, 32, 1.2), letterSpacing: 0, color: P.ink}}>{d.user ?? 'your.viewer'} <span style={{fontWeight: 500, color: P.mut}}>{tr('now')}</span></div>
               {/* nativno: komentar je običan tekst iste veličine kao u aplikaciji (srazmerno kartici), ne ogroman bold (v2, s30) */}
               <div style={{...font(400, 44, 1.25), letterSpacing: 0, color: P.ink, marginTop: 6}}>{kw}</div>
-              <div style={{...font(600, 28), letterSpacing: 0, color: P.mut, marginTop: 10}}>Reply</div>
+              <div style={{...font(600, 28), letterSpacing: 0, color: P.mut, marginTop: 10}}>{tr('Reply')}</div>
             </div>
             <div style={{transform: `scale(${0.8 + 0.4 * heart})`, marginTop: 30}}>
               <Heart size={46} color={heart > 0.5 ? '#FF3040' : P.mut} fill={heart > 0.5 ? '#FF3040' : 'none'} strokeWidth={2} />
@@ -1020,10 +1021,10 @@ const IgComment: React.FC<{d: any}> = ({d}) => {
           <IgAvatar size={64} />
           <div style={{flex: 1, ...font(400, posted > 0.5 ? 34 : 40, 1), letterSpacing: 0,
             color: typed && posted < 0.5 ? P.ink : P.mut, textAlign: 'left'}}>
-            {posted > 0.5 ? 'Add a comment…' : typed || 'Add a comment…'}
+            {posted > 0.5 ? tr('Add a comment…') : typed || tr('Add a comment…')}
             {posted < 0.5 && Math.floor(c.t * 2.2) % 2 === 0 ? <span style={{color: IG.blue}}>|</span> : null}
           </div>
-          <div style={{...font(700, 34, 1), letterSpacing: 0, color: typed.length === kw.length && posted < 0.5 ? IG.blue : rgba(IG.blue, 0.4)}}>Post</div>
+          <div style={{...font(700, 34, 1), letterSpacing: 0, color: typed.length === kw.length && posted < 0.5 ? IG.blue : rgba(IG.blue, 0.4)}}>{tr('Post')}</div>
         </div>
       </div>
     );
@@ -1139,7 +1140,7 @@ const Chat: React.FC<{d: any}> = ({d}) => {
       <div style={{display: 'flex', alignItems: 'center', gap: 18, paddingBottom: 22, marginBottom: 6,
         borderBottom: `1.5px solid ${c.th.line}`}}>
         <div style={{width: 68, height: 68, borderRadius: 99, background: `linear-gradient(135deg, ${c.acc}, #7A5CFF)`}} />
-        <div style={{...font(700, 40), color: c.th.ink}}>{d.title ?? 'Direct message'}</div>
+        <div style={{...font(700, 40), color: c.th.ink}}>{d.title ?? tr('Direct message')}</div>
       </div>
       {msgs.map((x, i) => {
         const tt = times[i];
@@ -1249,7 +1250,7 @@ const Notify: React.FC<{d: any}> = ({d}) => {
           <div style={{...font(800, 46), color: c.th.ink}}>{x.title}</div>
           {x.body ? <div style={{...font(600, 34), color: c.th.mut, marginTop: 4}}>{x.body}</div> : null}
         </div>
-        <div style={{...font(600, 30), color: c.th.mut}}>{txt(x.time) || 'now'}</div>
+        <div style={{...font(600, 30), color: c.th.mut}}>{txt(x.time) || tr('now')}</div>
       </div>
     </Glass>
   )}));
@@ -1321,7 +1322,7 @@ const Search: React.FC<{d: any}> = ({d}) => {
       <LogoPlate f={d.logo} size={100} at={0} />
       <div style={{flex: 1, minWidth: 0, ...font(600, 50, 1), letterSpacing: '-0.02em', color: typed ? c.th.ink : c.th.mut,
         whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'clip', textAlign: 'left'}}>
-        {typed || (d.placeholder ?? 'Ask anything…')}{caret ? <span style={{color: ink(c)}}>|</span> : null}
+        {typed || (d.placeholder ?? tr('Ask anything…'))}{caret ? <span style={{color: ink(c)}}>|</span> : null}
       </div>
       <div style={{width: 84, height: 84, borderRadius: 99, display: 'grid', placeItems: 'center', background: c.th.track}}>
         <Ph.MagnifyingGlass size={46} color={c.th.ink} weight="bold" />
@@ -2974,7 +2975,7 @@ const CommentField: React.FC<{d: any}> = ({d}) => {
         <div style={{flex: 1, minWidth: 0, height: 64, display: 'flex', alignItems: 'center', ...font(800, 50, 1), color: '#FFFFFF',
           letterSpacing: '0.02em', whiteSpace: 'nowrap', overflow: 'hidden'}}>
           {/* flex red: kursor i tekst su stavke reda, pa linija nikad ne preraste polje (geometrija: "Add a comment…" overflow) */}
-          {shown || <span style={{color: 'rgba(255,255,255,0.4)', ...font(500, 34, 1)}}>Add a comment…</span>}
+          {shown || <span style={{color: 'rgba(255,255,255,0.4)', ...font(500, 34, 1)}}>{tr('Add a comment…')}</span>}
           {caret ? <span style={{display: 'block', flex: 'none', width: 4, height: 48, marginLeft: 4, background: '#FFFFFF'}} /> : null}
         </div>
         <div style={{width: 76, height: 76, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none',
@@ -3098,7 +3099,7 @@ const FollowTap: React.FC<{d: any; big?: boolean}> = ({d, big}) => {
           justifyContent: 'center', gap: 14, transform: `scale(${1 - 0.06 * press})`,
           boxShadow: done > 0.5 ? '0 14px 34px rgba(0,0,0,0.22)' : `0 16px 40px ${rgba(blue, 0.45)}`}}>
           <span style={{...font(800, 54 * Z, 1), color: done > 0.5 ? '#0B0D12' : '#FFFFFF', letterSpacing: '-0.01em'}}>
-            {done > 0.5 ? 'Following' : 'Follow'}</span>
+            {done > 0.5 ? tr('Following') : tr('Follow')}</span>
           {done > 0.5 ? <Ph.CaretDown size={40 * Z} weight="bold" color="#0B0D12" /> : null}
         </div>
         {/* prst (beli krug dodira + senka), kao snimak ekrana telefona */}
@@ -3136,7 +3137,7 @@ const FollowCard: React.FC<{d: any}> = ({d}) => {
       {d.domain || d.handle ? <div style={{...font(600, 28, 1.1), color: '#6B7280'}}>{txt(d.domain ?? d.handle)}</div> : null}
       <div style={{marginTop: 8, width: '100%', height: 78, borderRadius: 18, display: 'grid', placeItems: 'center',
         background: done > 0.5 ? '#E5E7EB' : '#7C5CFF', ...font(800, 34, 1), color: done > 0.5 ? '#111827' : '#FFFFFF'}}>
-        {done > 0.5 ? 'Following' : 'Follow'}
+        {done > 0.5 ? tr('Following') : tr('Follow')}
       </div>
     </div>
   );
@@ -3205,7 +3206,7 @@ const IgHeader: React.FC<{d: any}> = ({d}) => {
       <span style={{...font(800, 44, 1), color: c.th.dark ? '#FFFFFF' : '#0B0D12', fontVariantNumeric: 'tabular-nums',
         padding: live && counting ? '4px 12px' : 0, borderRadius: 12, background: live && counting ? rgba(c.acc, 0.25) : 'transparent'}}>
         {live ? (typeof f === 'object' && f.from ? countBetween(txt(f.from), target, k) : countUp(target, k)) : txt(v)}</span>
-      <span style={{...font(600, 26, 1), color: c.th.mut}}>{l}</span>
+      <span style={{...font(600, 26, 1), color: c.th.mut}}>{tr(l)}</span>
     </div>
   );
   return (
@@ -3247,7 +3248,7 @@ const Payments: React.FC<{d: any}> = ({d}) => {
             </div>
           </div>
           <div style={{padding: '10px 18px', borderRadius: 12, background: '#D7F7C2', ...font(800, 28, 1), color: '#006908',
-            display: 'flex', alignItems: 'center', gap: 8}}>{txt(x?.status) || 'Succeeded'}<Check size={26} color="#006908" strokeWidth={3} /></div>
+            display: 'flex', alignItems: 'center', gap: 8}}>{txt(x?.status) || tr('Succeeded')}<Check size={26} color="#006908" strokeWidth={3} /></div>
         </div>
       ))}
     </div>
@@ -3267,7 +3268,7 @@ const Balance: React.FC<{d: any}> = ({d}) => {
       {d.avatar ? <KitAvatar f={d.avatar} name={d.name} size={120} /> : null}
       <div style={{flex: 1, minWidth: 0}}>
         <div style={{display: 'flex', alignItems: 'center', gap: 10, ...font(600, 30, 1.1), color: '#6B7280'}}>
-          {txt(d.label) || 'Balance · Last Month'}<Ph.Eye size={28} color="#9CA3AF" /></div>
+          {txt(d.label) || tr('Balance · Last Month')}<Ph.Eye size={28} color="#9CA3AF" /></div>
         <div style={{...font(800, 82, 1.05), color: '#1B2A9E', marginTop: 8, fontVariantNumeric: 'tabular-nums'}}>
           {d.from ? countBetween(txt(d.from), txt(d.value), k) : countUp(txt(d.value), k)}</div>
       </div>
@@ -3353,7 +3354,7 @@ const Outliers: React.FC<{d: any}> = ({d}) => {
  *  popunjen = blok u boji sa belim obodom i sjajem, na svoju reč (broj pretvoren u prostor). */
 const Calendar: React.FC<{d: any}> = ({d}) => {
   const c = useC();
-  const days: string[] = (d.days ?? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']).slice(0, 7);
+  const days: string[] = (d.days ?? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((s) => tr(s))).slice(0, 7);
   const slots: any[] = (d.slots ?? []).slice(0, 10);
   const W = 880, colW = (W - 70) / days.length, H = 520, top = 70;
   const hour = (s: any) => { const m = String(s ?? '').match(/(\d+)(?::(\d+))?\s*(am|pm)?/i); if (!m) return 9;
@@ -3474,7 +3475,7 @@ const Hire: React.FC<{d: any}> = ({d}) => {
   const press = Math.sin(Math.PI * Math.min(1, Math.max(0, (c.t - at) / 0.22)));
   const done = c.t >= at + 0.12;
   const label = txt(d.button) || 'Hire';
-  const shown = done && label === 'Hire' ? 'Hired' : label;
+  const shown = tr(done && label === 'Hire' ? 'Hired' : label);
   return (
     <Glass strong r={30} style={{width: 820, padding: '26px 30px', ...pop(prog(c, 0))}}>
       <div style={{display: 'flex', alignItems: 'center', gap: 26}}>
@@ -3724,7 +3725,7 @@ const Dossier: React.FC<{d: any; sf: number}> = ({d, sf}) => {
         <div style={{...font(800, 40), color: c.th.ink, textAlign: 'center', maxWidth: 400}}>{txt(d.name)}</div>
       </div>
       <div style={{flex: 1, display: 'flex', flexDirection: 'column', gap: 26}}>
-        <div style={{...font(800, 22, 1), color: ink(c), letterSpacing: '0.16em', ...pop(kk, 10)}}>{(txt(d.kicker) || 'PROFILE').toUpperCase()}</div>
+        <div style={{...font(800, 22, 1), color: ink(c), letterSpacing: '0.16em', ...pop(kk, 10)}}>{(txt(d.kicker) || tr('PROFILE')).toUpperCase()}</div>
         {facts.map((f, i) => {
           const a = beat(c, f, i, facts.length);
           const k = prog(c, a, 0.55);
@@ -3960,7 +3961,7 @@ const Breaking: React.FC<{d: any; sf: number; height: number}> = ({d, sf, height
       ) : null}
       <div style={{position: 'absolute', left: 50, right: 50, bottom: bottom + 46}}>
         <div style={{display: 'inline-block', padding: '10px 22px', background: TONES.bad, ...font(900, 34, 1), color: '#fff', letterSpacing: '0.04em',
-          transform: `translateX(${(1 - k1) * -60}px)`, opacity: Math.min(1, k1 * 1.5)}}>{(txt(d.label) || 'BREAKING NEWS').toUpperCase()}</div>
+          transform: `translateX(${(1 - k1) * -60}px)`, opacity: Math.min(1, k1 * 1.5)}}>{(txt(d.label) || tr('BREAKING NEWS')).toUpperCase()}</div>
         <div style={{background: '#FFFFFF', padding: '16px 24px', clipPath: `inset(0 ${(1 - k2) * 100}% 0 0)`, ...font(800, hs, 1.15), color: '#0A0A0B',
           boxShadow: '0 16px 40px rgba(0,0,0,0.4)'}}>{head}</div>
       </div>
@@ -3968,7 +3969,7 @@ const Breaking: React.FC<{d: any; sf: number; height: number}> = ({d, sf, height
         <div style={{position: 'absolute', left: 0, right: 0, bottom: bottom, height: 46, background: '#0A0A0B', overflow: 'hidden', display: 'flex', alignItems: 'center',
           opacity: k2}}>
           <div style={{flex: 'none', height: '100%', padding: '0 18px', background: c.acc, display: 'grid', placeItems: 'center', ...font(900, 22, 1), color: onAccent(c.acc), zIndex: 2}}>
-            {txt(d.channel) || 'NEWS'}</div>
+            {txt(d.channel) || tr('NEWS')}</div>
           <div style={{transform: `translateX(${tx}px)`, ...font(700, 28, 1), color: '#fff', paddingLeft: 20, whiteSpace: 'nowrap', textWrap: 'nowrap'}}>
             {Array.from({length: 4}).map(() => tick).join('   •   ')}</div>
         </div>

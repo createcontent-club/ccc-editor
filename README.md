@@ -133,7 +133,7 @@ After an update, the first edit may take a minute longer while the editor refres
 
 ## Tips for the best result
 
-- Film **vertical (9:16)**, one person talking to the camera, in **English**.
+- Film **vertical (9:16)**, one person talking to the camera, in **English or Italian** (the editor recognizes the language by itself).
 - A clip-on or shotgun mic makes a big difference.
 - Don't worry about mistakes. Just repeat the sentence. The editor keeps your **last complete take**.
 - Leave a second of silence before you start and after you finish.

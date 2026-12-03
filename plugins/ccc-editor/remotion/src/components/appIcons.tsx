@@ -1,4 +1,5 @@
 import React from 'react';
+import {t as tr} from '../i18n';
 import * as Ph from '@phosphor-icons/react';
 import {APP_COLORS, ui} from './appCore';
 
@@ -67,7 +68,7 @@ export const AppIcon: React.FC<{app: string; size: number; radius?: number}> = (
       const day = new Date().getDate();
       return box('#fff', (
         <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1}}>
-          <span style={ui(700, size * 0.16, '#FF3B30', 1)}>FRI</span>
+          <span style={ui(700, size * 0.16, '#FF3B30', 1)}>{tr('FRI')}</span>
           <span style={ui(500, size * 0.5, '#111', 1)}>{day}</span>
         </div>
       ), {boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.08)'});

@@ -337,15 +337,15 @@
   },
   {
    "q": "I filmed horizontally. Can I still use it?",
-   "a": "Yes, with Split Screen. It turns a horizontal video into a vertical one with visuals above you. Basic Edit needs a vertical (9:16) video."
+   "a": "Yes, in every format. The editor turns it into a vertical video and the frame follows your face. Vertical (9:16) still looks best."
   },
   {
    "q": "Where do the real visuals come from?",
-   "a": "From official websites, news sites and public image libraries. Every real visual and its source is listed in your report, so you can check it before you post. Prefer none? Choose Animated visuals only."
+   "a": "From official websites, news sites and public image libraries. Every real visual and its source is listed in a file next to your video, so you can check it before you post. Prefer none? Choose Animated visuals only."
   },
   {
    "q": "Which languages work?",
-   "a": "Right now the editor works with English speech."
+   "a": "English and Italian. The editor recognizes the language by itself, you don't pick anything. Captions and on-screen text follow the language you speak."
   },
   {
    "q": "Can I close this page?",

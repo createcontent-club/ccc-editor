@@ -239,8 +239,8 @@ def timeline(p: dict) -> tuple[list[dict], list[str]]:
     return out, problems
 
 
-FILLER = {"the", "a", "an", "your", "my", "our", "so", "and", "but", "or", "to", "of", "in", "on", "it", "this",
-          "that", "we", "you", "i", "is", "are", "what's", "what", "how", "why", "who"}
+from . import lang as _lang
+FILLER = _lang.EN.visual_filler  # aktivni jezik: _lang.cur().visual_filler
 
 
 BEAT_LABEL_KINDS = {"steps", "checklist", "headline", "flow", "versus", "climb"}  # natpisi koji ponavljaju izgovoreno (ne poruke/obaveštenja)
@@ -281,7 +281,7 @@ def _even_reveals(it: dict, order: list, words: dict) -> str | None:
 
 
 def _stem(s: str) -> str:
-    s = re.sub(r"[^a-z0-9]", "", s.lower())
+    s = re.sub(r"[^\w]|_", "", s.lower())  # slova svih jezika
     return s[:4]
 
 
@@ -291,7 +291,7 @@ def _beat_mismatch(node: dict, w: str, order: list, words: dict) -> tuple[str, s
     tx = node.get("text")
     if not isinstance(tx, str):
         return None
-    toks = [_stem(t) for t in tx.split() if t.lower() not in FILLER and _stem(t)]
+    toks = [_stem(t) for t in tx.split() if t.lower() not in _lang.cur().visual_filler and _stem(t)]
     if not toks or len(tx.split()) > 4 or any(ch.isdigit() for ch in tx):
         return None
     i = order.index(w) if w in order else -1
@@ -469,7 +469,7 @@ def warnings(items: list[dict]) -> list[str]:
             first = ws[0] if isinstance(ws[0], str) else ws[0].get("text", "")
             nxt = ws[1].get("atT") if isinstance(ws[1], dict) else None
             alone = (nxt or 0) > 0.6
-            if alone and (first.lower().strip(".,!?") in FILLER or len(first.split()) == 1 and len(first) <= 4):
+            if alone and (first.lower().strip(".,!?") in _lang.cur().visual_filler or len(first.split()) == 1 and len(first) <= 4):
                 out.append(f"headline od {it['start']:.2f}s: '{first}' stoji sam {nxt:.1f}s — usamljen fragment; "
                            f"spoji ga sa sledećim delom ili kreni moment kasnije")
     return out

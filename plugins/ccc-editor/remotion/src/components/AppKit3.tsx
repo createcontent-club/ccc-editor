@@ -1,4 +1,5 @@
 import React from 'react';
+import {t as tr} from '../i18n';
 import {Img, staticFile} from 'remotion';
 import {Vid} from './Vid';
 import * as Ph from '@phosphor-icons/react';
@@ -85,7 +86,7 @@ const terminal: Skin = {
         </div>
         <div style={abs(a.input, {border: `1.5px solid ${has ? p.mut : '#444'}`, borderRadius: 8, display: 'flex', alignItems: 'center', gap: 12, paddingLeft: 16})}>
           <span style={mono(700, 19, p.mut)}>&gt;</span>
-          <span style={{...mono(500, 19, has ? p.ink : '#666'), overflow: 'hidden'}}>{has ? st.typed : txt(d.placeholder) || 'Try "build a landing page"'}</span>
+          <span style={{...mono(500, 19, has ? p.ink : '#666'), overflow: 'hidden'}}>{has ? st.typed : txt(d.placeholder) || tr('Try "build a landing page"')}</span>
           <Caret st={st} size={19} color={p.ink} />
         </div>
         <div style={{position: 'absolute', left: 50, top: 566, ...mono(400, 14, '#6B6964')}}>? for shortcuts</div>
@@ -173,7 +174,7 @@ const codeSkin = (kind: 'cursor' | 'vscode'): Skin => ({
               <>
                 <div style={{position: 'absolute', left: 14, right: 14, top: 52, padding: '10px 12px', borderRadius: 10, background: '#2A2A2A', opacity: st.sendP, ...ui(500, 16, '#E0E0E0', 1.35)}}>{st.sent}</div>
                 <div style={{position: 'absolute', left: 14, right: 14, top: 140, opacity: ease(t, T(d.send, 0) + 0.4, 0.4), ...ui(400, 16, '#CCCCCC', 1.45)}}>
-                  {txt(d.reply) || 'Editing app.tsx…'}
+                  {txt(d.reply) || tr('Editing app.tsx…')}
                   {add.length ? <div style={{marginTop: 10, padding: '6px 10px', borderRadius: 8, background: 'rgba(46,160,67,0.18)', display: 'inline-flex', gap: 8, ...ui(600, 15, '#3FB950')}}>
                     +{add.filter((x) => shown(x, t)).length} lines</div> : null}
                 </div>
@@ -234,20 +235,20 @@ const canva: Skin = {
           <div style={{position: 'absolute', left: 18, top: 16, display: 'flex', gap: 8}}>
             {['#FF5F57', '#FEBC2E', '#28C840'].map((c) => <div key={c} style={{width: 13, height: 13, borderRadius: 7, background: c}} />)}</div>
           <span style={{position: 'absolute', left: 90, top: 10, fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 700, fontSize: 30, color: '#fff'}}>Canva</span>
-          <span style={{position: 'absolute', left: 230, top: 18, ...ui(500, 17, 'rgba(255,255,255,0.9)')}}>{txt(d.title) || 'Instagram Post'}</span>
+          <span style={{position: 'absolute', left: 230, top: 18, ...ui(500, 17, 'rgba(255,255,255,0.9)')}}>{txt(d.title) || tr('Instagram Post')}</span>
           <div style={{...abs(a.share), borderRadius: 8, background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, ...ui(700, 16, '#7D2AE8')}}>
-            <Ph.UploadSimple size={16} weight="bold" />Share</div>
+            <Ph.UploadSimple size={16} weight="bold" />{tr('Share')}</div>
         </div>
         <div style={abs(a.toolbar, {background: '#FFFFFF', borderRight: '1px solid #E4E5E8'})}>
           {[[Ph.Layout, 'Design'], [Ph.Shapes, 'Elements'], [Ph.TextT, 'Text'], [Ph.CloudArrowUp, 'Uploads'], [Ph.Sparkle, 'Magic']].map(([I, s]: any, i) => (
             <div key={s} style={{position: 'absolute', left: 0, width: 84, top: 14 + i * 74, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4}}>
               <I size={26} color={i === 4 && v && t >= vT - 0.6 ? '#7D2AE8' : '#3D4752'} weight={i === 4 && v && t >= vT - 0.6 ? 'fill' : 'regular'} />
-              <span style={ui(500, 13, '#3D4752')}>{s}</span></div>
+              <span style={ui(500, 13, '#3D4752')}>{tr(s)}</span></div>
           ))}
         </div>
         {v && t >= vT - 0.6 && vk < 1 ? (
           <div style={{...abs(a.magic), borderRadius: 24, background: 'linear-gradient(90deg,#7D2AE8,#C13584)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-            opacity: 1 - vk, ...ui(700, 17, '#fff')}}><Ph.Sparkle size={18} weight="fill" />{txt(v?.label) || 'Magic Design'}</div>
+            opacity: 1 - vk, ...ui(700, 17, '#fff')}}><Ph.Sparkle size={18} weight="fill" />{txt(v?.label) || tr('Magic Design')}</div>
         ) : null}
         {vk <= 0 ? <Art r={CV_ART} i={0} /> : (
           Array.from({length: n}).map((_, i) => {
@@ -278,7 +279,7 @@ const capcut: Skin = {
     const cuts: any[] = d.cuts ?? [];
     const cap = d.captions;
     const capT = cap ? T(cap, 1e9) : 1e9;
-    const words: string[] = String(txt(cap?.text) || txt(d.caption) || 'This changed everything').split(/\s+/);
+    const words: string[] = String(txt(cap?.text) || txt(d.caption) || tr('This changed everything')).split(/\s+/);
     const capK = Math.max(0, Math.min(1, (t - capT - 0.4) / 1.4));
     const head = 90 + 780 * Math.min(1, t / Math.max(1, Number(d.length ?? 6)));
     const src = file(d.media ?? (d.file ? d : null));
@@ -290,9 +291,9 @@ const capcut: Skin = {
           <div style={{position: 'absolute', left: 18, top: 15, display: 'flex', gap: 8}}>
             {['#FF5F57', '#FEBC2E', '#28C840'].map((c) => <div key={c} style={{width: 13, height: 13, borderRadius: 7, background: c}} />)}</div>
           <span style={{position: 'absolute', left: 96, top: 11, ...ui(800, 18, '#fff')}}>CapCut</span>
-          <div style={{position: 'absolute', right: 18, top: 7, padding: '6px 18px', borderRadius: 8, background: '#00C1CD', ...ui(700, 16, '#000')}}>Export</div>
+          <div style={{position: 'absolute', right: 18, top: 7, padding: '6px 18px', borderRadius: 8, background: '#00C1CD', ...ui(700, 16, '#000')}}>{tr('Export')}</div>
         </div>
-        <div style={{position: 'absolute', left: 14, top: 58, width: 196, ...ui(700, 15, p.mut)}}>Text</div>
+        <div style={{position: 'absolute', left: 14, top: 58, width: 196, ...ui(700, 15, p.mut)}}>{tr('Text')}</div>
         {['Auto captions', 'Text template', 'Effects'].map((s, i) => {
           const on = i === 0 && cap && t >= capT - 0.1;
           return <div key={s} style={{position: 'absolute', left: 24, top: 120 + i * 54, width: 170, height: 44, borderRadius: 10, background: on ? rgba('#00C1CD', 0.22) : p.bubble,
@@ -309,7 +310,7 @@ const capcut: Skin = {
         </div>
         <div style={abs(a.timeline, {background: '#111113', borderTop: `1px solid ${p.line}`})} />
         <div style={{position: 'absolute', left: 90, top: CC_TL + 10, width: 780, display: 'flex', justifyContent: 'space-between', ...mono(400, 12, '#71717A')}}>
-          {['00:00', '00:02', '00:04', '00:06', '00:08'].map((s) => <span key={s}>{s}</span>)}</div>
+          {['00:00', '00:02', '00:04', '00:06', '00:08'].map((s) => <span key={s}>{tr(s)}</span>)}</div>
         {[Ph.FilmStrip, Ph.Subtitles, Ph.MusicNotes].map((I, i) => <div key={i} style={{position: 'absolute', left: 36, top: [CC_TL + 50, CC_TL + 98, CC_TL + 140][i]}}><I size={22} color="#71717A" /></div>)}
         <div style={abs(a.track0, {borderRadius: 6, background: 'linear-gradient(180deg,#3B5BDB,#2B44A8)', overflow: 'hidden'})}>
           {Array.from({length: 12}).map((_, i) => <div key={i} style={{position: 'absolute', left: i * 65, top: 4, width: 60, height: 38, borderRadius: 3, background: 'rgba(255,255,255,0.12)'}} />)}
@@ -353,21 +354,21 @@ const ads: Skin = {
           <div style={{position: 'absolute', left: 17, top: 14}}><Ph.MetaLogo size={36} weight="bold" color="#0866FF" /></div>
           {[Ph.House, Ph.ChartBar, Ph.Megaphone, Ph.Users].map((I, i) => <div key={i} style={{position: 'absolute', left: 22, top: 70 + i * 52}}><I size={26} color={i === 2 ? '#0866FF' : p.mut} /></div>)}
         </div>
-        <div style={{position: 'absolute', left: 90, top: 52, ...ui(700, 20, p.ink)}}>{txt(d.title) || 'Campaigns'}</div>
+        <div style={{position: 'absolute', left: 90, top: 52, ...ui(700, 20, p.ink)}}>{txt(d.title) || tr('Campaigns')}</div>
         {mets.slice(0, 3).map((m, i) => {
           const r = a[['spent', 'results', 'roas'][i]];
           const v = countAt(m?.start != null ? m : {start: 0, to: m?.value, atT: typeof m?.atT === 'number' ? m.atT : 0.2}, t);
           return (
             <div key={i} style={{...abs(r), top: r.y + 12, height: r.h - 20, borderRadius: 10, background: '#FFFFFF', border: `1px solid ${p.line}`, padding: '12px 16px'}}>
-              <div style={ui(500, 15, p.mut)}>{txt(m?.label)}</div>
+              <div style={ui(500, 15, p.mut)}>{tr(txt(m?.label))}</div>
               <div style={{...ui(700, 32, m?.tone === 'bad' ? RED : p.ink, 1.2), marginTop: 4}}>{isFinite(v) ? fmtNum(v, m?.value) : txt(m?.value)}</div>
             </div>
           );
         })}
         <div style={{position: 'absolute', left: 90, top: AD_TOP - 46, width: 790, height: 46, background: '#FFFFFF', borderRadius: '10px 10px 0 0', borderBottom: `1px solid ${p.line}`,
           display: 'flex', alignItems: 'center', ...ui(700, 14, p.mut)}}>
-          <span style={{width: 70, paddingLeft: 16}}>Off/On</span><span style={{flex: 1}}>Campaign</span><span style={{width: 110, textAlign: 'right'}}>Results</span>
-          <span style={{width: 120, textAlign: 'right'}}>Cost/result</span><span style={{width: 100, textAlign: 'right', paddingRight: 16}}>ROAS</span></div>
+          <span style={{width: 70, paddingLeft: 16}}>Off/On</span><span style={{flex: 1}}>{tr('Campaign')}</span><span style={{width: 110, textAlign: 'right'}}>{tr('Results')}</span>
+          <span style={{width: 120, textAlign: 'right'}}>{tr('Cost/result')}</span><span style={{width: 100, textAlign: 'right', paddingRight: 16}}>ROAS</span></div>
         {camps.map((c, i) => {
           const k = kIn(c, t, 0.4);
           const offT = c?.off ? T(c.off, 1e9) : 1e9, onT = c?.on ? T(c.on, 1e9) : 1e9;
@@ -425,7 +426,7 @@ const ytstudio: Skin = {
         <div style={{position: 'absolute', left: 0, top: 100, width: 200, height: H - 100, borderRight: `1px solid ${p.line}`}}>
           {[[Ph.SquaresFour, 'Dashboard'], [Ph.Play, 'Content'], [Ph.ChartBar, 'Analytics'], [Ph.ChatText, 'Comments'], [Ph.CurrencyDollar, 'Earn']].map(([I, s]: any, i) => (
             <div key={s} style={{position: 'absolute', left: 8, right: 8, top: 12 + i * 44, height: 40, borderRadius: 8, background: i === 2 ? p.bubble === '#FFFFFF' ? '#F2F2F2' : p.bubble : undefined,
-              display: 'flex', alignItems: 'center', gap: 12, paddingLeft: 14, ...ui(i === 2 ? 700 : 500, 17, i === 2 ? '#FF0000' : p.ink)}}><I size={20} />{s}</div>))}
+              display: 'flex', alignItems: 'center', gap: 12, paddingLeft: 14, ...ui(i === 2 ? 700 : 500, 17, i === 2 ? '#FF0000' : p.ink)}}><I size={20} />{tr(s)}</div>))}
         </div>
         {mets.slice(0, 3).map((m, i) => {
           const rr = a[`m${i}`];
@@ -435,7 +436,7 @@ const ytstudio: Skin = {
           const raw = String(txt(m?.value));
           return (
             <div key={i} style={{...abs(rr), padding: '10px 14px', borderBottom: i === sel ? '3px solid #065FD4' : `1px solid ${p.line}`, background: i === sel ? p.card : undefined}}>
-              <div style={ui(500, 15, p.mut)}>{txt(m?.label)}</div>
+              <div style={ui(500, 15, p.mut)}>{tr(txt(m?.label))}</div>
               <div style={{display: 'flex', alignItems: 'center', gap: 8}}>
                 <span style={ui(700, 30, p.ink, 1.3)}>{isFinite(v) ? (raw.startsWith('+') ? '+' : '') + fmtNum(v, raw.replace(/^\+/, '')) : raw}</span>
                 {delta && dk > 0 ? <span style={{transform: `scale(${dk})`, display: 'inline-flex', alignItems: 'center', ...ui(700, 15, '#00A86B')}}><Ph.ArrowUp size={14} weight="bold" />{txt(delta)}</span> : null}
@@ -449,7 +450,7 @@ const ytstudio: Skin = {
             <path d={line} fill="none" stroke="#065FD4" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </div>
-        <div style={{position: 'absolute', left: 220, top: 398, ...ui(700, 18, p.ink)}}>{txt(d.title) || 'Top content'}</div>
+        <div style={{position: 'absolute', left: 220, top: 398, ...ui(700, 18, p.ink)}}>{txt(d.title) || tr('Top content')}</div>
         {vids.map((x, idx) => {
           const v0 = x.r ?? {};
           const y = 430 + slotY(vids, idx, 50);
@@ -498,7 +499,7 @@ const tiktok: Skin = {
           <div style={{position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,0.25) 0%, transparent 25%, transparent 60%, rgba(0,0,0,0.55) 100%)'}} />
         </div>
         <div style={{position: 'absolute', left: 0, top: 62, width: PW, display: 'flex', justifyContent: 'center', gap: 26, ...ui(700, 18, 'rgba(255,255,255,0.7)')}}>
-          <span>Following</span><span style={{color: '#fff', borderBottom: '3px solid #fff', paddingBottom: 4}}>For You</span></div>
+          <span>{tr('Following', 'tiktok')}</span><span style={{color: '#fff', borderBottom: '3px solid #fff', paddingBottom: 4}}>{tr('For You')}</span></div>
         <div style={{position: 'absolute', left: 362, top: 386, width: 58, height: 58, borderRadius: 29, border: '2px solid #fff', overflow: 'hidden',
           background: 'linear-gradient(135deg,#25F4EE,#FE2C55)', display: 'grid', placeItems: 'center', ...ui(800, 24, '#fff')}}>
           {file(d.avatar) ? <Img src={staticFile(file(d.avatar)!)} style={{width: '100%', height: '100%', objectFit: 'cover'}} /> : (txt(d.handle) || 'y').replace('@', '').slice(0, 1).toUpperCase()}</div>
@@ -519,8 +520,8 @@ const tiktok: Skin = {
         }) : null}
         <div style={{position: 'absolute', left: 16, top: 760, width: 330}}>
           <div style={{...ui(700, 18, '#fff'), textShadow: '0 1px 3px rgba(0,0,0,0.6)'}}>{txt(d.handle) || '@yourbrand'}</div>
-          <div style={{...ui(400, 16, '#fff', 1.35), marginTop: 4, textShadow: '0 1px 3px rgba(0,0,0,0.6)'}}>{txt(d.caption) || 'This one change doubled my sales #smallbusiness'}</div>
-          <div style={{display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, ...ui(500, 15, '#fff')}}><Ph.MusicNotes size={15} weight="fill" />{txt(d.sound) || 'original sound'}</div>
+          <div style={{...ui(400, 16, '#fff', 1.35), marginTop: 4, textShadow: '0 1px 3px rgba(0,0,0,0.6)'}}>{txt(d.caption) || tr('This one change doubled my sales #smallbusiness')}</div>
+          <div style={{display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, ...ui(500, 15, '#fff')}}><Ph.MusicNotes size={15} weight="fill" />{txt(d.sound) || tr('original sound')}</div>
         </div>
         {dk > 0 ? (
           <div style={{position: 'absolute', left: 0, top: 560 + (1 - dk) * 380, width: PW, height: PH - 560, borderRadius: '18px 18px 0 0', background: '#FFFFFF', zIndex: 10}}>

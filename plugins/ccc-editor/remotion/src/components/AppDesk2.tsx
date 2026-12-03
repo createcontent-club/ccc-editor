@@ -1,4 +1,5 @@
 import React from 'react';
+import {t as tr} from '../i18n';
 import {Img, staticFile} from 'remotion';
 import * as Ph from '@phosphor-icons/react';
 import {
@@ -58,7 +59,7 @@ const gemini: Skin = {
         </div>
         <div style={{...abs(a.greeting), display: 'grid', placeItems: 'center', opacity: 1 - st.sendP}}>
           <span style={{...ui(500, 54, '#4285F4', 1.1), background: 'linear-gradient(90deg,#4285F4 0%,#9B72CB 45%,#D96570 80%)', WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent', paddingBottom: 6}}>{txt(d.greeting) || `Hello, ${txt(d.user) || 'there'}`}</span>
+            WebkitTextFillColor: 'transparent', paddingBottom: 6}}>{txt(d.greeting) || (txt(d.user) ? `${tr('Hello')}, ${txt(d.user)}` : tr('Hello, there'))}</span>
         </div>
         <UserBubble st={st} right={860} top={80} maxW={560} />
         {st.sendP > 0 ? (
@@ -69,12 +70,12 @@ const gemini: Skin = {
         ) : null}
         <div style={abs(a.input, {background: p.card, border: `1.5px solid ${p.line}`, borderRadius: 32, boxShadow: '0 6px 24px rgba(0,0,0,0.06)'})}>
           <div style={{position: 'absolute', left: 30, top: 24, right: 30, ...ui(has ? 500 : 400, 27, has ? p.ink : p.mut, 1.3)}}>
-            {has ? st.typed : txt(d.placeholder) || 'Ask Gemini'}<Caret st={st} size={27} color={p.ink} /></div>
+            {has ? st.typed : txt(d.placeholder) || tr('Ask Gemini')}<Caret st={st} size={27} color={p.ink} /></div>
         </div>
         <div style={{...abs(a.plus), display: 'grid', placeItems: 'center'}}><Ph.Plus size={28} color={p.ink} /></div>
         <div style={{position: 'absolute', left: 200, top: a.plus.y + 4, display: 'flex', gap: 10}}>
           {['Deep Research', 'Canvas'].map((s) => (
-            <span key={s} style={{padding: '6px 14px', borderRadius: 999, border: `1.5px solid ${p.line}`, ...ui(500, 17, p.ink)}}>{s}</span>))}
+            <span key={s} style={{padding: '6px 14px', borderRadius: 999, border: `1.5px solid ${p.line}`, ...ui(500, 17, p.ink)}}>{tr(s)}</span>))}
         </div>
         <div style={{...abs(a.mic), display: 'grid', placeItems: 'center'}}><Ph.Microphone size={26} color={p.ink} /></div>
         <div style={abs(a.send, {borderRadius: 24, background: has ? '#0B57D0' : 'transparent', display: 'grid', placeItems: 'center'})}>
@@ -127,7 +128,7 @@ const perplexity: Skin = {
           <div style={{opacity: st.sendP}}>
             <div style={{...abs(a.question), ...ui(600, 32, p.ink), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>{st.sent}</div>
             <div style={{position: 'absolute', left: 110, top: 118, display: 'flex', alignItems: 'center', gap: 8, ...ui(600, 17, p.ink)}}>
-              <Ph.ListBullets size={20} />Sources</div>
+              <Ph.ListBullets size={20} />{tr('Sources')}</div>
             {srcs.map((s0, i) => {
               const r = a[`src${i}`];
               const k = ease(t, T(s0, sT + 0.5 + i * 0.25), 0.4, POP);
@@ -141,16 +142,16 @@ const perplexity: Skin = {
               );
             })}
             <div style={{position: 'absolute', left: 110, top: 230, display: 'flex', alignItems: 'center', gap: 8, ...ui(600, 17, p.ink)}}>
-              <PpxMark size={20} color={PPX} />Answer</div>
+              <PpxMark size={20} color={PPX} />{tr('Answer')}</div>
             <ReplyText st={st} x={110} y={262} w={720} T0={sT + 0.6 + srcs.length * 0.25} />
           </div>
         ) : null}
         <div style={abs(a.input, {background: p.card, border: `1.5px solid ${p.line}`, borderRadius: 18, boxShadow: '0 4px 18px rgba(0,0,0,0.05)'})}>
           <div style={{position: 'absolute', left: 24, top: sent ? 20 : 22, right: 90, ...ui(has ? 500 : 400, sent ? 22 : 26, has ? p.ink : p.mut, 1.3)}}>
-            {has ? st.typed : sent ? 'Ask a follow-up' : txt(d.placeholder) || 'Ask anything…'}<Caret st={st} size={26} color={p.ink} /></div>
+            {has ? st.typed : sent ? tr('Ask a follow-up') : txt(d.placeholder) || tr('Ask anything…')}<Caret st={st} size={26} color={p.ink} /></div>
           {!sent ? <div style={{position: 'absolute', left: 18, bottom: 14, display: 'flex', gap: 8}}>
             {['Search', 'Research'].map((s, i) => <span key={s} style={{padding: '5px 12px', borderRadius: 10, background: i === 0 ? rgba(PPX, 0.14) : 'transparent',
-              border: `1.5px solid ${i === 0 ? rgba(PPX, 0.5) : p.line}`, ...ui(600, 15, i === 0 ? PPX : p.mut)}}>{s}</span>)}</div> : null}
+              border: `1.5px solid ${i === 0 ? rgba(PPX, 0.5) : p.line}`, ...ui(600, 15, i === 0 ? PPX : p.mut)}}>{tr(s)}</span>)}</div> : null}
         </div>
         <div style={abs(a.send, {borderRadius: 23, background: has ? PPX : p.bubble, display: 'grid', placeItems: 'center'})}>
           <Ph.ArrowUp size={24} weight="bold" color={has ? '#fff' : p.mut} /></div>
@@ -240,7 +241,7 @@ const slack: Skin = {
     const chans: string[] = (d.channels ?? ['general', txt(d.channel) || 'sales', 'leads', 'wins']).map(txt);
     const ch = txt(d.channel) || chans[1] || 'general';
     const all: any[] = [...(d.messages ?? [])];
-    if (d.send && st.sendP > 0) all.push({name: txt(d.user) || 'You', text: st.sent, atT: T(d.send, 0), me: true});
+    if (d.send && st.sendP > 0) all.push({name: txt(d.user) || tr('You'), text: st.sent, atT: T(d.send, 0), me: true});
     const vis = all.filter((m) => typeof m?.atT !== 'number' || t >= m.atT - 0.05);
     const msgH = (m: any) => (m?.reactions?.length ? 104 : 80);
     const total = vis.reduce((s0, m) => s0 + msgH(m), 0);
@@ -250,10 +251,10 @@ const slack: Skin = {
     return (
       <>
         <div style={abs(a.sidebar, {background: st.dark ? '#19171D' : SL_SIDE})}>
-          <div style={{position: 'absolute', left: 18, top: 14, display: 'flex', alignItems: 'center', gap: 8, ...ui(800, 21, '#fff')}}>{txt(d.workspace) || 'Acme Inc'}<Ph.CaretDown size={15} weight="bold" /></div>
+          <div style={{position: 'absolute', left: 18, top: 14, display: 'flex', alignItems: 'center', gap: 8, ...ui(800, 21, '#fff')}}>{txt(d.workspace) || tr('Acme Inc')}<Ph.CaretDown size={15} weight="bold" /></div>
           {[[Ph.ChatsCircle, 'Threads'], [Ph.Bell, 'Activity']].map(([I, s]: any, i) => (
-            <div key={s} style={{position: 'absolute', left: 18, top: 60 + i * 36, display: 'flex', alignItems: 'center', gap: 10, ...ui(500, 18, 'rgba(255,255,255,0.75)')}}><I size={20} />{s}</div>))}
-          <div style={{position: 'absolute', left: 18, top: 150, ...ui(600, 16, 'rgba(255,255,255,0.65)')}}>Channels</div>
+            <div key={s} style={{position: 'absolute', left: 18, top: 60 + i * 36, display: 'flex', alignItems: 'center', gap: 10, ...ui(500, 18, 'rgba(255,255,255,0.75)')}}><I size={20} />{tr(s)}</div>))}
+          <div style={{position: 'absolute', left: 18, top: 150, ...ui(600, 16, 'rgba(255,255,255,0.65)')}}>{tr('Channels')}</div>
           {chans.slice(0, 6).map((c, i) => {
             const on = c === ch;
             return <div key={c} style={{position: 'absolute', left: 8, right: 8, top: 178 + i * 36, height: 32, borderRadius: 6, background: on ? '#1164A3' : undefined,
@@ -279,7 +280,7 @@ const slack: Skin = {
                   <div style={{display: 'flex', alignItems: 'baseline', gap: 8}}>
                     <span style={ui(800, 19, p.ink)}>{txt(m?.name)}</span>
                     {m?.app ? <span style={{padding: '1px 5px', borderRadius: 4, background: p.bubble, ...ui(700, 12, p.mut)}}>APP</span> : null}
-                    <span style={ui(400, 14, p.mut)}>{txt(m?.time) || (typeof m?.atT === 'number' ? 'now' : '9:41 AM')}</span>
+                    <span style={ui(400, 14, p.mut)}>{txt(m?.time) || tr(typeof m?.atT === 'number' ? 'now' : '9:41 AM')}</span>
                   </div>
                   <div style={{...ui(400, 19, p.ink, 1.35), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>{txt(m?.text)}</div>
                   {reacts.length ? <div style={{display: 'flex', gap: 6, marginTop: 6}}>
@@ -344,9 +345,9 @@ const calendar: Skin = {
         <div style={{position: 'absolute', left: 0, top: 44, width: W, height: 60, display: 'flex', alignItems: 'center', gap: 16, paddingLeft: 22, borderBottom: `1px solid ${p.line}`}}>
           <div style={{width: 34, height: 34, borderRadius: 6, background: '#fff', border: '2px solid #4285F4', display: 'grid', placeItems: 'center', ...ui(700, 15, '#4285F4')}}>31</div>
           <span style={ui(400, 24, p.ink)}>Calendar</span>
-          <span style={{marginLeft: 20, padding: '6px 16px', borderRadius: 18, border: `1.5px solid ${p.line}`, ...ui(500, 17, p.ink)}}>Today</span>
+          <span style={{marginLeft: 20, padding: '6px 16px', borderRadius: 18, border: `1.5px solid ${p.line}`, ...ui(500, 17, p.ink)}}>{tr('Today')}</span>
           <Ph.CaretLeft size={20} color={p.mut} /><Ph.CaretRight size={20} color={p.mut} />
-          <span style={ui(400, 24, p.ink)}>{txt(d.month) || 'November 2026'}</span>
+          <span style={ui(400, 24, p.ink)}>{txt(d.month) || tr('November 2026')}</span>
           {d.counter !== false && evs.some((e) => typeof e?.atT === 'number') ? (
             <span style={{marginLeft: 'auto', marginRight: 20, padding: '6px 14px', borderRadius: 18, background: rgba(st.acc, 0.18), ...ui(700, 17, p.ink)}}>
               {booked} {txt(d.label) || (booked === 1 ? 'call booked' : 'calls booked')}</span>
@@ -438,14 +439,14 @@ const dashSkin = (kind: Dash): Skin => ({
           {B.nav.map((s, i) => (
             <div key={s} style={{position: 'absolute', left: 10, right: 10, top: 66 + i * 40, height: 36, borderRadius: 8, background: i === (kind === 'shopify' ? 1 : 0) ? '#FFFFFF' : undefined,
               display: 'flex', alignItems: 'center', gap: 10, paddingLeft: 12, ...ui(i === 0 ? 700 : 500, 17, p.ink)}}>
-              {s}
+              {tr(s)}
               {kind === 'shopify' && s === 'Orders' && newOrders > 0 ? <span style={{marginLeft: 'auto', marginRight: 10, padding: '1px 8px', borderRadius: 10, background: '#303030', ...ui(700, 13, '#fff')}}>{newOrders}</span> : null}
             </div>
           ))}
         </div>
         <div style={{position: 'absolute', left: 200, top: 52, right: 12, bottom: 12, borderRadius: 14, background: kind === 'shopify' ? '#FFFFFF' : 'transparent'}} />
         <div style={abs(a.metric)}>
-          <div style={ui(500, 18, p.mut)}>{txt(m.label) || B.metric}</div>
+          <div style={ui(500, 18, p.mut)}>{txt(m.label) || tr(B.metric)}</div>
           <div style={{display: 'flex', alignItems: 'center', gap: 12, marginTop: 2}}>
             <span style={ui(700, 46, p.ink, 1.15)}>{isFinite(val) ? fmtNum(val, m.value ?? m.to) : txt(m.value)}</span>
             {delta && dk > 0 ? <span style={{padding: '4px 10px', borderRadius: 8, background: bad ? rgba(RED, 0.14) : 'rgba(0,168,107,0.14)', transform: `scale(${dk})`,
@@ -459,7 +460,7 @@ const dashSkin = (kind: Dash): Skin => ({
             <line x1={0} y1={r.h - 14} x2={r.w} y2={r.h - 14} stroke={p.line} strokeWidth={1.5} />
           </svg>
         </div>
-        <div style={{position: 'absolute', left: 214, top: D_LIST - 34, ...ui(700, 19, p.ink)}}>{txt(d.title) || B.list}</div>
+        <div style={{position: 'absolute', left: 214, top: D_LIST - 34, ...ui(700, 19, p.ink)}}>{txt(d.title) || tr(B.list)}</div>
         {rows.map((x, idx) => {
           const e = x.r ?? {};
           const y = D_LIST + slotY(rows, idx, D_ROW);
@@ -470,9 +471,9 @@ const dashSkin = (kind: Dash): Skin => ({
               boxSizing: 'border-box', borderBottom: `1px solid ${p.line}`, opacity: x.k, transform: `translateY(${(1 - x.k) * -14}px)`, background: fresh > 0 ? rgba(B.acc, 0.1 * fresh) : undefined}}>
               <span style={{...ui(700, 19, p.ink), width: 110}}>{txt(e.amount)}</span>
               {kind === 'shopify' && txt(e.order) ? <span style={{...ui(600, 17, p.ink), width: 70}}>{txt(e.order)}</span> : null}
-              <span style={{padding: '2px 10px', borderRadius: 6, background: ebad ? rgba(RED, 0.14) : B.chipBg, ...ui(700, 14, ebad ? RED : B.chipInk)}}>{txt(e.status) || B.chip}</span>
+              <span style={{padding: '2px 10px', borderRadius: 6, background: ebad ? rgba(RED, 0.14) : B.chipBg, ...ui(700, 14, ebad ? RED : B.chipInk)}}>{txt(e.status) || tr(B.chip)}</span>
               <span style={{...ui(500, 17, p.mut), flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>{txt(e.customer)}</span>
-              <span style={{...ui(500, 15, p.mut), marginRight: 14}}>{txt(e.time) || (x.T >= 0 ? 'Just now' : 'Today')}</span>
+              <span style={{...ui(500, 15, p.mut), marginRight: 14}}>{txt(e.time) || tr(x.T >= 0 ? 'Just now' : 'Today')}</span>
             </div>
           );
         })}
@@ -558,12 +559,12 @@ const google: Skin = {
           <Ph.X size={20} color={p.mut} /><Ph.Microphone size={22} color="#4285F4" /><Ph.MagnifyingGlass size={22} color="#4285F4" style={{marginRight: 18}} />
         </div>
         <div style={{position: 'absolute', left: 160, top: 116, display: 'flex', gap: 26, ...ui(500, 16, p.mut)}}>
-          {['AI Mode', 'All', 'Images', 'News', 'Videos'].map((s, i) => <span key={s} style={{color: i === 1 ? '#1A73E8' : p.mut, borderBottom: i === 1 ? '3px solid #1A73E8' : undefined, paddingBottom: 8}}>{s}</span>)}
+          {['AI Mode', 'All', 'Images', 'News', 'Videos'].map((s, i) => <span key={s} style={{color: i === 1 ? '#1A73E8' : p.mut, borderBottom: i === 1 ? '3px solid #1A73E8' : undefined, paddingBottom: 8}}>{tr(s)}</span>)}
         </div>
         <div style={{position: 'absolute', left: 0, top: 148, width: W, borderTop: `1px solid ${p.line}`}} />
         {ov && t >= ovT - 0.1 ? (
           <div style={abs(a.overview, {borderRadius: 16, background: st.dark ? '#1E2A3A' : '#F0F4F9', padding: '14px 18px', opacity: ease(t, ovT - 0.1, 0.35)})}>
-            <div style={{display: 'flex', alignItems: 'center', gap: 8, ...ui(600, 17, p.ink)}}><Ph.Sparkle size={20} weight="fill" color="#4285F4" />AI Overview</div>
+            <div style={{display: 'flex', alignItems: 'center', gap: 8, ...ui(600, 17, p.ink)}}><Ph.Sparkle size={20} weight="fill" color="#4285F4" />{tr('AI Overview')}</div>
             <div style={{marginTop: 8, ...ui(400, 18, p.ink, 1.45)}}>{ovTxt.slice(0, Math.round(ovK * ovTxt.length))}</div>
           </div>
         ) : null}

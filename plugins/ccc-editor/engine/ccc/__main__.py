@@ -924,7 +924,7 @@ def main(argv: list[str]) -> None:
         print(text)
     elif a.cmd == "listen":
         from .transcribe import listen
-        out = listen(job.dir / "source-audio.wav", a.start, a.end)
+        out = listen(job.dir / "source-audio.wav", a.start, a.end, p.get("language"))
         print(" ".join(f"{w}@{t0:.2f}" + ("?" if pr < 0.5 else "") for t0, _, w, pr in out) or "(tišina)")
     elif a.cmd == "relisten":
         # Pogrešna vremena reči u jednom delu izvora (test, Ramp: "Talent rarely pitches" — prekinut pokušaj pa cela
@@ -934,8 +934,9 @@ def main(argv: list[str]) -> None:
         import difflib
         import re as _re
         from .transcribe import listen
-        heard = listen(job.dir / "source-audio.wav", a.start, a.end)
-        nz = lambda x: _re.sub(r"[^a-z0-9]", "", str(x).lower())  # noqa: E731
+        heard = listen(job.dir / "source-audio.wav", a.start, a.end, p.get("language"))
+        from .lang import norm as _ln
+        nz = lambda x: _ln(str(x)).replace("'", "").replace("$", "")  # noqa: E731  (slova svih jezika)
         if a.words:  # tačno koje reči pripadaju ovom delu (njihova sadašnja vremena su pogrešna, pa se ne biraju po vremenu)
             lo_id, _, hi_id = a.words.partition("-")
             lo_n, hi_n = float(lo_id.lstrip("w")), float((hi_id or lo_id).lstrip("w"))
@@ -1017,7 +1018,7 @@ def main(argv: list[str]) -> None:
               + "".join(f"\n  ✓ napušten pokušaj {s0:.2f}–{s1:.2f}s izbačen (bez reči posle preslušavanja)" for s0, s1 in auto_cut))
     elif a.cmd == "retime":
         from .transcribe import retime_numbers
-        changed = retime_numbers(job.dir / "source-audio.wav", p["words"], p["utterances"])
+        changed = retime_numbers(job.dir / "source-audio.wav", p["words"], p["utterances"], language=p.get("language"))
         job.save(p)
         print(f"✓ novi tajming za: {', '.join(changed) or 'ništa'} — pokreni ./ccc captions")
     elif a.cmd == "captions":

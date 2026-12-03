@@ -176,22 +176,22 @@ def video_type(p: dict) -> str:
     kw = _kept(p)
     text = " ".join(t.strip().lower() for _, t, _ in kw)
     head = " ".join(t.strip().lower() for _, t, _ in kw[:40])
-    if re.search(r"\bnew\s+(update|features?)\b", text) and len(re.findall(r"\b(feature|number (one|two|three|four))\b", text)) >= 2:
+    L = _L()
+    if re.search(L.vt_features[0], text) and len(re.findall(L.vt_features[1], text)) >= 2:
         return "lista funkcija"
-    if re.search(r"\b(two|three|four|five|six|seven|[2-9])\s+(\w+\s+)?(steps?|things|ways|tips|rules|mistakes|features|pillars|lessons|reasons|builds|tools)\b", text) \
-            or len(re.findall(r"\bnumber\s+(one|two|three|four|five)\b|\b(one|two|three|four)\.\s", text)) >= 2:
+    if re.search(L.vt_framework[0], text) or len(re.findall(L.vt_framework[1], text)) >= 2:
         return "framework"
-    if re.search(r"\b(claude|chatgpt|gpt|gemini|cursor|perplexity|copilot)\b", head) and re.search(r"\b(skill|prompt|can|built|agent)\b", head):
+    if re.search(r"\b(claude|chatgpt|gpt|gemini|cursor|perplexity|copilot)\b", head) and re.search(L.vt_ai, head):
         return "ai skill"
     return "priča"
 
 
 # reči koje nisu ime iako su velikim slovom usred rečenice
-NOT_NAMES = {"i", "i'm", "i've", "i'd", "i'll", "ok", "okay", "ai", "ceo", "cta", "tv", "us", "usa", "uk", "eu", "since", "and",
-             "but", "so", "the", "this", "that", "now", "here", "there", "then", "because", "which", "who", "what", "when",
-             "like", "just", "also", "even", "you", "your", "they", "their", "we", "our", "it", "its", "if", "or"}
+from . import lang as _lang
+NOT_NAMES = _lang.EN.not_names  # stara imena = engleski paket; aktivni jezik: _L()
+from .lang import cur as _L  # reči po jeziku videa (lang.py, 3.12.); imena ispod = engleski paket
 ASSET_PREFIX = re.compile(r"^web-(logo|photo|clip|shot|post|video|image)-|^web-|^client-")
-FOLLOW_CTA = re.compile(r"\bfollow\s+(me|us|along|for\s+more)\b|\bhit\s+follow\b|\bfollow\s+(the\s+)?(page|account)\b")
+FOLLOW_CTA = _lang.EN.follow_cta
 
 
 def _asset_names(p: dict) -> dict[str, str]:
@@ -201,6 +201,8 @@ def _asset_names(p: dict) -> dict[str, str]:
         src = json.loads(f.read_text()) if f.exists() else {}
     except Exception:  # noqa: BLE001
         return {}
+    if (p.get("choices") or {}).get("web") is False:  # klijent isključio prave vizuale: samo fajlovi iz njegovih linkova
+        src = {n: m for n, m in src.items() if (m or {}).get("client_link")}
     out = {}
     # logo i fotografija pre klipa/stranice (kartica ispod titla je logo ili foto)
     rank = lambda nm: 0 if "-logo-" in nm or nm.startswith("web-logo") else 1 if "photo" in nm else 2
@@ -227,11 +229,11 @@ def concrete(p: dict, items: list[dict]) -> list[tuple[str, str]]:
         span = [(k, w) for k, w in enumerate(kw) if it["start"] - 0.01 <= w[2] < it["end"]]
         hit, proper = None, None
         for k, (wid, t, tm) in span:
-            n = re.sub(r"[^a-z0-9']", "", t.lower()).removesuffix("'s")
+            n = re.sub(r"[^\w']|_", "", t.lower()).removesuffix("'s")
             if n in names and not hit:
                 hit = (t.strip(".,!?"), names[n], tm)
             prev = kw[k - 1][1] if k else "."
-            if (not proper and t[:1].isupper() and n not in NOT_NAMES and not re.search(r"[.!?…]$", prev.strip()) and len(n) > 2):
+            if (not proper and t[:1].isupper() and n not in _L().not_names and not re.search(r"[.!?…]$", prev.strip()) and len(n) > 2):
                 proper = (t.strip(".,!?"), tm)
         if hit:
             out.append(("must", f"'talk' od {it['start']:.2f}s: govornik kaže '{hit[0]}' ({hit[2]:.1f}s), a za to već postoji {hit[1]} — "
@@ -249,14 +251,13 @@ def ctas(p: dict, items: list[dict]) -> list[tuple[str, str]]:
     out = []
     for it in items:
         txt_ = " ".join(t.lower() for _, t, tm in kw if it["start"] - 0.01 <= tm < it["end"])
-        if FOLLOW_CTA.search(txt_) and it["kind"] != "follow":
+        if _L().follow_cta.search(txt_) and it["kind"] != "follow":
             out.append(("must", f"'{it['kind']}' od {it['start']:.2f}s: Follow CTA se uvek pokazuje kao native animacija dugmeta "
                                 "Follow (kind `follow`, bez profilne; tap → Following) (principles.md 99)"))
     return out
 
 
-SEARCH_ACT = re.compile(r"\bsearch(ed|es|ing)?\s+(for|the|on|google|it|your|their|a|an)\b|\bgoogl(e|ed|ing)\s+(it|you|your|them|the|for)\b"
-                        r"|\blook(ed|ing)?\s+(it|you|them|\w+)\s+up\b|\bsearching\b")
+SEARCH_ACT = _lang.EN.search_act
 
 
 def searches(p: dict, items: list[dict]) -> list[tuple[str, str]]:
@@ -266,7 +267,7 @@ def searches(p: dict, items: list[dict]) -> list[tuple[str, str]]:
     out = []
     for it in items:
         txt_ = " ".join(t.lower() for _, t, tm in kw if it["start"] - 0.01 <= tm < it["end"])
-        m = SEARCH_ACT.search(txt_)
+        m = _L().search_act.search(txt_)
         d = it.get("data") or {}
         if m and not (it["kind"] == "search" or (it["kind"] == "app" and d.get("app") in ("google", "web", "chatgpt", "perplexity", "gemini", "claude"))):
             out.append(("aim", f"'{it['kind']}' od {it['start']:.2f}s: govornik kaže '{m.group(0)}' — pretraga se odigra: `app google` "
@@ -275,11 +276,9 @@ def searches(p: dict, items: list[dict]) -> list[tuple[str, str]]:
 
 
 # ------------------------------------------------------------------ hook (Petar 27.11., forbes v3 00:00, principles.md 110)
-HOOK_SPLIT = {"if", "because", "when", "but", "so", "unless", "until", "while", "and", "or", "then", "which"}
-HOOK_FILLER = {"here", "are", "is", "the", "a", "an", "you", "your", "i", "my", "we", "to", "of", "in", "on", "for", "and", "if",
-               "that", "this", "it", "must", "want", "get", "be", "do", "can", "will", "just", "how", "what", "why", "so", "but"}
-NUM_WORDS = {"one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "hundred", "thousand", "thousands",
-             "million", "millions", "billion", "first", "second", "third"}
+HOOK_SPLIT = _lang.EN.hook_split
+HOOK_FILLER = _lang.EN.hook_filler
+NUM_WORDS = _lang.EN.num_words
 STATIC_OPEN = {"logo", "stat", "headline", "pill", "key", "define", "news", "photo", "image", "quote"}
 
 
@@ -300,8 +299,8 @@ def hook_phrases(p: dict) -> list[dict]:
     words = [(wid, t, tm) for wid, t, tm in kw if tm < end - 0.05]
     out, cur = [], []
     for wid, t, tm in words:
-        bare = re.sub(r"[^a-z0-9']", "", t.lower())
-        if cur and bare in HOOK_SPLIT and len(cur) >= 2:
+        bare = re.sub(r"[^\w']|_", "", t.lower())
+        if cur and bare in _L().hook_split and len(cur) >= 2:
             out.append(cur)
             cur = []
         cur.append((wid, t, tm))
@@ -314,12 +313,12 @@ def hook_phrases(p: dict) -> list[dict]:
     for ph in out:
         def score(x):
             wid, t, tm = x
-            bare = re.sub(r"[^A-Za-z0-9']", "", t)
-            if any(ch.isdigit() for ch in bare) or bare.lower() in NUM_WORDS:
+            bare = re.sub(r"[^\w']|_", "", t)
+            if any(ch.isdigit() for ch in bare) or bare.lower() in _L().num_words:
                 return 3
-            if bare[:1].isupper() and x is not ph[0] and bare.lower() not in HOOK_FILLER:
+            if bare[:1].isupper() and x is not ph[0] and bare.lower() not in _L().hook_filler:
                 return 2
-            return 1 if bare.lower() not in HOOK_FILLER and len(bare) > 3 else 0
+            return 1 if bare.lower() not in _L().hook_filler and len(bare) > 3 else 0
         key = max(ph, key=lambda x: (score(x), len(x[1])))
         res.append({"text": " ".join(t for _, t, _ in ph), "start": ph[0][2], "end": ph[-1][2] + 0.35,
                     "key": key[1].strip(".,!?"), "key_id": key[0], "key_t": key[2]})
@@ -497,6 +496,8 @@ def package_hints(p: dict) -> str:
     pk = _package()
     if not pk:
         return ""
+    if (p.get("choices") or {}).get("web") is False:  # logoi iz paketa su sa interneta: klijent ih je isključio
+        pk = [x for x in pk if x.get("kind") != "logo"]
     text = " " + " ".join(t.strip().lower() for _, t, _ in _kept(p)) + " "
     hits = sorted({x["brand"] for x in pk if x.get("kind") == "logo" and x.get("brand") and f" {x['brand'].lower()}" in text})
     # stari paketi su mogli da upišu tuđu sliku sa interneta kao avatar (igheader tuđeg profila): samo klijentovi fajlovi

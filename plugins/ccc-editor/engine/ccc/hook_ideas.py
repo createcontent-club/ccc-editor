@@ -15,20 +15,13 @@ from pathlib import Path
 
 MAX = 55          # meter na stranici: do 45 "Good length", do 70 "A bit long"
 MIN_WORDS = 4
-LEAD = re.compile(r"^(?:(?:and|so|but|okay|ok|alright|all right|well|now|also|yeah|yes|plus|then|like|look|listen|honestly|basically|actually)\b[,]?\s+)+", re.I)
-FILLER = re.compile(r"\b(?:um+|uh+|erm|you know,?|i mean,?|kind of|sort of)\s*", re.I)
-CTA = re.compile(r"\b(?:comment|follow|subscribe|link in (?:my )?bio|dm me|if you want (?:access|this|the)|"
-                 r"save this|share this|let me know|check out my)\b", re.I)
-STRONG = re.compile(r"\b(?:secret|mistake|never|stop|nobody|everyone|why|how|best|worst|craziest|crazy|insane|real|"
-                    r"free|only|first|new|just|finally|biggest|fastest|easiest|truth|wrong|actually|without)\b", re.I)
-STOP_END = {"a", "an", "the", "and", "or", "but", "to", "of", "in", "on", "at", "for", "with", "your", "my", "is",
-            "are", "was", "that", "this", "it", "so", "because", "from", "by", "as", "if", "into", "can", "will",
-            "you", "i", "we", "they", "its", "it's", "their", "our", "be", "has", "have", "than", "then", "about"}
-SUBORD = re.compile(r"^(?:while|if|when|because|although|though|since|as|after|before|unless|whereas|once)\b", re.I)
-# rez na granici reči samo ISPRED ovih reči (deo rečenice ostaje ceo: "...going viral" | "in your niche")
-BREAK = {"in", "on", "at", "for", "with", "that", "which", "who", "from", "by", "into", "while", "when", "because",
-         "right", "and", "but", "so", "or", "like", "than", "to", "after", "before", "without", "until", "where", "if"}
-SPLIT_AT = (", because ", " because ", ", but ", " but ", ", and ", ", so ", ", which ", " which ", "; ", ": ", ", ")
+from . import lang as _lang
+
+# Reči i obrasci po jeziku videa (lang.py); ova imena = engleski paket (stari uvozi).
+_E = _lang.EN
+LEAD, FILLER, CTA, STRONG, STOP_END, SUBORD = _E.lead, _E.filler_re, _E.cta, _E.strong, _E.stop_end, _E.subord
+BREAK, SPLIT_AT = _E.break_before, _E.split_at
+L = _lang.cur
 
 
 def _sentences(text: str) -> list[str]:
@@ -38,9 +31,9 @@ def _sentences(text: str) -> list[str]:
 
 
 def _clean(s: str) -> str:
-    s = FILLER.sub("", s)
+    s = L().filler_re.sub("", s)
     s = re.sub(r"\b(\w+)(?:,? \1\b)+", r"\1", s, flags=re.I)        # "I, I, I" → "I"
-    s = LEAD.sub("", s).strip(" ,;:-")
+    s = L().lead.sub("", s).strip(" ,;:-")
     s = re.sub(r"\s+([,?!.])", r"\1", re.sub(r"\s+", " ", s))
     return s[:1].upper() + s[1:] if s else s
 
@@ -51,14 +44,14 @@ def _trim(s: str, mx: int = MAX) -> str | None:
     body = s.rstrip(".?!").strip()
     if len(body) <= mx:
         return body + end
-    if SUBORD.match(body) and ", " in body:  # "While X did 740k, Rare Beauty did 4.2 million" → glavna rečenica
+    if L().subord.match(body) and ", " in body:  # "While X did 740k, Rare Beauty did 4.2 million" → glavna rečenica
         main = body.split(", ", 1)[1].strip()
         if len(main.split()) >= MIN_WORDS:
             t = _trim(main[:1].upper() + main[1:] + end, mx)
             if t:
                 return t
     low = body.lower()
-    for sep in SPLIT_AT:
+    for sep in L().split_at:
         k = low.find(sep)
         if 0 < k <= mx and len(body[:k].split()) >= MIN_WORDS + 1:
             return body[:k].rstrip(" ,;:")
@@ -66,7 +59,8 @@ def _trim(s: str, mx: int = MAX) -> str | None:
     while n < len(words) and len(" ".join(words[:n + 1])) <= mx:
         n += 1
     cut = next((k for k in range(n, MIN_WORDS - 1, -1)
-                if k < len(words) and words[k].lower().strip(",") in BREAK and words[k - 1].lower().strip(",") not in STOP_END), 0)
+                if k < len(words) and words[k].lower().strip(",") in L().break_before
+                and words[k - 1].lower().strip(",") not in L().stop_end), 0)
     if not cut:
         return None
     return " ".join(words[:cut]).rstrip(" ,;:")
@@ -74,16 +68,16 @@ def _trim(s: str, mx: int = MAX) -> str | None:
 
 def _score(s: str, first: bool) -> float:
     sc = 3.0 if first else 0.0
-    if re.search(r"\d|\$|%|\b(?:one|two|three|four|five|ten|hundred|thousand|million|billion)\b", s, re.I):
+    if L().numbers.search(s):
         sc += 2
     if s.endswith("?"):
         sc += 2
     if re.search(r"(?<!^)(?<![.?!] )\b[A-Z][a-zA-Z0-9]+", s[1:]) and not re.fullmatch(r".*\bI\b.*", s[1:]) or \
             len(re.findall(r"\b[A-Z][a-zA-Z0-9]+", s[1:])) >= 2:
         sc += 1
-    if re.search(r"\byou(?:r|'re)?\b", s, re.I):
+    if L().you.search(s):
         sc += 1
-    sc += min(2, len(STRONG.findall(s)))
+    sc += min(2, len(L().strong.findall(s)))
     n = len(s)
     sc += 1.5 if 18 <= n <= 45 else 0.5 if n <= MAX else 0
     return sc
@@ -91,6 +85,7 @@ def _score(s: str, first: bool) -> float:
 
 def ideas(p: dict, limit: int = 5) -> list[str]:
     """Do `limit` ideja iz transkripta projekta; prva izgovorena rečenica (ako valja) je uvek prva."""
+    _lang.use(p.get("language"))  # Style Menu čita project.json sam (bez Job.load)
     removed = {w for r in p.get("removed") or [] for w in r.get("words") or []}
     words = {w.get("id"): w for w in p.get("words") or [] if isinstance(w, dict)}
     cands: list[tuple[float, int, str]] = []
@@ -112,12 +107,12 @@ def ideas(p: dict, limit: int = 5) -> list[str]:
         for raw in _sentences(text):
             if raw.endswith("...") or not re.search(r"[.?!]$", raw) and raw is _sentences(text)[-1] and len(raw.split()) < 6:
                 continue  # nedovršeno
-            if CTA.search(raw):
+            if L().cta.search(raw):
                 continue
             s = _clean(raw)
             if len(s.split()) < MIN_WORDS or len(s) < 16:
                 continue
-            if SUBORD.match(s) and ", " not in s:
+            if L().subord.match(s) and ", " not in s:
                 continue  # pola rečenice ("While Kylie only did 740k.")
             t = _trim(s, 70 if order == 0 else MAX)  # izgovoreni hook sme do 70 (meter: "a bit long")
             if not t or len(t.split()) < MIN_WORDS:

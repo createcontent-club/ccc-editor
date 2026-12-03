@@ -42,7 +42,8 @@ PINGPONG = (6.0, 3)    # u 6 s najviše 3 promene scene
 # Faza 3 (Dynamic v2, reference B10/E): trajanja i obrt
 S4_MAX = 2.8           # s: scena 4 (pun ekran UI/stranica/grafika) 1 do 2.8 s; duže samo dok se sama kreće (app)
 CARD1_MAX = 3.5        # s: kartica scene 1 0.8 do 3.5 s (CTA polje ostaje do kraja)
-TURN_WORDS = ("but", "however", "yet")
+from . import lang as _lang
+TURN_WORDS = _lang.EN.turn_words  # aktivni jezik: _lang.cur().turn_words (ma, però)
 HOOK_CARD_GAP = 50     # px: razmak dno hooka → vrh kartice ispod hooka (reference 40 do 100)
 # najmanja visina zone po šablonu (CARD_FIT u Dynamic.tsx + 20): kompaktni delovi kita staju i u tesnu zonu ispod hooka
 CARD_NEED = {k: min(CARD_MIN, h + 20) for k, (_, h) in LAYOUT["cardFit"].items()}  # obrt: vizual nestaje, ostaje samo lice 0.8 do 2 s (R08 3.04, R14 11.88)
@@ -361,7 +362,7 @@ def _phase3(p: dict, items: list[dict]) -> list[tuple[str, str]]:
     starts = sorted((pos[it["from"]], n) for n, it in enumerate(items) if it["from"] in pos)
     for k, (wid, t) in enumerate(kw):
         word = t.strip().lower().strip(",.!?…\"'")
-        if word not in TURN_WORDS or (k and not kw[k - 1][1].rstrip().endswith((".", "!", "?", "…"))):
+        if word not in _lang.cur().turn_words or (k and not kw[k - 1][1].rstrip().endswith((".", "!", "?", "…"))):
             continue
         cur = max((n for a, n in starts if a <= k), default=None)
         if cur is None:

@@ -99,6 +99,12 @@ class Job:
         return self.file.exists()
 
     def load(self) -> dict:
+        p = self._load()
+        from . import lang
+        lang.use(p.get("language"))  # jezik govora → liste reči za rez, titlove, hook (lang.py, 3.12.)
+        return p
+
+    def _load(self) -> dict:
         if not self.exists:
             raise SystemExit(f"Nema projekta '{self.name}'. Prvo: ./ccc prepare <video>")
         try:

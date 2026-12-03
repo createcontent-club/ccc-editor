@@ -69,6 +69,8 @@ export type EditProps = {
   layout?: {type: 'split' | 'dynamic'; line: number; cropY?: number; /** horizontalan izvor, Dynamic scena 2 (PLAN §29.11) */ splitVideo?: string} | null;
   /** Split Screen: titlovi kreću tek kad hook nestane (s); 0 = od starta. */
   captionsFrom?: number;
+  /** Jezik govora (engine/ccc/lang.py): oznake šablona na tom jeziku (i18n.ts). */
+  lang?: string;
   /** Split Screen: gornja polovina — stil, akcenat i momenti. */
   top?: TopSpec | DynSpec | null;
 };

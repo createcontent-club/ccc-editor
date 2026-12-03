@@ -59,15 +59,15 @@ def _texts(node) -> list[str]:
 
 def _words(s: str) -> list[str]:
     s = re.sub(r"(?<=\d),(?=\d{3})", "", s)  # "$38,000" i "$38000" su ista cifra
-    return [w for w in re.findall(r"[a-z0-9$%]+", s.lower()) if len(w) > 2 or w[0].isdigit() or w[0] == "$"]
+    return [w for w in re.findall(r"[^\W_]+|[$%]+", s.lower()) if len(w) > 2 or w[0].isdigit() or w[0] == "$"]
 
 
 def _mentions(kept: list[dict], phrases: list[str]) -> set[str]:
     """Sva pominjanja fraza ("glass box", "Kevin") u zadržanom tekstu → id-jevi prve reči svakog pominjanja."""
-    norm = [re.sub(r"[^a-z0-9$]+", "", w["text"].lower()) for w in kept]
+    norm = [re.sub(r"[^\w$]+|_", "", w["text"].lower()) for w in kept]
     out: set[str] = set()
     for ph in phrases:
-        toks = [re.sub(r"[^a-z0-9$]+", "", x) for x in str(ph).lower().split()]
+        toks = [re.sub(r"[^\w$]+|_", "", x) for x in str(ph).lower().split()]
         toks = [x for x in toks if x]
         if not toks:
             continue
@@ -241,7 +241,8 @@ def story_warnings(job, p: dict, items: list[dict], first: dict | None = None) -
     early_txt = " ".join(re.sub(r"[^a-z]+", "", w["text"].lower()) for w in early)
     sides = [e for e in seen if e.get("type") in ("person", "character", "brand", "product") and not e.get("_subject")]
     if len(sides) >= 2 and first["kind"] != "faceoff":
-        vs = " (rečeno je i \"vs\")" if re.search(r"\b(vs|versus)\b", early_txt) else ""
+        from .lang import cur as _cur
+        vs = " (rečeno je i \"vs\")" if _cur().versus.search(early_txt) else ""
         out.append(f"hook (moment 1, {first['kind']}): prva tvrdnja poredi dve strane ({', '.join(repr(e.get('name')) for e in sides[:2])}){vs} — "
                    "obe moraju biti u kadru ISTOVREMENO od prvog frejma, pa se animira ono o čemu se priča "
                    "(`faceoff`, principles.md 31); hook traje do kraja prve tvrdnje kao jedan moment (32)")
@@ -402,15 +403,17 @@ def story_warnings(job, p: dict, items: list[dict], first: dict | None = None) -
                        f"SVAKI korak kroz ceo video (nedostaju koraci {', '.join(miss)})")
     # (d) CTA "comment <reč>" → nativni Instagram komentar sa ključnom reči, krupno (comment + typing);
     # i otvoreno pitanje gledaocima ("tell me…", "let me know…", "drop a comment") → nativni komentar (principles.md 53)
-    norm = [re.sub(r"[^a-z]", "", w["text"].lower()) for w in kept]
+    from . import lang as _lang
+    L = _lang.cur()
+    norm = [re.sub(r"[^\w]|[\d_]", "", w["text"].lower()) for w in kept]
     for j, w in enumerate(kept):
-        if norm[j] == "comment":
+        if norm[j] in L.comment_words:
             i = in_item(w["id"])
             if i is not None and items[i]["kind"] != "comment":
                 out.append(f"moment {i + 1} ({items[i]['kind']}): CTA 'comment …' na {t_of[w['id']]:.1f}s — prikaži nativni "
                            "Instagram komentar sa ključnom reči (kind comment, platform instagram, typing: true)")
             break
-    asks = (("tell", "me"), ("let", "me", "know"), ("drop", "a"), ("comment", "below"), ("in", "the", "comments"))
+    asks = L.asks
     for j, w in enumerate(kept):
         if any(tuple(norm[j:j + len(a)]) == a for a in asks) and t_of[w["id"]] > (items[-1]["end"] - 8.0):
             i = in_item(w["id"])

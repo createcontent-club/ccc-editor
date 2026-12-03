@@ -50,7 +50,8 @@ def text_warnings(p: dict, text: str) -> list[str]:
     """Hook i ono što se govori (PLAN §29.33, §29.35): (1) hook doslovno ponavlja prvu rečenicu → isti tekst dvaput na
     ekranu (hook + titl ispod); (2) nijedna sadržajna reč hooka se ne čuje u videu → hook verovatno ne pripada videu."""
     import difflib
-    norm = lambda x: re.findall(r"[a-z0-9']+", str(x).lower())  # noqa: E731
+    from .lang import words_of as norm, pack
+    STOP = pack(p.get("language")).hook_stop  # noqa: N806  (reči bez sadržaja na jeziku videa)
     hw = norm(text.replace("|", " "))
     if not hw or not p.get("words"):
         return []
@@ -67,7 +68,9 @@ def text_warnings(p: dict, text: str) -> list[str]:
                    "napiši hook drugim rečima (obećanje, rezultat, pitanje)")
     spoken = set(norm(" ".join(w["text"] for w in kept)))
     content = [x for x in hw if x not in STOP and len(x) > 2]
-    if content and not any(x in spoken or x.rstrip("s") in spoken or x + "s" in spoken for x in content):
+    stems = {w[:-1] for w in spoken if len(w) > 4} if p.get("language", "en") != "en" else set()  # errore/errori
+    if content and not any(x in spoken or x.rstrip("s") in spoken or x + "s" in spoken
+                           or (len(x) > 4 and x[:-1] in stems) for x in content):
         out.append("nijedna reč hook-a se ne čuje u videu: proveri da hook odgovara temi snimka (klijent je mogao da ostavi primer)")
     return out
 
@@ -149,10 +152,13 @@ def box_widths(hook: dict) -> list[float]:
 
 
 def sentence_case(text: str) -> str:
-    """Hook uvek počinje velikim slovom (ostatak ostaje kako ga je klijent napisao)."""
+    """Hook uvek počinje velikim slovom (ostatak ostaje kako ga je klijent napisao). Hook koji počinje brojem ili
+    iznosom ostaje kako je ("3 errori…", "$10k in…"), ranije je postajao "3 Errori" (it-synth 3.12.)."""
     for i, ch in enumerate(text):
         if ch.isalpha():
             return text[:i] + ch.upper() + text[i + 1:]
+        if ch.isdigit() or ch in "$€£%#":
+            return text
     return text
 
 

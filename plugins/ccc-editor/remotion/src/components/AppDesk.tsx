@@ -1,4 +1,5 @@
 import {Img, staticFile} from 'remotion';
+import {t as tr} from '../i18n';
 import * as Ph from '@phosphor-icons/react';
 import {W, H, PW, PH, Pal, Rect, St, Skin, ease, T, txt, RED, rgba, ui, abs, POP, Caret, arrivals, slotY, countAt} from './appCore';
 import {AppIcon, GmailMark} from './appIcons';
@@ -84,17 +85,17 @@ const gmail: Skin = {
           <span style={{...ui(400, 26, p.mut), marginRight: 30}}>Gmail</span>
         </div>
         <div style={{...abs(a.search), borderRadius: 23, background: p.bubble, display: 'flex', alignItems: 'center', gap: 14, paddingLeft: 18}}>
-          <Ph.MagnifyingGlass size={22} color={p.mut} /><span style={ui(400, 19, p.mut)}>Search mail</span>
+          <Ph.MagnifyingGlass size={22} color={p.mut} /><span style={ui(400, 19, p.mut)}>{tr('Search mail')}</span>
         </div>
         <div style={{...abs(a.compose), borderRadius: 18, background: st.dark ? '#004A77' : '#C2E7FF', display: 'flex', alignItems: 'center', gap: 12, paddingLeft: 20,
           boxShadow: '0 1px 3px rgba(0,0,0,0.12)'}}>
-          <Ph.PencilSimple size={24} color={p.ink} /><span style={ui(600, 20, p.ink)}>Compose</span>
+          <Ph.PencilSimple size={24} color={p.ink} /><span style={ui(600, 20, p.ink)}>{tr('Compose')}</span>
         </div>
         {([['Inbox', Ph.Tray], ['Starred', Ph.Star], ['Snoozed', Ph.Clock], ['Sent', Ph.PaperPlaneRight], ['Drafts', Ph.File]] as any[]).map(([s, I], i) => (
           <div key={s} style={{position: 'absolute', left: 8, top: 188 + i * 42, width: 184, height: 40, borderRadius: 20, background: i === 0 ? (st.dark ? '#004A77' : '#D3E3FD') : undefined,
             display: 'flex', alignItems: 'center', gap: 14, paddingLeft: 16, boxSizing: 'border-box'}}>
             <I size={22} weight={i === 0 ? 'fill' : 'regular'} color={p.ink} />
-            <span style={{...ui(i === 0 ? 700 : 500, 18, p.ink), flex: 1}}>{s}</span>
+            <span style={{...ui(i === 0 ? 700 : 500, 18, p.ink), flex: 1}}>{tr(s)}</span>
             {i === 0 && inboxN > 0 ? <span style={{...ui(700, 16, p.ink), marginRight: 14}}>{inboxN.toLocaleString('en-US')}</span> : null}
           </div>
         ))}
@@ -108,9 +109,9 @@ const gmail: Skin = {
           {/* komponenta (split): bočna traka se ne vidi, pa broj sandučeta ide u zaglavlje liste */}
           {st.comp && inboxN > 0 ? (
             <span style={{display: 'flex', alignItems: 'center', gap: 10, marginLeft: 6}}>
-              <span style={ui(700, 20 * fz, p.ink)}>Inbox</span>
+              <span style={ui(700, 20 * fz, p.ink)}>{tr('Inbox')}</span>
               <span style={{padding: '3px 12px', borderRadius: 12, background: '#D3E3FD', ...ui(700, 18 * fz, '#0B57D0'), fontVariantNumeric: 'tabular-nums'}}>
-                {inboxN.toLocaleString('en-US')} unread</span>
+                {inboxN.toLocaleString('en-US')} {tr('unread')}</span>
             </span>
           ) : null}
         </div>
@@ -131,7 +132,7 @@ const gmail: Skin = {
                 {txt(e.label) ? <span style={{padding: '2px 8px', borderRadius: 6, marginRight: 8, background: rgba(st.acc, 0.22), ...ui(700, 14 * fz, p.ink)}}>{txt(e.label)}</span> : null}
                 <span style={{fontWeight: unread ? 700 : 500, color: bad ? RED : p.ink}}>{txt(e.subject)}</span>{txt(e.snippet) ? ` - ${txt(e.snippet)}` : ''}
               </span>
-              <span style={{...ui(unread ? 700 : 500, 15 * fz, p.ink), width: 66 * fz, textAlign: 'right', marginRight: 16}}>{txt(e.time) || (x.T >= 0 ? 'now' : '9:12 AM')}</span>
+              <span style={{...ui(unread ? 700 : 500, 15 * fz, p.ink), width: 66 * fz, textAlign: 'right', marginRight: 16}}>{txt(e.time) || tr(x.T >= 0 ? 'now' : '9:12 AM')}</span>
             </div>
           );
         })}
@@ -139,20 +140,20 @@ const gmail: Skin = {
         {ck > 0 ? (
           <div style={{...abs(DRAFT), borderRadius: '14px 14px 0 0', background: p.card, boxShadow: '0 12px 40px rgba(0,0,0,0.28)', overflow: 'hidden', zIndex: 10,
             opacity: Math.min(1, ck * 1.4), transform: `translateY(${(1 - ck) * 120}px)`}}>
-            <div style={{height: 46, background: p.bubble, display: 'flex', alignItems: 'center', paddingLeft: 18, ...ui(600, 18, p.ink)}}>{txt(d.compose?.title) || 'New Message'}</div>
+            <div style={{height: 46, background: p.bubble, display: 'flex', alignItems: 'center', paddingLeft: 18, ...ui(600, 18, p.ink)}}>{txt(d.compose?.title) || tr('New Message')}</div>
             <div style={{height: 44, borderBottom: `1px solid ${p.line}`, display: 'flex', alignItems: 'center', gap: 10, padding: '0 18px', ...ui(400, 18, p.mut)}}>
               To <span style={{color: p.ink}}>{txt(d.compose?.to)}</span></div>
             <div style={{height: 44, borderBottom: `1px solid ${p.line}`, display: 'flex', alignItems: 'center', padding: '0 18px', ...ui(500, 18, txt(d.compose?.subject) ? p.ink : p.mut)}}>
-              {txt(d.compose?.subject) || 'Subject'}</div>
+              {txt(d.compose?.subject) || tr('Subject')}</div>
             <div style={{position: 'absolute', left: 18, right: 18, top: 150, ...ui(400, 20, p.ink, 1.45)}}>{st.typed}<Caret st={st} size={20} color={p.ink} /></div>
             <div style={{position: 'absolute', left: 18, bottom: 16, height: 42, padding: '0 26px', borderRadius: 21, background: '#0B57D0', display: 'flex', alignItems: 'center',
-              ...ui(600, 18, '#fff')}}>Send</div>
+              ...ui(600, 18, '#fff')}}>{tr('Send')}</div>
           </div>
         ) : null}
         {toast > 0 ? (
           <div style={{...abs(a.toast), borderRadius: 8, background: '#323232', display: 'flex', alignItems: 'center', gap: 16, paddingLeft: 20, zIndex: 12,
             opacity: toast, transform: `translateY(${(1 - toast) * 20}px)`, ...ui(500, 18, '#fff')}}>
-            Message sent<span style={{color: '#A8C7FA', fontWeight: 600}}>Undo</span></div>
+            {tr('Message sent')}<span style={{color: '#A8C7FA', fontWeight: 600}}>{tr('Undo')}</span></div>
         ) : null}
       </>
     );
@@ -252,11 +253,11 @@ const autoSkin = (style: Style): Skin => ({
           {style === 'n8n' ? <span style={{...ui(800, 22, '#EA4B71'), letterSpacing: '-0.03em'}}>n8n</span>
             : style === 'zapier' ? <span style={{...ui(800, 22, '#FF4F00'), letterSpacing: '-0.03em'}}>_zapier</span>
               : <span style={{...ui(800, 22, '#6D00CC'), letterSpacing: '-0.02em'}}>make</span>}
-          <span style={ui(600, 20, p.ink)}>{txt(d.title) || 'Lead follow-up'}</span>
+          <span style={ui(600, 20, p.ink)}>{txt(d.title) || tr('Lead follow-up')}</span>
         </div>
         <div style={{position: 'absolute', right: 22, top: 56, display: 'flex', alignItems: 'center', gap: 10, ...ui(600, 17, p.mut)}}>
-          {d.run && t >= runT ? (badAt >= 0 && t >= reachT(badAt) ? <span style={{color: RED}}>Error</span> : t >= reachT(nodes.length - 1) + 0.3
-            ? <span style={{color: GREEN}}>Success</span> : <span>Running…</span>) : <span>{style === 'zapier' ? 'Published' : 'Active'}</span>}
+          {d.run && t >= runT ? (badAt >= 0 && t >= reachT(badAt) ? <span style={{color: RED}}>{tr('Error')}</span> : t >= reachT(nodes.length - 1) + 0.3
+            ? <span style={{color: GREEN}}>{tr('Success')}</span> : <span>{tr('Running…')}</span>) : <span>{style === 'zapier' ? 'Published' : 'Active'}</span>}
           <div style={{width: 46, height: 26, borderRadius: 13, background: GREEN, position: 'relative'}}>
             <div style={{position: 'absolute', right: 3, top: 3, width: 20, height: 20, borderRadius: 10, background: '#fff'}} /></div>
         </div>

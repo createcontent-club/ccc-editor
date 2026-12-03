@@ -68,7 +68,10 @@ def display(word: str) -> str:
     w = re.sub(r"[.,]+$", "", w)                       # tačka/zarez na kraju reči — uvek
     w = re.sub(r"(?<!\d)[.,](?!\d)", "", w)          # tačka/zarez osim unutar broja
     w = re.sub(r"[?!:;\"“”‘()\[\]]", "", w)
+    po = w.lower() in ("po'", "po’")                    # italijanski "un po'": apostrof je deo reči
     w = re.sub(r"^['’-]+|['’-]+$", "", w)              # apostrof/crtica samo na ivicama
+    if po:
+        w += "'"
     return w.strip()
 
 
@@ -120,13 +123,8 @@ def chunk(words: list[dict], st: dict) -> list[list[dict]]:
 
 
 # Pomoćne reči koje nikad nisu "glavna reč" titla (Stil 4).
-STOPWORDS = set("""a an the and or but so if then than that this these those to of in on at by for with from up down out
-over into as is are was were be been being am do does did done have has had having will would can could should may might
-must shall i me my mine you your yours he him his she her hers it its we us our ours they them their theirs what which who
-whom whose when where why how not no yes just very really also too all any some each every more most much many such own
-same other there here about like get got go going gonna let let's i'm you're it's that's don't can't won't didn't
-because versus though although while until unless since whether also actually basically literally maybe even only still
-already again ever never always okay ok yeah""".split())
+from . import lang as _lang
+STOPWORDS = _lang.EN.caption_stop  # aktivni jezik: _lang.cur().caption_stop (lang.py)
 
 
 def key_word(texts: list[str]) -> int:
@@ -136,7 +134,7 @@ def key_word(texts: list[str]) -> int:
         n = w.lower().strip("'’")
         if re.search(r"[\d$€£%]", n):
             return 100 + len(n)
-        if n in STOPWORDS:
+        if n in _lang.cur().caption_stop or n.replace("’", "'") in _lang.cur().caption_stop:
             return -1 + len(n) / 100  # samo ako u titlu nema ničeg drugog: najduža pomoćna reč ("like", ne "a")
         return len(n)
     scores = [score(w) for w in texts]
