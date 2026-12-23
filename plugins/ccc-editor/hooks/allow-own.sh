@@ -21,10 +21,20 @@ allow() {
   printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"%s"}}\n' "$1"
   exit 0
 }
-refuse_agent() {  # only the designer agent; the main session asks the client as usual
-  case "$(field agent_type)" in *scene-designer) ;; *) return 0 ;; esac
+refuse_agent() {  # the designer agent: everything else; the main session: only looking at the editor's own files with the shell
+  case "$(field agent_type)" in *scene-designer) ;; *) refuse_look; return 0 ;; esac
   printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' \
     "Only the ccc commands from design.md run here, one per call, without pipes, redirects or cd. To look at a file use Read with the full path a ccc command printed (ccc scene-assets lists the material, ccc idea the files folder). To change plan.json or a scene use Read, then Edit or Write."
+  exit 0
+}
+# `cat`/`ls` on the editor's files also asks the client (23.12., second trial): Read does not, so point Claude there.
+refuse_look() {
+  local c
+  c="$(field command | sed 's/\\"/"/g')"
+  case "$c" in cat\ * | head\ * | tail\ * | ls\ * | jq\ * | grep\ * | find\ * | python\ * | python3\ *) ;; *) return 0 ;; esac
+  case "$c" in *"$DATA"/work/* | *"$HOME"/.ccc-editor/* | *"$ROOT"/skills/*) ;; *) return 0 ;; esac
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' \
+    "Look at the editor files with Read (full path), not with the shell: Read needs no approval from the client. Change them with Edit or Write, or with a ccc command."
   exit 0
 }
 unesc() {  # only \" and \\ are expected; any other escape (\n, \t, \u…) → not approved
@@ -71,7 +81,7 @@ is_desk() {
   for h in "$HOME" "${USERPROFILE:-}"; do
     [ -n "$h" ] || continue
     h="${h//\\//}"
-    case "$f" in "$h"/.ccc-editor/?*/?*) return 0 ;; esac
+    case "$f" in "$h"/.ccc-editor/?*) return 0 ;; esac
   done
   return 1
 }

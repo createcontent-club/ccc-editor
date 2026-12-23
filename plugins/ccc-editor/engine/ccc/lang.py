@@ -120,7 +120,9 @@ EN = Pack(
     you=re.compile(r"\byou(?:r|'re)?\b", re.I),
     subord=re.compile(r"^(?:while|if|when|because|although|though|since|as|after|before|unless|whereas|once)\b", re.I),
     stop_end=_set("""a an the and or but to of in on at for with your my is are was that this it so because from by as if
-        into can will you i we they its it's their our be has have than then about"""),
+        into can will you i we they its it's their our be has have than then about going gonna who which what when
+        just also not actually sure
+        two three four five six seven eight nine ten led"""),
     break_before=_set("""in on at for with that which who from by into while when because right and but so or like than to
         after before without until where if"""),
     split_at=(", because ", " because ", ", but ", " but ", ", and ", ", so ", ", which ", " which ", "; ", ": ", ", "),

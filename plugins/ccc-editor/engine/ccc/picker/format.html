@@ -562,10 +562,10 @@ function restore() {
   const l = CFG.last;
   if (l) {
     const has = (list, v) => v != null && (list || []).includes(v);
-    if (has(EL.hook?.styles, l.hook_style)) { S.hookStyle = l.hook_style; S.hookTouched = true; }
+    if (has(EL.hook?.styles, l.hook_style)) { S.hookStyle = l.hook_style; S.hookTouched = l.hook_style !== STYLE_TEXT[l.visual_style]; }  // preporučen par iz prošlog videa i dalje prati stil
     if (has(EL.hook?.positions, l.hook_position)) S.position = l.hook_position;
     if (has(EL.hook?.durations, l.hook_duration)) S.duration = l.hook_duration;
-    if (has(EL.captions?.styles, l.caption_style)) { S.captionStyle = l.caption_style; S.capTouched = true; }
+    if (has(EL.captions?.styles, l.caption_style)) { S.captionStyle = l.caption_style; S.capTouched = l.caption_style !== STYLE_TEXT[l.visual_style]; }
     if (has(EL.font?.choices, l.font)) S.font = l.font;
     if (has(EL.camera?.modes, l.camera)) S.camera = l.camera;
     if (has(EL.pacing?.modes, l.pacing)) S.pacing = l.pacing;

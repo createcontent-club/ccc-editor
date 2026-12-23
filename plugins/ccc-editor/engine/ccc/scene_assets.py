@@ -483,9 +483,15 @@ def main(argv: list[str]) -> None:
             print(f"      rezovi u klipu (s): {' '.join(map(str, cs)) if cs else 'nema, jedan kadar'}")
         for text, boxes in x.get("marks") or []:
             print(f"      \"{text}\" → {' '.join(str(b) for b in boxes)}")
+    # Pune putanje (proba klijenta 23.12.: list ima umanjene sličice, pa je dizajner 5 do 11 puta pogađao gde je slika)
+    pics = [x["file"] for x in fl if x["kind"] != "video" and (d / x["file"]).exists()]
+    if pics:
+        print("cele slike (otvori ih sa Read; u sceni pišeš samo ime fajla):")
+        for x in pics:
+            print(f"  {d / x}")
     f = sheet(job, d, fl)
     if f:
-        print(f"pogledaj: {f}")
+        print(f"pogledaj prvo, sve na jednom listu: {f}")
     for f in clip_sheets(job, d, fl):
         print(f"klip po sekundama: {f}")
 

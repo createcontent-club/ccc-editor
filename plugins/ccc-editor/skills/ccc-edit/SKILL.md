@@ -130,7 +130,7 @@ If the client already named a format ("edit this as Basic"), open its dashboard 
 
 Tell the client: *"A page just opened in your browser. Pick a format, then your style, and click **Start editing**. I'm preparing your video meanwhile."*
 
-When `picker` ends with exit code 0, the choices (including `format`) are in `${CLAUDE_PLUGIN_DATA}/work/<name>/choices.json`. Now read `formats/<format>.md`.
+When `picker` ends with exit code 0, the choices (including `format`) are in its last line and in `${CLAUDE_PLUGIN_DATA}/work/<name>/choices.json` (open it with Read; `cat` or `ls` on the editor's files makes the client click "Allow"). Now read `formats/<format>.md`.
 
 **When `prepare` stops** (its first line says why), tell the client in plain words and stop, never retry blindly:
 

@@ -22,6 +22,12 @@ _E = _lang.EN
 LEAD, FILLER, CTA, STRONG, STOP_END, SUBORD = _E.lead, _E.filler_re, _E.cta, _E.strong, _E.stop_end, _E.subord
 BREAK, SPLIT_AT = _E.break_before, _E.split_at
 L = _lang.cur
+# Nabrajanje i rečenice koje bez prethodne ne znače ništa nisu hook (proba klijenta 23.12.: "Number one is Spotlight Stories").
+ENUM = re.compile(r"^(?:(?:number|numero|step|tip|passo)\s+(?:one|two|three|four|five|six|seven|eight|nine|ten|uno|due|tre|"
+                  r"quattro|cinque|sei|\d+)\b|(?:the\s+)?(?:first|second|third|fourth|fifth|last|next)(?:\s+(?:one|thing))?"
+                  r"(?:\s+is\b|,|\s+one\b))", re.I)
+DANGLING = re.compile(r"^(?:this|that|these|those|they|them|he|she|questo|questa|questi|queste)\b", re.I)
+HERE_ARE = re.compile(r"^here\s+are\s+(?=(?:the|my|\d|two|three|four|five|six|seven|eight|nine|ten)\b)", re.I)
 
 
 def _sentences(text: str) -> list[str]:
@@ -34,6 +40,7 @@ def _clean(s: str) -> str:
     s = L().filler_re.sub("", s)
     s = re.sub(r"\b(\w+)(?:,? \1\b)+", r"\1", s, flags=re.I)        # "I, I, I" → "I"
     s = L().lead.sub("", s).strip(" ,;:-")
+    s = HERE_ARE.sub("", s)  # "Here are the four features that…" → "The four features that…"
     s = re.sub(r"\s+([,?!.])", r"\1", re.sub(r"\s+", " ", s))
     return s[:1].upper() + s[1:] if s else s
 
@@ -53,7 +60,7 @@ def _trim(s: str, mx: int = MAX) -> str | None:
     low = body.lower()
     for sep in L().split_at:
         k = low.find(sep)
-        if 0 < k <= mx and len(body[:k].split()) >= MIN_WORDS + 1:
+        if 0 < k <= mx and len(body[:k].split()) >= MIN_WORDS + 1 and body[:k].lower().split()[-1].strip(",") not in L().stop_end:
             return body[:k].rstrip(" ,;:")
     words, n = body.split(), 0
     while n < len(words) and len(" ".join(words[:n + 1])) <= mx:
@@ -67,7 +74,7 @@ def _trim(s: str, mx: int = MAX) -> str | None:
 
 
 def _score(s: str, first: bool) -> float:
-    sc = 3.0 if first else 0.0
+    sc = (3.0 if first else 0.0) - (2.0 if DANGLING.match(s) else 0.0)
     if L().numbers.search(s):
         sc += 2
     if s.endswith("?"):
@@ -112,6 +119,8 @@ def ideas(p: dict, limit: int = 5) -> list[str]:
             s = _clean(raw)
             if len(s.split()) < MIN_WORDS or len(s) < 16:
                 continue
+            if ENUM.match(s):
+                continue
             if L().subord.match(s) and ", " not in s:
                 continue  # pola rečenice ("While Kylie only did 740k.")
             t = _trim(s, 70 if order == 0 else MAX)  # izgovoreni hook sme do 70 (meter: "a bit long")
@@ -121,7 +130,8 @@ def ideas(p: dict, limit: int = 5) -> list[str]:
             if key in seen:
                 continue
             seen.add(key)
-            cands.append((_score(t, order == 0), order, t))
+            cut = len(t.rstrip("?!")) < len(s.rstrip(".?!").strip())  # presečena rečenica ide iza celih
+            cands.append((_score(t, order == 0) - (2.0 if cut and order else 0.0), order, t))
             order += 1
     if not cands:
         return []
