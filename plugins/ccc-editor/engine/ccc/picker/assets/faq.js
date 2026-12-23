@@ -16,7 +16,7 @@
   .faq-box summary:focus-visible { outline: 3px solid #3D8BFF; outline-offset: 2px; border-radius: 6px; }
   .faq-box details p { margin: 0 0 14px; color: #C9D2E4; }
   .faq-box .x { position: absolute; top: 14px; right: 14px; width: 32px; height: 32px; border-radius: 9px; border: 1px solid rgba(255,255,255,.12);
-    background: transparent; color: #8C95A8; font: 700 16px/1 "InterUI", sans-serif; cursor: pointer; padding: 0; box-shadow: none; }
+    background: transparent; color: #8C95A8; font: 700 16px/1 "InterUI", sans-serif; cursor: pointer; padding: 0; text-align: center; box-shadow: none; }
   .faq-box .x:hover, .faq-box .x:focus-visible { color: #fff; border-color: rgba(0,102,255,.6); outline: none; transform: none; box-shadow: none; }`;
   let open = null;
   const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

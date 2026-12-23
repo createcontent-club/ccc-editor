@@ -230,7 +230,7 @@
      "when": "Write when it should show, in your own words. Example: when I talk about the free audit."
     }
    ],
-   "tip": "Your files stay on your computer. Anything without a file gets our animated visuals."
+   "tip": "Claude looks at your files to place them well. Anything without a file gets our animated visuals."
   },
   "s-web": {
    "title": "What are real visuals?",
@@ -472,11 +472,11 @@
  "faq": [
   {
    "q": "How long does it take?",
-   "a": "Usually 10 to 20 minutes for Basic Edit and 15 to 40 minutes for Visual Explainer and 30 to 65 minutes for Split Screen and Dynamic Edit, because every scene is designed for your video (a long one can take over an hour and a half). Claude tells you in the chat when it's ready."
+   "a": "Usually 10 to 20 minutes for Basic Edit, 15 to 40 minutes for Visual Explainer and 30 to 65 minutes for Split Screen and Dynamic Edit, because every scene is designed for your video (a long one can take over an hour and a half). Claude tells you in the chat when it's ready."
   },
   {
    "q": "Does my video leave my computer?",
-   "a": "No. All editing and rendering happens on your computer. To decide what to cut, Claude reads only the text of what you say. Files you add here stay on your computer too."
+   "a": "Your video file is never uploaded, and all editing and rendering happens on your computer. To edit well, Claude reads the text of what you say and looks at still pictures from the video and the files you add here, as part of your normal Claude chat."
   },
   {
    "q": "Can I change things after I see the video?",

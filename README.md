@@ -149,7 +149,7 @@ You are responsible for what you publish: make sure you're comfortable using thi
 
 ## Privacy
 
-Your video files never leave your computer. All editing and rendering happens locally. To decide what to cut, Claude reads the **text transcript** of what you said, as part of your normal Claude Code conversation. Files you add in the menu stay on your computer too. With **Find real visuals** on, Claude searches the web for the things you mention and downloads their logos, pages and clips.
+Your video file is never uploaded, and all editing and rendering happens on your computer. To edit well, Claude reads the **text** of what you said and looks at **still pictures** from the video and the files you add in the menu, as part of your normal Claude Code conversation. With **Find real visuals** on, Claude searches the web for the things you mention and downloads their logos, pages and clips.
 
 ## Removing the editor
 
