@@ -31,14 +31,18 @@ import os
 
 from .fonts import IDS as FONT_IDS, SETS as FONT_SETS
 
-HOOK_STYLES = ["box", "serif", "color", "stack"]
+HOOK_STYLES = ["box", "serif", "color", "stack", "paper", "noir", "glass", "card"]
+CARD_HOOKS = ["paper", "noir", "glass", "card"]  # hook na kartici (22.12.): radi na liniji podele, pa ga imaju svi formati
+# Par teksta za stil vizuala (CCC 22.12.): kad klijent izabere Visual style a ne izabere tekst
+TEXT_PAIR = {"editorial": ("paper", "paper"), "interface": ("card", "card"), "classic": ("glass", "glass")}
+DEFAULT_STYLE = "editorial"
 HOOK_POSITIONS = ["below", "above"]
-# Koliko hook stoji (Petar 30.11.): "start" = do kraja prve rečenice (~3.4 s, CCC standard), "full" = ceo video.
+# Koliko hook stoji (CCC 30.11.): "start" = do kraja prve rečenice (~3.4 s, CCC standard), "full" = ceo video.
 # Samo Basic: u Split-u titlovi posle hooka stoje na njegovom mestu, u Dynamic-u se scene menjaju.
 HOOK_DURATIONS = ["start", "full"]
 FORMAT_ONLY = {"hook.positions": ["line", "auto"]}  # vrednosti koje Basic ne nudi, ali format sme da zaključa
 DEV = bool(os.environ.get("CCC_DEV"))       # razvoj: "soon" formati se mogu editovati (klijenti ne)
-CAPTION_STYLES = ["clean", "karaoke", "box", "minimal"]
+CAPTION_STYLES = ["clean", "karaoke", "box", "minimal", "paper", "glass", "card"]
 CAMERA_MODES = ["zoom", "static"]
 VISUAL_LAYOUTS = ("split", "dynamic")  # formati sa planom vizuala (visuals.py)
 PACING_MODES = ["fast", "chill"]
@@ -54,13 +58,15 @@ BASIC = {
 # Imena za klijenta (engleski) — za "Set by this format" i izveštaje.
 NAMES = {
     "hook.styles": {"box": "TikTok Box hook", "serif": "Editorial Serif hook", "color": "Color Block hook",
-                    "stack": "Stacked hook"},
+                    "stack": "Stacked hook", "paper": "Paper hook", "noir": "Glass Serif hook",
+                    "glass": "Glass hook", "card": "Card hook"},
     "hook.positions": {"below": "hook below the captions", "above": "hook above your head",
                        "line": "hook on the split line, then captions there",
                        "auto": "hook placed by the opening scene"},
     "hook.durations": {"start": "hook only at the start", "full": "hook stays the whole video"},
     "captions.styles": {"clean": "Clean captions", "karaoke": "Karaoke captions", "box": "Box Fill captions",
-                        "minimal": "Minimal captions"},
+                        "minimal": "Minimal captions", "paper": "Paper captions", "glass": "Glass captions",
+                        "card": "Card captions"},
     "camera.modes": {"zoom": "zoom on jump cuts", "static": "static camera"},
     "font.choices": {k: f"{v['name']} font" for k, v in FONT_SETS.items()},
     "pacing.modes": {"fast": "fast-paced cuts", "chill": "chill pacing"},
@@ -68,7 +74,7 @@ NAMES = {
 
 
 def fmt(id: str, title: str, tagline: str, *, status: str = "soon", from_basic: dict | None = None,
-        own: list[str] | None = None, includes: list[str] | None = None, layout: str = "full", dev: bool = False) -> dict:
+        own: list[str] | None = None, includes: list[str] | None = None, layout: str = "full", dev: bool = False, best: str = "") -> dict:
     """Napravi format: Basic elementi sa pravilima ovog formata + njegovi sopstveni elementi."""
     rules = from_basic or {}
     unknown = set(rules) - set(BASIC)
@@ -92,22 +98,22 @@ def fmt(id: str, title: str, tagline: str, *, status: str = "soon", from_basic: 
             el[k] = v
         elements[name] = el
     return {"id": id, "title": title, "tagline": tagline, "status": status, "elements": elements,
-            "own": own or [], "includes": includes or [], "layout": layout, "dev": dev}
+            "own": own or [], "includes": includes or [], "layout": layout, "dev": dev, "best": best}
 
 
 # ------------------------------------------------------------------ registar (redosled = redosled u meniju)
 FORMATS: list[dict] = [
     fmt("basic", "Basic Edit",
-        "Your talking-head video, edited the CCC way: tight cuts, a scroll-stopping hook, captions and clean audio.",
-        status="ready",
+        "Just you, edited the CCC way: tight cuts, a hook, captions and clean audio.",
+        status="ready", best="stories, opinions, tips",
         includes=["Tight cuts", "Text hook", "Captions", "Camera zoom", "Clean audio"]),
     # Split Screen: 50/50 — sadržaj gore, govornik dole; hook prvih ~3 s na liniji podele,
     # pa na istom mestu titlovi (bez hooka titlovi od starta); kamera uvek statična; Editorial Serif hook samo u Basic-u
-    # (ne uklapa se na liniju podele, Petar 15.11.); ostalo kao Basic.
+    # (ne uklapa se na liniju podele, CCC 15.11.); ostalo kao Basic.
     fmt("split-screen", "Split Screen",
-        "You below, what you're talking about above: animated visuals, real logos and headlines, or your own screenshots.",
-        status="ready",
-        from_basic={"hook": {"styles": ["box", "color", "stack"], "positions": ["line"], "durations": ["start"]},
+        "You below, what you talk about above: designed visuals, real logos and your screenshots.",
+        status="ready", best="apps, news, tutorials",
+        from_basic={"hook": {"styles": ["box", "color", "stack", *CARD_HOOKS], "positions": ["line"], "durations": ["start"]},
                     "camera": {"modes": ["static"]}},
         own=["50/50 split: visuals on top, you below", "top half filled automatically (or with your files)"],
         includes=["50/50 split", "Animated visuals", "Real logos & headlines", "Your screenshots", "Captions"],
@@ -116,11 +122,12 @@ FORMATS: list[dict] = [
     # Hook prati otvaranje (scena 1 → ispod titla, scena 2 → na liniji), pa ga klijent ne bira; Serif kao u Split-u
     # (ne staje na liniju). Zum samo u sceni 1. Opcije vizuala kao Split Screen. "soon" dok se gradi (razvoj: CCC_DEV).
     fmt("dynamic", "Dynamic Edit",
-        "Your talking-head video that keeps moving: you on camera, visuals under your captions, split and full-screen scenes.",
-        from_basic={"hook": {"styles": ["box", "color", "stack"], "positions": ["auto"], "durations": ["start"]}},
+        "A video that keeps moving: you on camera, split scenes and full-screen visuals.",
+        best="fast reels, big claims, results",
+        from_basic={"hook": {"styles": ["box", "color", "stack", *CARD_HOOKS], "positions": ["auto"], "durations": ["start"]}},
         own=["three scenes: you + card, split, full screen", "visuals filled automatically (or with your files)"],
         includes=["Scene changes", "Animated visuals", "Real logos & headlines", "Your screenshots", "Captions"],
-        status="ready", layout="dynamic"),  # Petar 27.11.: dostupan klijentima od 0.25.0
+        status="ready", layout="dynamic"),  # CCC 27.11.: dostupan klijentima od 0.25.0
     # Sledeći formati: dok se grade stoje kao "soon" (kartica Coming soon); kad su gotovi → status="ready".
     fmt("tier-list", "Tier List",
         "Rank anything from S to F on screen while you talk. The format people can't help commenting on."),
@@ -149,11 +156,11 @@ def fixed(f: dict) -> list[str]:
 
 
 def menu() -> list[dict]:
-    return [{k: f[k] for k in ("id", "title", "tagline", "status", "includes")} for f in FORMATS if DEV or not f["dev"]]
+    return [{k: f[k] for k in ("id", "title", "tagline", "status", "includes", "best", "layout")} for f in FORMATS if DEV or not f["dev"]]
 
 
-CHOICE_KEYS = ("format", "hook_text", "hook_style", "hook_position", "hook_duration", "caption_style", "font", "color", "camera",
-               "pacing", "top_style", "web", "links", "assets", "sfx")
+CHOICE_KEYS = ("format", "hook_text", "hook_key", "hook_style", "hook_position", "hook_duration", "caption_style", "font", "color", "camera",
+               "pacing", "visual_style", "visual_motion", "top_style", "web", "links", "assets", "sfx")
 
 
 def carry_over(cur: dict, new_format: str) -> dict:
@@ -174,13 +181,13 @@ def carry_over(cur: dict, new_format: str) -> dict:
         if k in allowed:
             if v in allowed[k]:
                 out[k] = v
-        elif k in ("top_style", "web", "links", "assets"):
+        elif k in ("visual_style", "visual_motion", "top_style", "web", "links", "assets"):
             if f.get("layout") in VISUAL_LAYOUTS:
                 out[k] = v
         elif k == "sfx":
             if f.get("layout") == "dynamic":
                 out[k] = v
-        elif k == "hook_text" and el.get("hook") or k == "color":
+        elif k in ("hook_text", "hook_key") and el.get("hook") or k == "color":
             out[k] = v
     return out
 
@@ -204,6 +211,9 @@ def validate(d: dict) -> dict:
             raise ValueError(f"That option isn't available in {title}.")
         return value
 
+    pair = TEXT_PAIR.get(str(d.get("visual_style") or "").lower(), TEXT_PAIR[DEFAULT_STYLE]) if f.get("layout") in VISUAL_LAYOUTS else None
+    if pair:  # stil vizuala nosi svoj par teksta; klijentov izbor uvek ima prednost
+        d = {**d, "hook_style": d.get("hook_style") or pair[0], "caption_style": d.get("caption_style") or pair[1]}
     hook = el.get("hook")
     text = (d.get("hook_text") or "").strip() if hook else ""
     hook_style = pos = dur = None
@@ -234,9 +244,9 @@ def validate(d: dict) -> dict:
 
     top_style, split_extra = None, {}
     if f.get("layout") in VISUAL_LAYOUTS:  # Split Screen / Dynamic: stil vizuala, pravi vizuali, linkovi
-        top_style = d.get("top_style") or "dark"
+        top_style = d.get("top_style") or "light"
         if top_style not in ("dark", "light"):
-            raise ValueError("Top half style must be Dark or Light.")
+            raise ValueError("Visuals must be Light or Dark.")
         # Pravi vizuali sa interneta (podrazumevano uključeno) + linkovi koje je klijent naveo (nivo 1 hijerarhije).
         w = d.get("web", True)
         web = not (w is False or str(w).strip().lower() in ("off", "no", "false", "0"))
@@ -249,7 +259,15 @@ def validate(d: dict) -> dict:
         bad = [u for u in links if not re.match(r"^https?://[^\s.]+\.\S+$", u, re.I)]
         if bad:
             raise ValueError(f"That's not a full link: {bad[0][:60]} — paste the full link (copy it from the address bar)")
-        split_extra = {"top_style": top_style, "web": web, "links": links[:20]}
+        # Stil vizuala koje Claude crta za ovaj video (ideas.py). „Surprise me” (auto) je izbačen 22.12. (CCC: random);
+        # izbor bez stila ili stari "auto" ne staje, nego dobija Editorial
+        vs, vm = str(d.get("visual_style") or "").lower(), str(d.get("visual_motion") or "punchy").lower()
+        vs = DEFAULT_STYLE if vs in ("", "auto") else vs
+        if vs not in TEXT_PAIR:
+            raise ValueError("Visual style must be Editorial, Interface or Classic.")
+        if vm not in ("calm", "punchy"):
+            raise ValueError("Motion must be Calm or Punchy.")
+        split_extra = {"visual_style": vs, "visual_motion": vm, "top_style": top_style, "web": web, "links": links[:20]}
     if f.get("layout") == "dynamic":
         # Zvučni efekti (PLAN §29.2): podrazumevano uključeni; klijent može da ih isključi u Style Menu-ju
         sv = d.get("sfx", "on")
@@ -264,4 +282,4 @@ def validate(d: dict) -> dict:
     return {"format": f["id"], "hook_text": text, "hook_style": hook_style, "hook_position": pos or "below",
             "hook_duration": dur or "start",
             "caption_style": cap, "font": font, "color": color, "camera": camera,
-            "pacing": pacing, **split_extra}
+            "pacing": pacing, **({"hook_key": str(d["hook_key"]).strip()[:80]} if text and d.get("hook_key") else {}), **split_extra}

@@ -137,7 +137,7 @@ if (!o.svg) {
 }
 
 let rect = null;
-// Nalaženje fraze (recenzija test-video-petar v1, principles.md 51): ranije je uzimao element sa NAJKRAĆIM tekstom koji
+// Nalaženje fraze (recenzija test v1, principles.md 51): ranije je uzimao element sa NAJKRAĆIM tekstom koji
 // sadrži frazu — na androidheadlines.com to je bio lepljivi naslov u zaglavlju (1 red, 1490×73) koji CLEAN posle ukloni,
 // pa je kamera ostala na celoj tamnoj stranici, a pravi naslov (h1, 3 reda) nije istaknut. Sada: samo vidljivi elementi
 // u toku stranice (bez fixed/sticky pretka), prednost naslovima (h1–h3) i krupnijem fontu, a pravougaonik se meri
@@ -228,7 +228,7 @@ if (rect) {  // izmeri ponovo posle čišćenja: uklonjen sloj/zaglavlje pomera 
   const again = await js(MEASURE);
   if (again && again.w) rect = again;
 }
-// Oznake se mere POSLE poslednjeg čišćenja (ai-actor-0-r2: uklonjen sloj je pomerio stranicu, pa je marker "200 million
+// Oznake se mere POSLE poslednjeg čišćenja (test-r2: uklonjen sloj je pomerio stranicu, pa je marker "200 million
 // views" pao na "been removed" red iznad).
 // Oznake (`marks`): tačan pravougaonik svake izgovorene fraze (ime, cifra) — za isticanje markerom na reč.
 let marks = [];
@@ -239,7 +239,7 @@ if (o.marks && o.marks.length && !o.svg) {
     const main = window.__cccFound || null;  // element nađen sa --find/--selector
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const all = []; while (walker.nextNode()) all.push(walker.currentNode);
-    // Rečenica oko oznake (Petar 24.11., humanoid-dyn 00:21, principles.md 96): redovi od prvog do poslednjeg reda
+    // Rečenica oko oznake (CCC 24.11., test 00:21, principles.md 96): redovi od prvog do poslednjeg reda
     // rečenice, preko cele širine kolone pasusa — taj deo ostaje pun, ostatak stranice izbledi na ~20 %.
     const sentence = (node, idx, len) => {
       let blk = node.parentElement;
@@ -263,7 +263,7 @@ if (o.marks && o.marks.length && !o.svg) {
       }
       if (!rows.length) return null;
       rows.sort((p, q) => p.y - q.y);
-      // duga rečenica (> 4 reda, ramp-dyn 24.11.: 9 redova) bi u stilu čitanja bila sitna: samo redovi sa oznakom ± 1 red
+      // duga rečenica (> 4 reda, test 24.11.: 9 redova) bi u stilu čitanja bila sitna: samo redovi sa oznakom ± 1 red
       if (rows.length > 4) {
         const mr = document.createRange(); mr.setStart(...at(g0)); mr.setEnd(...at(g1));
         const mb = mr.getBoundingClientRect();

@@ -1,8 +1,8 @@
 """Kritičar pre izvoza (PLAN §29): Claude pregleda svaki vizuelni moment po rubrici pre nego što video ide dalje.
 
-Build (Split/Dynamic) pravi `work/<ime>/review/critic.md`: za svaki moment šta se govori, šta je gore i zašto, nalazi
+Build pravi `work/<ime>/review/critic.md`: za svaki moment šta se govori, šta je gore i zašto, nalazi
 geometrijske provere u tom momentu i (u razvoju) šta je korisnik ranije rekao o istoj vrsti scene. Claude gleda list
-kadrova (review/sheet.jpg) i za SVAKI moment odgovara na rubriku; `ccc critic <ime> --save <json>` upisuje odgovore.
+kadrova (review/page-N.jpg, motion-N.jpg) i za SVAKI moment odgovara na rubriku; `ccc critic <ime> --save <json>` upisuje odgovore.
 `ccc export` ne prolazi bez kritike za ovaj render (kao i bez pregleda).
 """
 from __future__ import annotations
@@ -10,20 +10,34 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from .motion import lines as motion_lines
 from .project import ROOT
 
 # Rubrika: iz svih ocena storyboard-a (history/feedback.jsonl, 22.11.: ~80 komentara "popravi/ponovo" u 4 grupe)
 RUBRIC = [
     ("smisao", "Da li vizual pokazuje TAČNO ono što se govori, konkretno (pravi UI, pravi materijal, rečenica umesto "
-               "stranice), a ne ikonicu ili šablon sa tekstom? (principles.md 57, 64, 69)"),
+               "stranice), a ne ikonicu ili šablon sa tekstom? U klipu sa strane nema TUĐEG upisanog teksta ili titla (drugi deo klipa, "
+               "ili fotografija umesto njega)? (principles.md 57, 64, 69)"),
     ("celo", "Da li je sve celo: nijedan element, slika, tekst, glow ili senka isečeni, ništa ne viri sa ivice? UI na okolini "
              "svoje boje bez okvira kartice (bez zaobljenja, senke, ivica)? (66, 71)"),
-    ("sredina", "Da li je vizual centriran, sa jednakim praznim prostorom levo/desno (i gore/dole u punom ekranu)? (56)"),
-    ("razmaci", "Da li su razmaci mali i grupa kompaktna (element ↔ titl ~40 px, ništa daleko od titla)? (65)"),
-    ("safe", "Da li je sve čitljivo van gornje IG trake (y < 240) i desnih dugmadi? (60)"),
+    ("sredina", "Da li je vizual centriran, sa jednakim praznim prostorom levo/desno (i gore/dole u punom ekranu; u gornjoj polovini Dynamic-a sme malo niže, uz jasan razmak do titla)? (56, 114)"),
+    ("razmaci", "Da li je grupa kompaktna, sa vazduhom oko nje? Kartica pod titlom u sceni 1 stoji ~40 px ispod njega. (65, 116)"),
+    ("safe", "Da li je sve čitljivo van gornje IG trake (y < 240) i desnih dugmadi, sa jednakim marginama i vazduhom oko sadržaja (scena pisana za video: x 120 do 960)? Ništa ne deluje preveliko? (60, 116)"),
     ("pokret", "Da li se nešto menja bar na 2 s (taktovi na reč), ulazi redom čitanja, ništa se ne resetuje? (44, 63, 70)"),
     ("raznovrsno", "Da li se razlikuje od prethodnog momenta (ne isti šablon/izgled zaredom)? (variety)"),
+    ("prava aplikacija", "Interface stil: da li bi snimak ekrana prošao kao prava aplikacija (prave fotografije ljudi, prave ikonice, sitna "
+                         "tipografija, senke i dubina), bez nacrtanih likova, ravnih obojenih podloga i ogromnih zaobljenih natpisa? (117)"),
+    ("hook", "Da li se slika menja na svaku frazu izgovorenog hooka, na njenu ključnu reč, i da li je prvi kadar već pun? (55, 110)"),
+    ("govornik", "Dok se govornik vidi, da li je vizual bez njegove slike? Profilna slika na ekranu je uvek neko drugi. (119, 121)"),
     ("rez", "Da li promena scene pada na reč ili jump cut, i da li je prvi/poslednji frejm pun? (55, 58, 68)"),
+]
+RUBRIC_BASIC = [
+    ("hook", "Da li je hook ceo na ekranu, čita se odjednom, ne pokriva oči ni usta i ima smisla uz ono što se govori?"),
+    ("titl", "Da li je tekst titla tačan (imena, brendovi, brojevi, bez pogrešno čutih reči) i da li stoji ispod brade, "
+             "nikad preko usta?"),
+    ("kadar", "Da li je glava cela i kad je zum najjači, lice u sredini, ništa važno odsečeno?"),
+    ("slika", "Da li je slika normalna: nije preterano tamna, zamućena, razvučena, bez crnog ili praznog kadra?"),
+    ("kraj", "Da li je prvi kadar jak (otvorene oči, bez pripreme) i da li se video završava posle poslednje reči?"),
 ]
 FEEDBACK = ROOT / "history" / "feedback.jsonl"
 
@@ -48,14 +62,16 @@ def _past(kind: str, scene, n: int = 3) -> list[str]:
     return [f"[{r.get('video')} v{r.get('version')}] {r['comment'].strip()[:260]}" for r in same[-n:]]
 
 
-def packet(job, p: dict, items: list[dict], geo: list[tuple[str, str]]) -> Path:
+def packet(job, p: dict, items: list[dict], geo: list[tuple[str, str]], motion: dict[int, dict] | None = None,
+           basic: bool = False) -> Path:
     out = job.dir / "review" / "critic.md"
     out.parent.mkdir(exist_ok=True)
     L = [f"# Kritika pre izvoza: {job.name}", "",
-         "Pogledaj review/sheet.jpg (dva kadra po momentu) i za SVAKI moment odgovori na rubriku. Sve što ne prolazi "
+         "Pogledaj svaku stranicu review/page-N.jpg (dva kadra po momentu)" + ("" if basic else " i svaku traku "
+         "review/motion-N.jpg (kadrovi redom kroz ulaz ili označeno mesto)") + " i za SVAKI moment odgovori na rubriku. Sve što ne prolazi "
          "popravi (plan, šablon) i ponovo build; tek kad sve prolazi: `ccc critic " + job.name + " --save <json>` "
          "(lista {\"n\", \"ok\", \"notes\"} za svaki moment), pa `ccc export`.", "", "## Rubrika", ""]
-    L += [f"- **{k}**: {q}" for k, q in RUBRIC]
+    L += [f"- **{k}**: {q}" for k, q in (RUBRIC_BASIC if basic else RUBRIC)]
     L += ["", "## Momenti", ""]
     for n, it in enumerate(items, 1):
         s, e = float(it["start"]), float(it["end"])
@@ -67,6 +83,8 @@ def packet(job, p: dict, items: list[dict], geo: list[tuple[str, str]]) -> Path:
         g = [m for sv, m in geo if sv in ("must", "aim") and s - 0.01 <= float(m.split('s', 1)[0]) <= e + 0.01]
         for m in g:
             L.append(f"- geometrija: {m}")
+        for m in motion_lines(it, motion[n]) if motion and n in motion else []:
+            L.append(f"- pokret: {m}")
         for c in _past(it["kind"], sc):
             L.append(f"- ranije rečeno za ovu vrstu: {c}")
         L.append("")

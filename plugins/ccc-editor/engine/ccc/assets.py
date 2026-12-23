@@ -1,7 +1,7 @@
 """Split Screen — klijentovi fajlovi za gornju polovinu (drop zona na dashboardu ili `ccc assets --add`).
 
 Fajlovi ostaju na računaru: work/<ime>/assets/<original>. `ccc assets <ime>` ih priprema za render i za Claude-a:
-  _ready/    slike: ispravljena rotacija (EXIF), najviše 2000 px, JPG/PNG; video/GIF: H.264 MP4 bez zvuka, ≤ 1280 px,
+  _ready/    slike: ispravljena rotacija (EXIF), najviše 2600 px, JPG/PNG; video/GIF: H.264 MP4 bez zvuka, ≤ 1920 px,
              + poslednji kadar (JPG) za "zamrzavanje" kad je klip kraći od momenta
   _preview/  pregled za Claude-a: slika (sličica) ili 4 kadra iz videa sa vremenima — Claude ih pogleda (Read) i
              postavi svaki fajl na rečenicu o kojoj klijent govori
@@ -22,8 +22,8 @@ from PIL import Image, ImageDraw, ImageOps
 
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".heic", ".heif"}
 VIDEO_EXT = {".mp4", ".mov", ".m4v", ".webm", ".gif"}
-MAX_IMG = 2000
-MAX_VID_W = 1280
+MAX_IMG = 2600  # snimak stranice (1170 x 2532) ostaje u punoj oštrini: u Classic-u kamera prilazi jednom redu
+MAX_VID_W = 1920
 LOW_RES = 500  # px (duža strana): ispod ovoga fajl je mali na ekranu
 
 
@@ -93,7 +93,7 @@ PREP_V = 5  # verzija pripreme (5 = zamućene strane samo u širokoj slici) (deo
 
 
 def inner_panel(im: Image.Image) -> tuple[int, int] | None:
-    """Slika u slici (recenzija ai-actor-0 v2, s01): uspravan kadar u sredini, a strane jednobojne ili zamućena kopija
+    """Slika u slici (recenzija test v2, s01): uspravan kadar u sredini, a strane jednobojne ili zamućena kopija
     (pillarbox, česte objave i screenshot-ovi snimaka). Vraća (x0, x1) kadra u px slike, ili None.
     1) jednobojne strane: kolone bez ikakve promene od vrha do dna;
     2) zamućene strane: dve uspravne ivice CELE visine, simetrične oko sredine — granica kadra je prava linija u
@@ -132,7 +132,7 @@ def _image(f: Path, ready: Path, preview: Path, u: str, shot: bool = False) -> d
     alpha = im.mode in ("RGBA", "LA") or (im.mode == "P" and "transparency" in im.info)
     im = im.convert("RGBA" if alpha else "RGB")
     panel = None
-    # screenshot stranice se nikad ne seče (ai-actor-0-r2: `ccc shot` sada daje "web-<sajt>-….png", ne "web-shot-…", pa je
+    # screenshot stranice se nikad ne seče (test-r2: `ccc shot` sada daje "web-<sajt>-….png", ne "web-shot-…", pa je
     # inner_panel isekao bele margine članka, a fokus/oznake su ostali u koordinatama celog snimka → kamera na pogrešnom redu)
     if not alpha and not shot and not f.name.startswith("web-shot") and "logo" not in f.stem.lower():
         panel = inner_panel(im)  # samo pravi kadar ide dalje — okvir se centrira prema njemu, ne prema zamućenim stranama
@@ -187,7 +187,7 @@ def _face(img: Path) -> dict:
 
 
 def around_color(path, rect: dict) -> str | None:  # None = pozadina oko dela nije jednobojna
-    """Boja pozadine OKO istaknutog dela slike (Petar 22.11., dyn-meta s13; principles.md 59): iza slike stoji oblik te
+    """Boja pozadine OKO istaknutog dela slike (CCC 22.11., test s13; principles.md 59): iza slike stoji oblik te
     boje, a deo koji se ne ističe se utapa u njega (manja vidljivost). Meri se prsten oko pravougaonika, ne ivica slike:
     plava naslovna strana sa belim dnom daje plavu, beo članak belu."""
     try:
@@ -243,13 +243,50 @@ def _logo_tone(im: Image.Image) -> dict:
     small.thumbnail((200, 200))
     alpha = [a for r, g, b, a in small.getdata()]
     px = [(r, g, b) for r, g, b, a in small.getdata() if a > 128]
-    vals = [(r * 0.2126 + g * 0.7152 + b * 0.0722) / 255 for r, g, b in px]
-    if not vals:
+    if not px:
         return {}
     # ikonica aplikacije = popunjen oblik sa SVOJOM pozadinom (Photoshop "Ps", Premiere "Pr" na tamnoplavom):
     # ostaje u svojim bojama; prebojena u belo bila bi beo kvadrat (bag: video-86f7e4, flow hub)
     filled = len(px) / max(1, len(alpha)) > 0.8
-    return {"dark": sum(vals) / len(vals) < 0.3 and not filled}
+    # kontrast sa pločicom (#1C1D21), ne samo prosek boje: tamnoplav Forbes (prosek 0.36) se na njoj nije čitao (22.12.2026).
+    # Granica 2.8 ostavlja LinkedIn plavu (3.0), Facebook plavu i YouTube crvenu u svojim bojama.
+    lin = lambda v: v / 255 / 12.92 if v <= 10 else ((v / 255 + 0.055) / 1.055) ** 2.4  # noqa: E731
+    lum = sum(0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b) for r, g, b in px) / len(px)
+    weak = (lum + 0.05) / (0.0123 + 0.05) < 2.8
+    return {"dark": weak and not filled}
+
+
+def _bars(f: Path, info: dict) -> str:
+    """Crne trake oko snimka (vertikalan klip u horizontalnom fajlu, bioskopski format) → `crop=` filter ili "" (22.12.2026,
+    test 0:22: u kartici se videla crna traka). Traka = ivica koja je crna u SVIM uzorcima; tamna scena sama ne
+    seče ništa, jer se traži bar 4 % ivice, a najviše 70 % slike."""
+    import numpy as np
+    w, h, mx = info["w"], info["h"], None
+    sw, sh = 320, max(2, round(320 * h / w / 2) * 2)
+    for k in range(6):
+        t = info["duration"] * (k + 0.5) / 6
+        r = subprocess.run([_ffmpeg(), "-v", "error", "-ss", f"{t:.2f}", "-i", str(f), "-frames:v", "1",
+                            "-vf", f"scale={sw}:{sh}", "-pix_fmt", "gray", "-f", "rawvideo", "-"], capture_output=True)
+        if len(r.stdout) != sw * sh:
+            continue
+        a = np.frombuffer(r.stdout, np.uint8).reshape(sh, sw)
+        mx = a.copy() if mx is None else np.maximum(mx, a)
+    if mx is None or mx.max() < 60:  # ništa svetlo u celom klipu: nema oslonca
+        return ""
+    rows, cols = np.where(np.percentile(mx, 99, axis=1) > 28)[0], np.where(np.percentile(mx, 99, axis=0) > 28)[0]
+    if not len(rows) or not len(cols):
+        return ""
+    y0, y1, x0, x1 = rows[0] / sh, (rows[-1] + 1) / sh, cols[0] / sw, (cols[-1] + 1) / sw
+    if y0 + 1 - y1 < 0.04:
+        y0, y1 = 0.0, 1.0
+    if x0 + 1 - x1 < 0.04:
+        x0, x1 = 0.0, 1.0
+    if (x1 - x0) * (y1 - y0) > 0.999 or x1 - x0 < 0.3 or y1 - y0 < 0.3:
+        return ""
+    e = 1 / sw  # jedan uzorak unutra: ivica trake je meka od kompresije
+    x0, x1 = (x0 + e, x1 - e) if x1 - x0 < 1 else (x0, x1)
+    y0, y1 = (y0 + e, y1 - e) if y1 - y0 < 1 else (y0, y1)
+    return f"crop={int((x1 - x0) * w) // 2 * 2}:{int((y1 - y0) * h) // 2 * 2}:{int(x0 * w) // 2 * 2}:{int(y0 * h) // 2 * 2},"
 
 
 def _video(f: Path, ready: Path, preview: Path, u: str) -> dict:
@@ -258,7 +295,7 @@ def _video(f: Path, ready: Path, preview: Path, u: str) -> dict:
         raise ValueError("can't read this video — try exporting it again as MP4")
     out = ready / (u + ".mp4")
     r = subprocess.run([_ffmpeg(), "-v", "error", "-y", "-i", str(f), "-an", "-vf",
-                        f"scale='min({MAX_VID_W},iw)':-2:flags=lanczos,format=yuv420p", "-c:v", "libx264", "-crf", "20",
+                        f"{_bars(f, info)}scale='min({MAX_VID_W},iw)':-2:flags=lanczos,format=yuv420p", "-c:v", "libx264", "-crf", "20",
                         "-preset", "veryfast", "-movflags", "+faststart", str(out)], capture_output=True, text=True)
     if r.returncode != 0 or not out.exists():
         raise ValueError("can't convert this video — try exporting it again as MP4")

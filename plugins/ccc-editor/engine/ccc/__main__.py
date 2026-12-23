@@ -10,7 +10,6 @@
   ./ccc review <ime>                 pregled rezova za stajanje #1
   ./ccc render <ime> [--final]       preview (540×960) ili final (1080×1920)
   ./ccc check <ime>                  automatska provera (reči, pauze, klikovi, sinhronizacija, frejmovi)
-  ./ccc previews <ime>               primeri svih stilova za Style Picker (jednom, iz agencijskog snimka)
   ./ccc picker <ime> [--format F]    otvori CCC Editing Style Menu (format → stil), sačekaj izbore → work/<ime>/choices.json
                                      (radi i dok priprema još traje; kod 2 = klijent nije izabrao u roku)
   ./ccc choices <ime> k=v …          upiši/izmeni izbore bez stranice (format, hook_text, hook_style, hook_position, hook_duration=start|full,
@@ -75,7 +74,7 @@ def _abandoned_take(job: Job, p: dict, moved: list[dict], old_span: dict) -> lis
 
     out = []
     if n_lo - o_lo >= 0.3:  # reči su otišle KASNIJE: prvi pokušaj [o_lo, pauza pred n_lo]
-        # Whisper zna da stavi početak reči ~0.2 s ranije (aazar 207.75 naspram stvarnih 207.94): pauza se traži i malo
+        # Whisper zna da stavi početak reči ~0.2 s ranije (test 207.75 naspram stvarnih 207.94): pauza se traži i malo
         # posle n_lo; najdublja tačka nikad nije usred glasa reči
         b = deepest(max(o_lo, n_lo - 0.4), n_lo + 0.15)
         span = (round(max(0.0, o_lo - 0.02), 3), round(b, 3))
@@ -143,7 +142,7 @@ def _reframe(job: Job, p: dict, wide, dst, mode: str) -> dict:
 def _file_wide(path: Path) -> bool:
     """Horizontalan ili kvadratan kadar, mereno na normalizovanom fajlu (on je uvek u stvarnoj orijentaciji).
     p["source"] starih projekata ima sirove dimenzije iz telefona (1920×1080 + rotacija 270 = uspravan snimak,
-    dyn-actor 22.11.), pa se na njega ne oslanja."""
+    test 22.11.), pa se na njega ne oslanja."""
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
                         "-of", "csv=p=0", str(path)], capture_output=True, text=True).stdout.strip()
     try:
@@ -192,9 +191,9 @@ def _build(job: Job, name: str) -> None:
     if fmt["status"] != "ready" and not DEV:
         raise SystemExit(f"Format {fmt['id']} još nije spreman (status {fmt['status']}).")
     # Horizontalan ili kvadratan snimak: više se ne zaustavlja (CCC_NEEDS_VERTICAL, QA 0.8.0); _speaker_video pravi
-    # uspravni kadar sam za svaki format (PLAN §29.11, Petar 22.11.: "da se uvek odabere najbolje rešenje")
+    # uspravni kadar sam za svaki format (PLAN §29.11, CCC 22.11.: "da se uvek odabere najbolje rešenje")
     p["choices"] = choices
-    # Krug montaže (Petar 28.11.: "plugin mora definitivno da izbaci gotov video"): provere smeju da zaustave build samo
+    # Krug montaže (CCC 28.11.: "plugin mora definitivno da izbaci gotov video"): provere smeju da zaustave build samo
     # u prvim krugovima, dok Claude ispravlja sam; u krugu MAX_ROUNDS video se izvozi i sa onim što je ostalo (za doradu).
     p["build_round"] = int(p.get("build_round") or 0) + 1
     rnd = p["build_round"]
@@ -205,6 +204,7 @@ def _build(job: Job, name: str) -> None:
         p.pop("caption_accent", None)
         if isinstance(p.get("hook"), dict):
             p["hook"].pop("bg", None)
+            p["hook"].pop("brand", None)
     if fmt.get("layout") in ("split", "dynamic"):  # sadržaj gore, govornik dole (crop računa korak Titlovi)
         p["layout"] = {"type": fmt["layout"], "line": SPLIT_LINE, **{k: v for k, v in (p.get("layout") or {}).items()
                                                                     if k == "cropY"}}
@@ -216,19 +216,30 @@ def _build(job: Job, name: str) -> None:
     print(f"▶ Format: {fmt['title']} · font: {get_font(p['font'])['name']} · pacing: {p['pacing']}")
     print("▶ Rezovi (pacing)"); main(["cut", name])
     print("▶ Slušanje reza (gotov zvuk → zaostali pokušaji, isečen govor, tačna vremena reči)"); main(["verify", name])
+    if fmt.get("layout") in ("split", "dynamic"):  # svaka scena pisana za video se proba; ona koja ne radi dobija rezervu
+        from .scenes import apply, custom as _custom, ensure
+        q = job.load()
+        if _custom((q.get("visuals") or {}).get("items")) or any(x.get("was") for x in (q.get("visuals") or {}).get("items") or []):
+            print("▶ Scene (proba svake)")
+            swapped = ensure(job, q)
+            apply(job, q, swapped)
+            n = len(_custom(q["visuals"]["items"]))
+            print(f"✓ {n} scena pisanih za ovaj video radi" + (f", {len(swapped)} zamenjeno šablonom (popravi fajl u scenes/ pa ponovi build)" if swapped else ""))
     color, cs, hs = choices.get("color"), choices["caption_style"], choices.get("hook_style")
 
     print("▶ Titlovi"); main(["captions", name, "--style", cs] + (["--color", color] if color and cs == "karaoke" else []))
     print("▶ Kamera"); main(["camera", name] + ([] if choices.get("camera", "zoom") == "zoom" else ["--off"]))
     print("▶ Hook")
     if choices.get("hook_text") and hs:
+        from .hook import BRAND
         pos = choices.get("hook_position", "below")
         if pos == "auto":  # Dynamic: hook prati scenu otvaranja (1 → ispod titla, 2 → na liniji)
             from .dynamic import hook_position
             pos = hook_position(job.load())
         main(["hook", name, choices["hook_text"], "--style", hs, "--position", pos,
               "--duration", choices.get("hook_duration") or "start"]
-             + (["--color", color] if color and hs in ("color", "stack") else []))
+             + (["--color", color] if color and hs in BRAND else [])
+             + (["--key", choices["hook_key"]] if choices.get("hook_key") else []))
     else:
         main(["hook", name, ""])
     print("▶ Zvuk"); main(["audio", name])
@@ -271,13 +282,21 @@ def _build(job: Job, name: str) -> None:
         print(f"! CCC_CHECK_OPEN: {len(p['open_issues'])} provera ostaje za doradu (krug {rnd}/{MAX_ROUNDS}): video se izvozi; "
               "u izveštaju reci klijentu šta ćeš popraviti u sledećoj verziji")
 
-    if (p.get("layout") or {}).get("type") in ("split", "dynamic"):
-        # Pregled kadrova pre izvoza (principles.md 51): provere ne vide smisao — Claude mora da pogleda svaki moment.
-        from .review_sheet import make_sheet
-        from .visuals import timeline
-        items = [it for it in timeline(p)[0] if it["kind"] != "talk"]
-        sheet = make_sheet(job, p, items)
-        # Geometrijska provera (engine/ccc/geometry.py, principles.md 65, 66, 71): urađena pre rendera (iznad)
+    _review(job, p, name, rnd, geo)
+
+
+def _review(job: Job, p: dict, name: str, rnd: int, geo: list | None) -> None:
+    """Pregled pre izvoza za SVE formate (principles.md 51): provere ne vide smisao, Claude mora da pogleda svaki moment."""
+    from . import motion
+    from .critic import packet
+    from .review_sheet import basic_items, make_pages
+    from .visuals import timeline, total
+    visual = (p.get("layout") or {}).get("type") in ("split", "dynamic")
+    moves: dict[int, dict] = {}
+    n_must = 0
+    if visual:
+        items = [it for it in motion.rendered_items(job, p, timeline(p)[0]) if it["kind"] != "talk"]
+        # Geometrijska provera (engine/ccc/geometry.py, principles.md 65, 66, 71): urađena pre rendera
         if geo is None:
             from .geometry import probe as geo_probe
             geo = geo_probe(job, p)
@@ -285,25 +304,36 @@ def _build(job: Job, name: str) -> None:
         skipped = [m for sv, m in geo if sv == "skip"]
         if skipped:
             print(f"✗ geometrija NIJE izvršena: {skipped[0]}")
-            print("CCC_GEOMETRY_SKIPPED: the automatic layout check could not run. Look at every frame of the sheet "
+            print("CCC_GEOMETRY_SKIPPED: the automatic layout check could not run. Look at every frame of the pages "
                   "extra carefully (cut or off-screen elements) and mention it in `ccc support-info` if it repeats")
         else:
             print(f"{'✓' if n_must == 0 else '✗'} geometrija: {n_must} grešaka, {sum(1 for sv, _ in geo if sv == 'aim')} za doradu")
-        from .critic import packet
-        crit = packet(job, p, items, geo)
-        p["review"] = {"video_mtime": (job.dir / "final.mp4").stat().st_mtime, "sheet": str(sheet), "moments": len(items),
-                       "geometry_must": n_must}
-        job.save(p)
-        print(f"CCC_CRITIC: {crit}: rubrika za svaki moment (uz list kadrova); sve prolazi → ccc critic {name} --save <json>")
-        if n_must and rnd < MAX_ROUNDS:
-            print(f"CCC_GEOMETRY: {n_must} geometrijskih grešaka iznad (isečeno / preklapanje / van ekrana): popravi plan ili "
-                  f"šablon pa ccc build {name} (krug {rnd}/{MAX_ROUNDS}; posle toga se izvozi i sa njima)")
-        print(f"CCC_REVIEW_NEEDED: {sheet} ({len(items)} momenata, krug {rnd}/{MAX_ROUNDS}): pogledaj svaki kadar pre izvoza; "
-              f"sve u redu → ccc export {name}; inače popravi plan pa ccc build {name} (video još NIJE izvezen)"
-              + (f". Ovo je poslednji krug: upiši kritiku i sa momentima koji ne prolaze (ok: false + šta ostaje) pa ccc export "
-                 f"{name}: video se izvozi, ostatak ide u sledeću verziju" if rnd >= MAX_ROUNDS else ""))
-        return
-    _export(job, p)
+        try:
+            moves = motion.run(job, p, items)
+        except Exception as err:  # merenje pokreta je pomoć za pogled, nikad ne ruši build
+            print(f"! pokret nije izmeren ({type(err).__name__}): pogledaj trake pokreta pažljivije")
+        for n, m in moves.items():
+            for x in motion.lines(items[n - 1], m):
+                print(f"! [pokret] moment {n} ({items[n - 1]['kind']}) {x}")
+    else:
+        items = basic_items(p, total(p))
+    files = make_pages(job, p, items, moves)
+    pages = [str(f) for f in files["pages"] + files["motion"]]
+    crit = packet(job, p, items, geo or [], moves, basic=not visual)
+    p["review"] = {"video_mtime": (job.dir / "final.mp4").stat().st_mtime, "pages": pages, "moments": len(items),
+                   "geometry_must": n_must, "motion": sum(len(motion.lines(items[n - 1], m)) for n, m in moves.items())}
+    job.save(p)
+    print(f"CCC_CRITIC: {crit}: rubrika za svaki moment (uz stranice); sve prolazi → ccc critic {name} --save <json>")
+    if n_must and rnd < MAX_ROUNDS:
+        print(f"CCC_GEOMETRY: {n_must} geometrijskih grešaka iznad (isečeno / preklapanje / van ekrana): popravi plan ili "
+              f"šablon pa ccc build {name} (krug {rnd}/{MAX_ROUNDS}; posle toga se izvozi i sa njima)")
+    print(f"CCC_REVIEW_NEEDED: {len(pages)} stranica, {len(items)} momenata, krug {rnd}/{MAX_ROUNDS}: pročitaj SVAKU pre izvoza "
+          f"(video još NIJE izvezen):")
+    for f in pages:
+        print(f"  {f}")
+    print(f"sve u redu → ccc export {name}; inače popravi {'plan' if visual else 'izbor ili tekst'} pa ccc build {name}"
+          + (f". Ovo je poslednji krug: upiši kritiku i sa momentima koji ne prolaze (ok: false + šta ostaje) pa ccc export "
+             f"{name}: video se izvozi, ostatak ide u sledeću verziju" if rnd >= MAX_ROUNDS else ""))
 
 
 def _export(job: Job, p: dict) -> None:
@@ -328,6 +358,8 @@ def _export(job: Job, p: dict) -> None:
         from .story import remember
         from .visuals import timeline
         remember(job, [it for it in timeline(p)[0] if it["kind"] != "talk"])
+        from .ideas import remember as remember_idea  # ideja ovog videa: sledeći dobija druge karte (ideas.py)
+        remember_idea(job, p)
         from .planner import remember_package  # logoi i avatari → paket klijenta za sledeće videe (principles.md 90)
         n_pk = remember_package(job, timeline(p)[0])
         if n_pk:
@@ -355,7 +387,7 @@ def _export(job: Job, p: dict) -> None:
         print(f"\nSTORYBOARD v{sb['version']}: {sb['html']} ({sb['scenes']} scena) — objavi ga kao Artifact (vidi CLAUDE.md)")
 
 
-MAX_ROUNDS = 3  # build krugova pre obaveznog izvoza (Petar 28.11.: klijent uvek dobija gotov video)
+MAX_ROUNDS = 3  # build krugova pre obaveznog izvoza (CCC 28.11.: klijent uvek dobija gotov video)
 
 
 # Izlazni kodovi (QA 0.8.0, P1-31) — SKILL.md ih čita ovako:
@@ -366,7 +398,7 @@ EXIT_ERROR, EXIT_PICKER, EXIT_CHECK, EXIT_CRASH = 1, 2, 4, 5
 
 READ_ONLY = {"reveal", "at", "transcript", "review", "report", "keys", "listen", "research", "check"}
 # Komande koje ne čitaju snimak/zvuk — rade i na očišćenom projektu bez vraćanja medija.
-NO_MEDIA = {"reveal", "at", "transcript", "review", "report", "keys", "approve", "visuals", "storyboard", "feedback", "word", "key"}
+NO_MEDIA = {"scenes", "idea", "reveal", "at", "transcript", "review", "report", "keys", "approve", "visuals", "storyboard", "feedback", "word", "key"}
 
 
 REASONS = {"off-script", "retake", "false-start", "filler", "stutter"}
@@ -407,7 +439,7 @@ def main(argv: list[str]) -> None:
     sat.add_argument("--original", action="store_true", help="vreme je u ORIGINALNOM snimku (podrazumevano: gotov video)")
     stt = sub.add_parser("transcript"); stt.add_argument("name"); stt.add_argument("span", nargs="?", help="npr. w100-w180")
     stt.add_argument("--words", action="store_true", help="svaka reč sa svojim ID-jem (w14:First), izbačene u ~…~")
-    for c in ("cut", "review", "check", "retime", "previews", "build", "report", "keys", "verify"):
+    for c in ("cut", "review", "check", "retime", "build", "report", "keys", "verify"):
         sub.add_parser(c).add_argument("name")
     sr = sub.add_parser("remove"); sr.add_argument("name"); sr.add_argument("words"); sr.add_argument("reason")
     sk = sub.add_parser("keep"); sk.add_argument("name"); sk.add_argument("words")
@@ -419,6 +451,12 @@ def main(argv: list[str]) -> None:
     so.add_argument("--undo", action="store_true")
     # Brza provera vizuala bez celog rendera: kadrovi gotove kompozicije u zadatim sekundama (izlaz) → work/<ime>/stills/
     st = sub.add_parser("stills"); st.add_argument("name"); st.add_argument("times", nargs="+", type=float)
+    # Scene pisane za ovaj video (engine/ccc/scenes.py): radni list za svaku scenu; --check = proba, mere i slike
+    sz = sub.add_parser("scenes"); sz.add_argument("name"); sz.add_argument("only", nargs="*", help="samo ove scene")
+    sz.add_argument("--check", action="store_true")
+    sub.add_parser("idea").add_argument("name")  # stil, karte za ovaj video i šta je klijent već dobio (ideas.py)
+    # Materijal za scene pisane za video: papir, isečen govornik, logotipi; --talk w12-w20 = portret koji to izgovara
+    sm = sub.add_parser("scene-assets"); sm.add_argument("name"); sm.add_argument("--talk", nargs="+", default=[])
     # Geometrijska provera (engine/ccc/geometry.py): probni render meri raspored → isečeno, van ekrana, preklapanje, razmaci
     ge = sub.add_parser("geometry"); ge.add_argument("name"); ge.add_argument("times", nargs="*", type=float)
     sn = sub.add_parser("render"); sn.add_argument("name"); sn.add_argument("--final", action="store_true")
@@ -426,12 +464,14 @@ def main(argv: list[str]) -> None:
     # Zvučni efekti (engine/ccc/sfx.py): Dynamic, samo bitni momenti; --off = samo glas
     sx = sub.add_parser("sfx"); sx.add_argument("name"); sx.add_argument("--off", action="store_true")
     sc = sub.add_parser("camera"); sc.add_argument("name"); sc.add_argument("--off", action="store_true")
+    from .formats import CAPTION_STYLES, HOOK_STYLES
     sp_c = sub.add_parser("captions"); sp_c.add_argument("name")
-    sp_c.add_argument("--style", choices=["clean", "karaoke", "box", "minimal"], help="stil titla (podrazumevano: dosadašnji ili clean)")
+    sp_c.add_argument("--style", choices=CAPTION_STYLES, help="stil titla (podrazumevano: dosadašnji ili clean)")
     sp_c.add_argument("--color", help="boja naglaska za Karaoke: hex (#FF5A1F) ili naziv (yellow, green, blue…)")
     sh = sub.add_parser("hook"); sh.add_argument("name"); sh.add_argument("text", nargs="?", default="")
-    sh.add_argument("--style", choices=["box", "serif", "color", "stack"], help="stil hooka (podrazumevano: dosadašnji ili box)")
+    sh.add_argument("--style", choices=HOOK_STYLES, help="stil hooka (podrazumevano: dosadašnji ili box)")
     sh.add_argument("--color", help="boja brenda za Stil 3/4 (hex ili naziv); podrazumevano: boja brenda iz titlova")
+    sh.add_argument("--key", help="glavna fraza na kartici (paper, noir, card): tačan deo teksta hooka; bez nje se bira sama")
     sh.add_argument("--position", choices=["below", "above", "line"],
                     help="below = ispod titla (podrazumevano), above = iznad glave, line = linija podele (Split Screen)")
     sh.add_argument("--duration", choices=["start", "full"],
@@ -544,7 +584,8 @@ def main(argv: list[str]) -> None:
         src = Path(a.video).expanduser()
         if not src.is_file():
             raise SystemExit(f"CCC_NO_FILE: there is no video file at {src}")
-        print(unique_name(src.resolve()))
+        nm = unique_name(src.resolve())
+        print(nm)
         try:
             i = probe(src)
             kind = "vertical" if i["height"] > i["width"] else "square" if i["height"] == i["width"] else "horizontal"
@@ -552,6 +593,7 @@ def main(argv: list[str]) -> None:
                   f"{'sound' if i['has_audio'] else 'NO SOUND'}")
         except SystemExit as e:
             print(f"orientation: unknown ({e})")
+        print(f"files: {Job(nm).desk}")  # ovde Claude piše research.json, plan.json, critic.json i scenes/*.tsx
         return
 
     if a.cmd == "picker":  # ne zavisi od pripreme — izbori idu u zaseban fajl
@@ -722,9 +764,12 @@ def main(argv: list[str]) -> None:
                                      "`ccc prepare <video> --force` (deletes its edits).")
                 raise SystemExit(f"CCC_NAME_TAKEN: project '{job.name}' belongs to another video: run without "
                                  "--name (or use the name `ccc name` prints).")
+        else:
+            job.wipe_desk()  # nov projekat: fajlovi ranijeg, obrisanog projekta istog imena ne smeju da uđu u njega
         if a.force:  # ispočetka: ništa od starog projekta ne sme da ostane (video-wide, assets, izbori, izvoz)
             for d in (job.public,):
                 shutil.rmtree(d, ignore_errors=True)
+            job.wipe_desk()
             for f in job.dir.iterdir() if job.dir.exists() else []:
                 if f.name != ".lock":
                     shutil.rmtree(f, ignore_errors=True) if f.is_dir() else f.unlink(missing_ok=True)
@@ -777,7 +822,7 @@ def main(argv: list[str]) -> None:
     if a.cmd not in READ_ONLY:  # sve što menja projekat čeka svoj red (paralelne komande su gubile izmene)
         job.lock()
     p = job.load()
-    if a.cmd not in NO_MEDIA:
+    if a.cmd not in NO_MEDIA or getattr(a, "check", False):
         from .storage import ensure_media
         if ensure_media(job, p):
             p = job.load()
@@ -861,6 +906,35 @@ def main(argv: list[str]) -> None:
             print("✗ geometrija NIJE izvršena (vidi liniju [skip] iznad)")
         else:
             print(f"{'✓' if n == 0 else '✗'} geometrija: {n} grešaka, {sum(1 for s, _ in found if s == 'aim')} za doradu")
+    elif a.cmd == "idea":
+        from .ideas import brief as idea_brief
+        cf = job.dir / "choices.json"
+        if cf.exists():
+            p["choices"] = {**(p.get("choices") or {}), **json.loads(cf.read_text())}
+        print(idea_brief(job, p))
+        print(f"\nfiles: {job.desk}  (plan.json and scenes/<Scene>.tsx go here)")
+    elif a.cmd == "scene-assets":
+        import subprocess
+        r = subprocess.run([sys.executable, "-m", "ccc.scene_assets", a.name, *a.talk], cwd=Path(__file__).parents[1])
+        if r.returncode:
+            sys.exit(r.returncode)
+    elif a.cmd == "scenes":
+        from .scenes import brief, check
+        if not a.check:
+            print(brief(job, p))
+            print(f"\nscene files: {job.desk / 'scenes'}")
+        else:
+            r = check(job, p, a.only or None)
+            for n in r["scenes"]:
+                print(f"{'✗' if n in r['bad'] else '✓'} {n}" + (f": {r['bad'][n]}" if n in r["bad"] else ""))
+            for n in r["bad"]:
+                if n not in r["scenes"]:
+                    print(f"✗ {n}: {r['bad'][n]}")
+            for x in r["notes"][:60]:
+                print(f"! {x}")
+            print("slike (pročitaj svaku; zelena linija je sigurna zona):" if r["pages"] else "(nema slika)")
+            for f in r["pages"]:
+                print(f"  {f}")
     elif a.cmd == "stills":
         import subprocess
         from .project import REMOTION, remotion_cli
@@ -869,7 +943,14 @@ def main(argv: list[str]) -> None:
         fps = p["fps"] * fps_mult(p)
         out_dir = job.dir / "stills"
         out_dir.mkdir(exist_ok=True)
+        from .scenes import shoot
+        fast = shoot(job, props, [int(t * fps) for t in a.times], out_dir, speaker=True)  # jedan bundle za sve kadrove
         for t in a.times:
+            f = fast.get(int(t * fps))
+            if f:
+                f = f.replace(out_dir / f"still-{t:06.2f}.jpg")
+                print(f"  {t:6.2f}s → {f}")
+                continue
             f = out_dir / f"still-{t:06.2f}.png"
             r = subprocess.run(remotion_cli("still", "CccEdit", str(f), f"--props={props}", f"--frame={int(t * fps)}",
                                             "--scale=0.5"), cwd=REMOTION, capture_output=True, text=True)
@@ -1004,7 +1085,7 @@ def main(argv: list[str]) -> None:
             if uw and any(w["id"] in moved for w in uw):
                 u["start"], u["end"] = round(min(w["start"] for w in uw), 3), round(max(w["end"] for w in uw), 3)
         miss = [w["id"] for w in ws if w["id"] not in moved and not any(abs(w["start"] - h[0]) <= 0.08 for h in heard)]
-        # Napušten pokušaj ispada sam (PLAN §29.34, aazar-trial-2 "The blush… The blush went viral": reči su otišle na
+        # Napušten pokušaj ispada sam (PLAN §29.34, test "The blush… The blush went viral": reči su otišle na
         # drugi pokušaj, a zvuk prvog je ostao jer je bio u istom talasu glasa sa rečima). Deo gde su reči BILE, a više
         # nisu, i gde nema nijedne druge zadržane reči, postaje cutout (do najdublje pauze pred/posle nove pozicije).
         auto_cut = _abandoned_take(job, p, [w for w in ws if w["id"] in moved], old_span)
@@ -1049,14 +1130,16 @@ def main(argv: list[str]) -> None:
         if dyn:
             from .dynamic import place_captions
             place_captions(p)  # svaki titl: scena + pozicija
+        else:
+            from .scenes import box_captions
+            box_captions(p)
         if p.get("hook"):  # rezovi/lice su se možda promenili → hook ponovo
-            from .hook import build as build_hook
+            from .hook import rebuild
             place = p["hook"].get("placement", "below")
             if dyn:
                 from .dynamic import hook_position
                 place = hook_position(p)  # plan je možda promenio scenu otvaranja
-            p["hook"] = build_hook(p, p["hook"]["text"], p["hook"].get("style", "box"), p["hook"].get("bg"), place,
-                                   p["hook"].get("duration", "start"))
+            p["hook"] = rebuild(p, place)
         job.save(p)
         accent = f" · naglasak {p.get('caption_accent') or 'podrazumevani'}" if p["caption_style"] == "karaoke" else ""
         print(f"✓ {len(p['captions'])} titlova ({p['caption_style']}{accent}) · y={p['captionY']} · lice: {face}")
@@ -1110,9 +1193,8 @@ def main(argv: list[str]) -> None:
         from .camera import build as build_camera, summary
         p["camera"] = [] if a.off else build_camera(job, p)
         if p.get("hook"):
-            from .hook import build as build_hook
-            p["hook"] = build_hook(p, p["hook"]["text"], p["hook"].get("style", "box"), p["hook"].get("bg"),
-                                   p["hook"].get("placement", "below"))
+            from .hook import rebuild
+            p["hook"] = rebuild(p)
         job.save(p)
         print("✓ kamera isključena" if a.off else f"✓ kamera: {summary(p['camera'])}")
     elif a.cmd == "hook":
@@ -1134,7 +1216,7 @@ def main(argv: list[str]) -> None:
                     raise SystemExit(str(err))
             style = a.style or prev.get("style") or "box"
             if style == "serif" and (p.get("layout") or {}).get("type") in ("split", "dynamic"):
-                raise SystemExit("Split Screen i Dynamic Edit nemaju Editorial Serif hook (samo Basic): izaberi box, color ili stack.")
+                raise SystemExit("Split Screen i Dynamic Edit nemaju Editorial Serif hook (samo Basic): izaberi box, color, stack ili karticu (paper, noir, glass, card).")
             place = a.position or prev.get("placement") or "below"
             if (p.get("layout") or {}).get("type") == "dynamic":
                 from .dynamic import hook_position
@@ -1143,12 +1225,18 @@ def main(argv: list[str]) -> None:
             if dur == "full" and (p.get("layout") or {}).get("type") in ("split", "dynamic"):
                 dur = "start"  # samo Basic: Split/Dynamic posle hooka koriste njegovo mesto (titlovi, scene)
                 print("! hook ceo video postoji samo u Basic Edit-u: ovde stoji samo na početku")
-            p["hook"] = build_hook(p, a.text.strip(), style, color or prev.get("bg"), place, dur)
+            key = a.key or (prev.get("keyText") if prev.get("text", "").lower() == a.text.strip().lower() else None)
+            p["hook"] = build_hook(p, a.text.strip(), style, color or prev.get("brand") or prev.get("bg"), place, dur, key)
             job.save(p)
             h = p["hook"]
             colors = f", boks {h['bg']} / tekst {h['fg']}" if h.get("bg") else ""
             print(f"✓ hook ({h['style']}{colors}): {len(h['lines'])} reda, {h['position']}, y {h['y']}–{h['bottom']}, traje 0–{h['end']:.2f}s"
                   + (" (ceo video; mesto po prvih {:.2f}s)".format(h["place_until"]) if h.get("duration") == "full" else ""))
+            if h.get("key"):
+                ws = " ".join(h["lines"]).split()
+                print(f"  glavna fraza: \"{' '.join(ws[h['key'][0]:h['key'][1] + 1])}\" (promena: --key \"deo teksta\")")
+            if key and h.get("key") is not None and key.lower().split()[0] != " ".join(h["lines"]).split()[h["key"][0]].lower().strip(",.?!"):
+                print(f"! hook: fraza \"{key}\" nije u tekstu hooka, pa je izabrana druga")
             from .hook import text_warnings
             for m in text_warnings(p, a.text):
                 print(f"! hook: {m}")
@@ -1174,7 +1262,7 @@ def main(argv: list[str]) -> None:
         rv = p.get("review") or {}
         if not rv:
             raise SystemExit(f"nema pregleda: prvo ccc build {a.name}")
-        rv["critic"] = critic_save(job, p, Path(a.save), int(rv.get("moments") or 0),
+        rv["critic"] = critic_save(job, p, job.own(a.save), int(rv.get("moments") or 0),
                                    allow_open=int(p.get("build_round") or 0) >= MAX_ROUNDS)
         p["review"] = rv
         job.save(p)
@@ -1246,7 +1334,7 @@ def main(argv: list[str]) -> None:
     elif a.cmd == "visuals":  # Split Screen: plan gornje polovine (engine/ccc/visuals.py)
         from .visuals import describe, save_plan
         # plan se pravi PRE builda (SKILL), a provere (talk, scene, Dynamic linije) čitaju raspored iz projekta:
-        # raspored iz izbora klijenta (ramp-dyn 24.11.: "talk postoji samo u Dynamic Edit-u" na svežem Dynamic projektu)
+        # raspored iz izbora klijenta (test 24.11.: "talk postoji samo u Dynamic Edit-u" na svežem Dynamic projektu)
         cf = job.dir / "choices.json"
         if cf.exists():
             from .formats import get as get_format
@@ -1267,17 +1355,13 @@ def main(argv: list[str]) -> None:
                     p["captionY"], p["face"] = y, face
                     job.save(p)
         if a.plan:
-            save_plan(job, p, Path(a.plan), fallback=a.fallback)
+            save_plan(job, p, job.own(a.plan), fallback=a.fallback)
             job.save(p)
             print("✓ plan gornje polovine sačuvan")
         print(describe(p, job) or "(nema plana — gornja polovina je prazna)")
-    elif a.cmd == "previews":
-        from .energy import Voice
-        from .media import decode_mono
-        from .previews import build as build_previews
-        voice = Voice(decode_mono(job.dir / "source-audio.wav"))
-        made = build_previews(job, p, voice.runs)
-        print(f"✓ {len(made)} primera stilova u engine/ccc/picker/assets/")
+        from .ideas import problems as idea_problems
+        for x in idea_problems(job, p):
+            print(f"! [aim] {x}")
     elif a.cmd == "approve":
         import datetime
         p["approved"][a.gate] = datetime.datetime.now().isoformat(timespec="seconds")

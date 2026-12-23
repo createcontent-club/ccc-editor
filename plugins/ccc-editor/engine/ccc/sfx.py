@@ -1,4 +1,4 @@
-"""Zvučni efekti (PLAN §29.2, Petar 22.11.): samo bitni momenti, iz CCC biblioteke (engine/ccc/sfx/, pravo deljenja potvrđeno).
+"""Zvučni efekti (PLAN §29.2, CCC 22.11.): samo bitni momenti, iz CCC biblioteke (engine/ccc/sfx/, pravo deljenja potvrđeno).
 
   - prelaz hook → telo: riser + hit, vrh tačno na kraju hooka (najglasniji trenutak videa)
   - svaka promena scene (Dynamic hard cut): tih klik na rezu
@@ -31,8 +31,8 @@ LEVEL = {
     "subtle-click-1": (-27.0, 2),   # "tih klik" na promeni scene
 }
 MIN_GAP = 0.22   # s: dva efekta bliže od ovoga → ostaje važniji (jedan udar po trenutku)
-# Brojač: zvuk traje TAČNO koliko se cifre vrte, od istog trenutka (remotion/src/motion.ts counterK; Petar 27.11.,
-# aazar-trial-2 00:16: zvuk je poranio, 00:18: zvuk bez vrćenja). Jedan broj za oba sveta: remotion/src/layout.json.
+# Brojač: zvuk traje TAČNO koliko se cifre vrte, od istog trenutka (remotion/src/motion.ts counterK; CCC 27.11.,
+# test 00:16: zvuk je poranio, 00:18: zvuk bez vrćenja). Jedan broj za oba sveta: remotion/src/layout.json.
 COUNTER = float(json.loads((Path(__file__).resolve().parents[2] / "remotion" / "src" / "layout.json").read_text()).get("counter", 1.0))
 
 
@@ -66,14 +66,25 @@ def _at(x) -> float | None:
     return x.get("atT") if isinstance(x, dict) and isinstance(x.get("atT"), (int, float)) else None
 
 
-def cues(p: dict, spec: dict) -> list[dict]:
+def scene_counts(scenes: Path | None, name: str) -> bool:
+    """Da li scena pisana za video stvarno vrti broj (računa ga po frejmu). Broj koji se odštampa, upiše ili otkrije nije
+    brojač, pa uz njega nema ni zvuka brojača (Ramp, 22.12.: račun izlazi iz štampača uz zvuk odbrojavanja)."""
+    if not scenes:
+        return True
+    try:
+        return bool(re.search(r"Math\.(round|floor|ceil)\(|toLocaleString|toFixed\(", (scenes / f"{name}.tsx").read_text(encoding="utf-8")))
+    except OSError:
+        return True
+
+
+def cues(p: dict, spec: dict, scenes: Path | None = None) -> list[dict]:
     out: list[dict] = []
     hook = p.get("hook") or {}
     if hook.get("end"):
         out.append(_cue("riser-hit-1", float(hook["end"]), "prelaz hook → telo"))
     if (p.get("layout") or {}).get("type") == "dynamic":
         from .dynamic import spans
-        for x in spans(p)[1:]:
+        for x in (spec.get("scenes") or spans(p))[1:]:  # vremena iz rendera: klik pada na rez, ne na reč posle njega
             out.append(_cue("subtle-click-1", x["start"], f"promena scene → {x['scene']}"))
     for it in spec.get("items") or []:
         s, e, k, d = float(it["start"]), float(it["end"]), it["kind"], it.get("data") or {}
@@ -97,13 +108,19 @@ def cues(p: dict, spec: dict) -> list[dict]:
             for x in d.get("grid") or []:
                 if isinstance(x, dict) and x.get("tone") == "good":
                     ev("bleep-1", _at(x), "outlier objava")
+        if k == "custom":  # zvuk traži sama scena: [{"at": "w12", "name": "mouse-click-1", "dur": 0.6, "shift": 0.1}]
+            for x in d.get("sfx") or []:
+                if x["name"] == "digital-counter-1" and not scene_counts(scenes, str(d.get("scene"))):
+                    print(f"! zvuk brojača izostavljen: scena {d.get('scene')} ne odbrojava (broj se samo pojavi)")
+                    continue
+                ev(x["name"], (_at(x) or 0.0) + float(x.get("shift") or 0), "custom scena", x.get("dur"))
         if k == "notify":
             for x in d.get("items") or []:
                 ev("notification-1", _at(x), "notifikacija")
         if k == "checklist":
             for x in d.get("items") or []:
                 ev("correct-1", _at(x), "štikla")
-        # zvuk brojača samo kad se broj STVARNO vrti (Petar 27.11., forbes 00:07: "Thousands" je reč, brojač se ne vidi)
+        # zvuk brojača samo kad se broj STVARNO vrti (CCC 27.11., forbes 00:07: "Thousands" je reč, brojač se ne vidi)
         if k == "stat" and isinstance(d.get("atT"), (int, float)) and counts(d.get("value")):
             ev("digital-counter-1", d["atT"], "broj se vrti", COUNTER)
         if k == "hire":  # kursor klikne dugme na kartici uloge (principles.md 108)
@@ -143,7 +160,7 @@ def cues(p: dict, spec: dict) -> list[dict]:
 def mix(job, p: dict, spec: dict) -> dict:
     """voice.wav + efekti → public/mix.wav (−14 LUFS, −1 dBTP). Vraća {cues, file}."""
     from .audio import _normalize
-    cs = cues(p, spec)
+    cs = cues(p, spec, job.dir / "scenes")
     voice = job.public / "voice.wav"
     dur = sum(s["vFrames"] for s in p["segments"]) / p["fps"]
     if not cs:
@@ -163,4 +180,4 @@ def mix(job, p: dict, spec: dict) -> dict:
     out = job.public / "mix.wav"
     _normalize(tmp, out, dur, latency=True)
     tmp.unlink(missing_ok=True)
-    return {"cues": cs, "file": p["media"]["voice"].rsplit("/", 1)[0] + "/mix.wav"}
+    return {"cues": cs, "file": job.public_rel("mix.wav")}

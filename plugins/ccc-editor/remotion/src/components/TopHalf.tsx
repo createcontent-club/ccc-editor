@@ -87,7 +87,7 @@ const THEMES: Record<'dark' | 'light', Theme> = {
 
 /** Psihologija boja: loše = crveno, upozorenje = narandžasto, dobro = boja brenda. */
 // Naglasak je UVEK boja brenda ili crvena za loše/rizik — nikad treća (žuta/narandžasta) boja
-// (recenzija ai-actor-0 v2, s27): "warn" se crta bojom brenda.
+// (recenzija test v2, s27): "warn" se crta bojom brenda.
 const TONES: Record<string, string> = {bad: '#FF4D4D'};
 const toneColor = (tone: string | undefined, acc: string) => (tone && TONES[tone]) || acc;
 
@@ -104,7 +104,7 @@ const EASE_OUT = Easing.bezier(0.16, 1, 0.3, 1);
 const ease = (x: number, from: number, len: number, curve: (n: number) => number = EASE_OUT) =>
   interpolate(x - from, [0, len], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: curve});
 // Prvi moment videa: delovi koji ulaze na samom početku su već prisutni u prvom frejmu (od 60% pokreta: vidljivi,
-// još se blago smeštaju). principles.md 55, Petar 22.11. (dyn-meta s01: prazan prvi frejm pa logo).
+// još se blago smeštaju). principles.md 55, CCC 22.11. (test s01: prazan prvi frejm pa logo).
 // Ulazi idu kroz sistem pokreta (motion.ts, principles.md 70): ista dužina i kriva u svim šablonima; duže dužine (> 0.8 s)
 // su namerno spori pokreti i ostaju svoje.
 const prog = (c: Ctx, at: number, len = MOTION.enter) => {
@@ -119,13 +119,14 @@ const prog = (c: Ctx, at: number, len = MOTION.enter) => {
 const pop = (p: number, _dy = MOTION.dy): React.CSSProperties => ({...bloomStyle(p), transformOrigin: '50% 50%'});
 const at0 = (x: any, fallback = 0) => (typeof x?.atT === 'number' ? x.atT : fallback);
 const txt = (x: any) => (typeof x === 'string' ? x : x?.text ?? x?.label ?? '');
-/** Vreme pojave i-tog dela: `atT`, inače ravnomerno; prvi deo najkasnije 0.2 s (nikad prazno na početku). */
+/** Vreme pojave i-tog dela: `atT`, inače ravnomerno; prvi deo odmah (nikad prazno na početku). */
 const beat = (c: Ctx, x: any, i: number, n: number) => {
   // bez sopstvene reči: jedan za drugim na MOTION.stagger (sistem pokreta), ne razvučeno preko scene
   const t = typeof x?.atT === 'number' ? x.atT : n <= 1 ? 0 : staggerAt(0, i);
-  return i === 0 ? Math.min(t, 0.2) : t;
+  // prvi deo je na ekranu od prvog frejma: posle tvrdog reza prazna površina se vidi kao greška (22.12.2026)
+  return i === 0 ? Math.min(t, 0) : t;
 };
-// text-wrap-style 'balance' (recenzija test-video-petar v1, "Just record / it"): kad se tekst prelama, redovi su
+// text-wrap-style 'balance' (recenzija test v1, "Just record / it"): kad se tekst prelama, redovi su
 // ujednačeni, pa nijedna reč ne ostaje sama u poslednjem redu (principles.md 5, 48). Longhand (ne `textWrap`): skraćenica
 // `text-wrap` je poništavala `whiteSpace: 'nowrap'` pa su trake i natpisi u jednom redu pucali u više redova (14. nov,
 // traka breaking vesti u 3 reda). Chrome 158 (Remotion) podržava longhand.
@@ -180,7 +181,7 @@ const Stack: React.FC<{parts: {h: number; at: number; el: React.ReactNode; keep?
   const total = parts.reduce((s, p) => s + p.h, 0) + gap * (parts.length - 1);
   // obrisi (principles.md 97): delovi koji tek dolaze stoje kao prazni obrisi od prvog frejma, pa grupa ne raste
   const ghosts = parts.some((p) => p.ghost);
-  const shown = ghosts ? total : parts.reduce((s, p, i) => s + (p.h + (i ? gap : 0)) * ease(c.t, p.at, 0.7), 0);
+  const shown = ghosts ? total : parts.reduce((s, p, i) => s + (p.h + (i ? gap : 0)) * (p.at <= 0.05 ? 1 : ease(c.t, p.at, 0.7)), 0);  // prvi deo je odmah na svom mestu (bez klizanja odozdo)
   // uz titl (kartica scene 1, anchor): vidljivi deo stoji dnom uz dno zone, novi delovi je guraju naviše;
   // samostalan vizual (principles.md 103): vidljivi deo je uvek u sredini površine, nov deo ga glatko re-centrira
   const anchored = useContext(AnchorCtx);
@@ -213,7 +214,7 @@ const Stack: React.FC<{parts: {h: number; at: number; el: React.ReactNode; keep?
 const AnchorCtx = createContext<boolean>(false);
 
 /**
- * Optičko centriranje samostalnog vizuala (Petar 27.11., forbes 00:05 i 00:46; principles.md 103): meri se STVARNI
+ * Optičko centriranje samostalnog vizuala (CCC 27.11., forbes 00:05 i 00:46; principles.md 103): meri se STVARNI
  * vizual — unija svega što se crta (kartice, tekst, slike, ikonice), bez praznih okvira šablona — i pomera tako da je
  * njegova sredina u sredini površine, pa je prazan prostor ravnomeran sa svih strana. Meri se raspored (offset*), bez
  * transformacija, pa ulazne animacije (pop, klizanje) ne pomeraju centar; elementi koji tek dolaze (obrisi, opacity 0)
@@ -225,7 +226,7 @@ const layoutPos = (el: HTMLElement, root: HTMLElement): {x: number; y: number} |
   while (e && e !== root) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent as HTMLElement | null; }
   if (e !== root) return null;
   // + pomeraji (translate) elementa i svih roditelja do korena: element centriran sa `left: 50%; translateX(-50%)` ili
-  // karte lepeze pomerene u stranu stoje tamo gde se VIDE (Petar 27.11., aazar-trial-2 1:51 i 1:57: bez ovoga je
+  // karte lepeze pomerene u stranu stoje tamo gde se VIDE (CCC 27.11., test 1:51 i 1:57: bez ovoga je
   // natpis "6x" meren od sredine udesno, pa je cela grupa otišla ~70 px ulevo). Uvećanje se ne računa (ulaz/pulsiranje).
   for (let p: HTMLElement | null = el; p && p !== root; p = p.parentElement) {
     const tf = getComputedStyle(p).transform;
@@ -242,9 +243,23 @@ const hiddenIn = (el: HTMLElement, root: HTMLElement) => {
 };
 export const visualBox = (root: HTMLElement): {l: number; t: number; r: number; b: number} | null => {
   let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+  // ono što okvir seče (overflow: hidden) se ne vidi, pa se ni ne meri: velika slika u prozoru ili zumirana fotografija je
+  // merena cela, pa je grupa otišla ~60 px ulevo (actor-dyn 0:05, 22.12.2026)
+  let clip = {l: -Infinity, t: -Infinity, r: Infinity, b: Infinity};
+  const clipOf = (el: HTMLElement) => {
+    const c = {l: -Infinity, t: -Infinity, r: Infinity, b: Infinity};
+    for (let p = el.parentElement; p && p !== root; p = p.parentElement) {
+      if (getComputedStyle(p).overflowX === 'visible') continue;
+      const q = layoutPos(p, root);
+      if (!q) continue;
+      c.l = Math.max(c.l, q.x); c.t = Math.max(c.t, q.y); c.r = Math.min(c.r, q.x + p.offsetWidth); c.b = Math.min(c.b, q.y + p.offsetHeight);
+    }
+    return c;
+  };
   const add = (x: number, y: number, w: number, h: number) => {
-    if (w < 2 || h < 2) return;
-    l = Math.min(l, x); t = Math.min(t, y); r = Math.max(r, x + w); b = Math.max(b, y + h);
+    const x0 = Math.max(x, clip.l), y0 = Math.max(y, clip.t), x1 = Math.min(x + w, clip.r), y1 = Math.min(y + h, clip.b);
+    if (x1 - x0 < 2 || y1 - y0 < 2) return;
+    l = Math.min(l, x0); t = Math.min(t, y0); r = Math.max(r, x1); b = Math.max(b, y1);
   };
   // deo unutar elementa (red teksta, svg) u lokalnim px elementa: razlika BCR-ova / uvećanje elementa
   const inner = (el: HTMLElement, rect: DOMRect, p: {x: number; y: number}) => {
@@ -259,6 +274,7 @@ export const visualBox = (root: HTMLElement): {l: number; t: number; r: number; 
       // ikonica/oblik: spoljni <svg> u HTML roditelju
       if (node.tagName.toLowerCase() === 'svg' && node.parentElement instanceof HTMLElement) {
         const par = node.parentElement, p = layoutPos(par, root);
+        clip = clipOf(par);
         if (p) inner(par, node.getBoundingClientRect(), p);
       }
       return;
@@ -271,6 +287,7 @@ export const visualBox = (root: HTMLElement): {l: number; t: number; r: number; 
     if (/blur\((\d{2,}|[89])/.test(cs.filter)) return;  // sjaj/oreol: ukras oko elementa, nije njegova veličina
     const p = layoutPos(el, root);
     if (!p) return;
+    clip = clipOf(el);
     const paints = ['IMG', 'VIDEO', 'CANVAS'].includes(el.tagName) || opaque(cs.backgroundColor) || (cs.backgroundImage && cs.backgroundImage !== 'none')
       || (parseFloat(cs.borderTopWidth) > 0.5 && opaque(cs.borderTopColor));
     if (paints) add(p.x, p.y, el.offsetWidth, el.offsetHeight);
@@ -287,7 +304,7 @@ export const visualBox = (root: HTMLElement): {l: number; t: number; r: number; 
 export type Pads = {open?: number; rest?: number; below?: number};
 const CenterFit: React.FC<{zoneW: number; areaH: number; children: React.ReactNode; measure?: React.ReactNode; below?: number}> = ({zoneW, areaH, children, measure, below = 0.5}) => {
   // Meri se KONAČAN izgled momenta (skrivena kopija na kraju momenta, `measure`), ne trenutni frejm: centar se nikad ne
-  // menja usred animacije (Petar 27.11., forbes v2 00:22 i 1:23: natpis koji se izoštri, prst i "Following" su menjali
+  // menja usred animacije (CCC 27.11., forbes v2 00:22 i 1:23: natpis koji se izoštri, prst i "Following" su menjali
   // meru, pa je cela grupa poskakivala). Isti centar u svakom frejmu i u svakom tabu renderovanja.
   const ref = useRef<HTMLDivElement>(null);
   const [off, setOff] = useState({x: 0, y: 0});
@@ -298,7 +315,7 @@ const CenterFit: React.FC<{zoneW: number; areaH: number; children: React.ReactNo
     if (!vb) return;
     const x = Math.round(zoneW / 2 - (vb.l + vb.r) / 2);
     // `below` = deo slobodnog prostora ispod grupe (0.5 = sredina). Scena 2: grupa niže, bliže hooku/titlu, jer je vrh
-    // ekrana zona Instagram trake (Petar 27.11., aazar-trial-2 00:03)
+    // ekrana zona Instagram trake (CCC 27.11., test 00:03)
     let y = Math.round(areaH - vb.b - (areaH - (vb.b - vb.t)) * below);
     if (vb.b - vb.t > areaH) y = Math.round(areaH - vb.b);
     if (Math.abs(x - off.x) > 0.5 || Math.abs(y - off.y) > 0.5) setOff({x, y});
@@ -338,7 +355,8 @@ const Glass: React.FC<{style?: React.CSSProperties; glow?: number; strong?: bool
       <div style={{position: 'absolute', inset: 0, borderRadius: r, pointerEvents: 'none',
         background: `linear-gradient(140deg, rgba(255,255,255,${th.dark ? 0.16 : 0.5}) 0%, rgba(255,255,255,0) 42%)`}} />
       {sw > 0 && sw < 1 ? (
-        <div style={{position: 'absolute', inset: 0, borderRadius: r, overflow: 'hidden', pointerEvents: 'none', zIndex: 3}}>
+        <div style={{position: 'absolute', inset: 0, borderRadius: r, overflow: 'hidden', pointerEvents: 'none'}}>
+          {/* ispod sadržaja (redosled u DOM-u): odsjaj prelazi preko stakla, nikad preko teksta i brojeva (22.12.2026) */}
           <div style={{position: 'absolute', top: 0, bottom: 0, left: 0, width: '60%',
             transform: `translateX(${-120 + sw * 290}%) skewX(-18deg)`,
             background: `linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,${th.dark ? 0.13 : 0.55}) 50%, rgba(255,255,255,0) 100%)`}} />
@@ -433,7 +451,7 @@ const Stat: React.FC<{d: any}> = ({d}) => {
   const v = String(d.value);
   const size = Math.max(120, Math.min(190, Math.floor(1350 / Math.max(4, v.length))));
   const subAt = at0(d.sub, Math.min(0.8, c.dur * 0.45));
-  // Nikad prazan kadar (recenzija ai-actor-0 v1, s15): kartica sa natpisom ulazi odmah, a broj se odbrojava na reč.
+  // Nikad prazan kadar (recenzija test v1, s15): kartica sa natpisom ulazi odmah, a broj se odbrojava na reč.
   const parts = [
     {h: (d.src ? Math.min(size, 150) + 164 : size) + (d.label ? 70 : 0) + (d.of ? 90 : 0) + 60, at: 0, el: (
       <Glass glow={0.5} style={{width: 880, padding: '42px 56px 46px', textAlign: 'center'}}>
@@ -550,7 +568,7 @@ const Framework: React.FC<{d: any; done: boolean}> = ({d, done}) => {
         </>
       ) : null}
       {items.map((x, i) => {
-        const tIn = done ? beat(c, x, i, n) : Math.min(0.15 + i * 0.16, c.dur * 0.4);
+        const tIn = done ? beat(c, x, i, n) : Math.min(staggerAt(0, i), c.dur * 0.4);
         // hook (moment od 0 s): pločice su tu od prvog frejma (principles.md 55), a na broj ("three") svaka redom
         // "udari" (110) — prvi frejm pun, a ipak prati izgovoreno
         const p = c.first && !done ? 1 : prog(c, tIn);
@@ -558,8 +576,8 @@ const Framework: React.FC<{d: any; done: boolean}> = ({d, done}) => {
         const on = done ? ease(c.t, tIn + 0.1, 0.5) : 0;
         const base = pop(p, 30);
         // Najava (imena skrivena): talas "skeniranja" ide preko pločica dok čekamo imena, da ništa ne stoji mirno
-        // duže od 2 s (Petar 22.11., dyn-meta 0:05–0:10; principles.md 63).
-        // Ime sa "at" se izoštri TAČNO kad ga izgovori (Petar 26.11., test-24-10 00:29: pokazao je na pločice i rekao
+        // duže od 2 s (CCC 22.11., test 0:05–0:10; principles.md 63).
+        // Ime sa "at" se izoštri TAČNO kad ga izgovori (CCC 26.11., test-24-10 00:29: pokazao je na pločice i rekao
         // šta piše, a tekst ostao zamućen; principles.md 101). Izgovoreno ime više ne talasa.
         const nameAt = !done && typeof x?.atT === 'number' ? x.atT : null;
         const seen = nameAt === null ? 0 : ease(c.t, nameAt, 0.35);
@@ -575,7 +593,7 @@ const Framework: React.FC<{d: any; done: boolean}> = ({d, done}) => {
                 background: done ? c.acc : '#2A2B31', border: `2px solid ${done ? 'transparent' : 'rgba(255,255,255,0.12)'}`,
                 transform: `scale(${done ? 0.6 + 0.4 * on : 1})`, boxShadow: done ? `0 0 20px ${rgba(c.acc, 0.6 * on)}` : undefined}}>
                 {done ? <Check size={30} color={onAccent(c.acc)} strokeWidth={3} />
-                  : <div style={{...font(800, 32, 1), color: c.th.mut}}>{i + 1}</div>}
+                  : <div style={{...font(800, 32, 1), color: 'rgba(255,255,255,0.78)'}}>{i + 1}</div>}
               </div>
             </div>
             {/* najava bez "?" (principles.md 76): pravo ime je tu, zamućeno dok ga ne izgovori; ikonica već kaže temu */}
@@ -1041,7 +1059,7 @@ const IgComment: React.FC<{d: any}> = ({d}) => {
 };
 
 /**
- * Resurs iz CTA-a (izveštaj, vodič, šablon) kao pravi predmet (recenzija ai-actor-0 v2, s29): stranice ulaze odmah,
+ * Resurs iz CTA-a (izveštaj, vodič, šablon) kao pravi predmet (recenzija test v2, s29): stranice ulaze odmah,
  * naslov na reč, redovi se popunjavaju jedan po jedan, pozadinske stranice se rašire, oznaka ("FREE REPORT") iskoči —
  * vizual prati ono što govornik nudi, ne nasumičan šablon. Podaci: title, sub, badge, icon, rows (3–6), at, badgeAt.
  */
@@ -1262,11 +1280,11 @@ const Key: React.FC<{d: any}> = ({d}) => {
   // Jedna reč nikad ne stoji sama u svom redu (recenzija test-video-3 v1, s16 "loop") — spoji je sa naslovom.
   if (d.line2 && !/\s/.test(txt(d.line2).trim())) d = {...d, line1: `${d.line1} ${txt(d.line2).trim()}`, line2: undefined};
   if (d.layout === 'row') {
-    // Varijanta "row" (Petar 22.11., dyn-meta s07): ikonica levo, tekst desno poravnat levo — niža, ne gura se uz titl.
+    // Varijanta "row" (CCC 22.11., test s07): ikonica levo, tekst desno poravnat levo — niža, ne gura se uz titl.
     // Dynamic Edit je koristi za karticu scene 1.
     const big = d.line1.length > 14 ? 80 : 100;
     // Ručni prelom u ravnoteži (svaki red bez prelamanja): širina bloka = najduži red, pa je cela kartica tačno
-    // centrirana (Petar 22.11., dyn-meta s07). Prelom koji pravi pregledač širi kolonu do maxWidth i gura je ulevo.
+    // centrirana (CCC 22.11., test s07). Prelom koji pravi pregledač širi kolonu do maxWidth i gura je ulevo.
     const w1 = String(d.line1).split(' ');
     let rows1: string[] = [d.line1];
     if (d.line1.length > 14 && w1.length > 1) {
@@ -1408,7 +1426,7 @@ const Media: React.FC<{it: TopItem; sf: number}> = ({it, sf}) => {
 // ------------------------------------------------------------------ oblici iz klijentske recenzije (PLAN §13, faza B)
 /** Slika ili snimak u okviru: lagani zoom sve vreme (slika) / snimak od `start` (zamrzne se na kraju klipa). */
 /**
- * Lice u sredini okvira (recenzija ai-actor-0 v1, s05/s09): kod `cover` prikaza položaj slike se računa iz lica —
+ * Lice u sredini okvira (recenzija test v1, s05/s09): kod `cover` prikaza položaj slike se računa iz lica —
  * centar lica vodoravno u sredini okvira, uspravno na ~40% visine (prostor iznad glave). Bez lica: sredina.
  */
 const facePos = (f: any, w: number, h: number) => {
@@ -1530,7 +1548,7 @@ const Montage: React.FC<{d: any; sf: number; height: number}> = ({d, sf, height}
 };
 
 /**
- * Položen snimak/slika preko cele pozornice scene 3 (humanoid-dyn 24.11.: 16:9 klip je bio mala kartica na praznom
+ * Položen snimak/slika preko cele pozornice scene 3 (test 24.11.: 16:9 klip je bio mala kartica na praznom
  * ekranu): pun po širini, u sredini, iza zamućena uvećana verzija istog kadra; natpis dole kao kod uspravnog.
  */
 const WideFull: React.FC<{d: any; sf: number; height: number}> = ({d, sf, height}) => {
@@ -1577,7 +1595,7 @@ const Spotlight: React.FC<{d: any; sf: number; height: number}> = ({d, sf, heigh
   const tsize = title.length > 18 ? 76 : 92;
   const inner = (
     <>
-      {/* naslov stoji NISKO, malo iznad titla na liniji podele — gornja sigurna zona ostaje slobodna (recenzija ai-actor-0 v2, s04) */}
+      {/* naslov stoji NISKO, malo iznad titla na liniji podele — gornja sigurna zona ostaje slobodna (recenzija test v2, s04) */}
       {title ? <div style={{position: 'absolute', left: 0, right: 0, bottom: 150, display: 'flex', justifyContent: 'center',
         opacity: interpolate(k, [0, 0.4], [0, 1], {extrapolateRight: 'clamp'}),
         transform: `translateY(${(1 - k) * 30}px) scale(${0.86 + 0.14 * k})`}}>
@@ -1600,33 +1618,11 @@ const Spotlight: React.FC<{d: any; sf: number; height: number}> = ({d, sf, heigh
     if (portrait) return <VerticalFull d={{...d, caption: undefined}} sf={sf} height={height}>{inner}</VerticalFull>;
     return <div style={{position: 'absolute', inset: 0, overflow: 'hidden', background: '#000'}}>{layer}{inner}</div>;
   }
-  // "Ne postoji" (recenzija ai-actor-0 v1, s04): preokret se pokazuje NA samoj slici — na reč slika zaigra digitalno
-  // (pomereni pojasevi, RGB razdvajanje), pa izbledi u sivi "duh" sa linijama skeniranja. Tekst ostaje naslov.
-  const g = at0(fx, Math.min(0.8, c.dur * 0.3));
-  const gl = c.t >= g && c.t < g + 0.75 ? Math.sin(((c.t - g) / 0.75) * Math.PI) : 0;  // jačina glitch-a
-  const v = ease(c.t, g + 0.3, 0.9);  // nestajanje
-  const fr = Math.round(c.t * c.fps);
-  const rnd = (i: number) => {const x = Math.sin(fr * 12.9898 + i * 78.233) * 43758.5453; return x - Math.floor(x);};
-  const slices = gl > 0.05 ? [0, 1, 2, 3].map((i) => {
-    const y0 = rnd(i) * 85, hh = 4 + rnd(i + 9) * 12, dx = (rnd(i + 20) - 0.5) * 120 * gl;
-    return (
-      <div key={i} style={{position: 'absolute', inset: 0, clipPath: `inset(${y0}% 0 ${Math.max(0, 100 - y0 - hh)}% 0)`,
-        transform: `translateX(${dx}px)`, filter: `hue-rotate(${rnd(i + 30) * 90 * gl}deg)`}}>{layer}</div>
-    );
-  }) : null;
+  // "Ne postoji": na reč slika mirno izbledi u sivi "duh" (principles.md 21, 75: bez glitch-a, pojaseva i linija skeniranja).
+  const v = ease(c.t, at0(fx, Math.min(0.8, c.dur * 0.3)), 0.9);
   return (
     <div style={{position: 'absolute', inset: 0, overflow: 'hidden', background: '#000'}}>
-      <div style={{position: 'absolute', inset: 0, opacity: 1 - 0.72 * v, transform: `translateX(${(rnd(99) - 0.5) * 16 * gl}px)`,
-        filter: `grayscale(${v}) contrast(${1 + 0.25 * v}) blur(${1.4 * v}px)`}}>
-        {layer}
-        {gl > 0.05 ? <div style={{position: 'absolute', inset: 0, transform: `translateX(${10 * gl}px)`, mixBlendMode: 'screen', opacity: 0.55 * gl,
-          filter: 'sepia(1) saturate(6) hue-rotate(-50deg)'}}>{layer}</div> : null}
-        {gl > 0.05 ? <div style={{position: 'absolute', inset: 0, transform: `translateX(${-10 * gl}px)`, mixBlendMode: 'screen', opacity: 0.55 * gl,
-          filter: 'sepia(1) saturate(6) hue-rotate(150deg)'}}>{layer}</div> : null}
-        {slices}
-      </div>
-      <div style={{position: 'absolute', inset: 0, opacity: Math.max(gl * 0.8, v * 0.55), pointerEvents: 'none',
-        background: 'repeating-linear-gradient(0deg, rgba(255,255,255,0.10) 0px, rgba(255,255,255,0.10) 2px, rgba(0,0,0,0) 2px, rgba(0,0,0,0) 6px)'}} />
+      <div style={{position: 'absolute', inset: 0, opacity: 1 - 0.72 * v, filter: `grayscale(${v}) blur(${1.4 * v}px)`}}>{layer}</div>
       {inner}
     </div>
   );
@@ -1646,7 +1642,7 @@ const MediaText: React.FC<{d: any; sf: number}> = ({d, sf}) => {
   const pm = prog(c, 0, 0.7);
   // Logo se NIKAD ne iseca (recenzija test-video-3 v1, s06): ceo, u neon pločici, sa blagim lebdenjem — ne u okviru slike.
   const bob = Math.sin(c.t * 1.8) * 8;
-  // Duža scena = 2–3 slike u istom okviru (recenzija ai-actor-0 v1, s21): `more: [{file, at}]` se smenjuju na reč
+  // Duža scena = 2–3 slike u istom okviru (recenzija test v1, s21): `more: [{file, at}]` se smenjuju na reč
   // (meki prelaz + blagi zoom-in nove), da jedna slika ne stoji 8 s.
   const more: any[] = (d.more ?? []).filter((m: any) => m?.src);
   const media = isLogo(d)
@@ -1736,7 +1732,7 @@ const PersonCard: React.FC<{d: any}> = ({d}) => {
 };
 
 /**
- * Face-off (recenzija aazar-trial-1 v1, s01–s03): kad se dve strane porede, OBE su u kadru od prvog frejma —
+ * Face-off (recenzija test v1, s01–s03): kad se dve strane porede, OBE su u kadru od prvog frejma —
  * gledalac odmah vidi KO se poredi, a onda se animira ono o čemu se priča. Svaka strana: kartica sa licem
  * (centrirano iz detekcije), logo brenda zakačen na dnu kartice, ime ispod, pa vrednosti koje ulaze na reč i
  * odbrojavaju (`values: [{text, at, tone, label}]` — nova zameni prethodnu, ista kartica ostaje). `tone: "bad"` =
@@ -1805,7 +1801,7 @@ const Faceoff: React.FC<{d: any; sf: number}> = ({d, sf}) => {
 };
 
 /**
- * Pillars (recenzija aazar-trial-1 v3, s02/s27): brojke dve-tri strane kao stubići, a na vrhu SVAKOG stubića lice/logo
+ * Pillars (recenzija test v3, s02/s27): brojke dve-tri strane kao stubići, a na vrhu SVAKOG stubića lice/logo
  * te strane — zna se čiji je koji. `sets`: [{label, at, values: [n…], display: ["$4.2M"…], tones: ["good","bad"],
  * note: {text, at}}] — svaki skup ulazi na reč, stubići glatko narastu/smanje se na nove vrednosti (pratioci → prihod),
  * lica putuju sa vrhom stubića. Ime ispod osnove.
@@ -1816,7 +1812,7 @@ const Pillars: React.FC<{d: any}> = ({d}) => {
   const sets: any[] = d.sets ?? [];
   const n = bars.length;
   // vrh najvišeg stubića: vrednost (70) + lice (AV) ispod natpisa skupa i "note" (0–120) — ništa se ne dodiruje (principle 13)
-  const BW = n === 3 ? 170 : 200, GAP = n === 3 ? 90 : 170, AV = 132, BASE = 610, MAXH = 230, MINH = 34;
+  const BW = n === 3 ? 170 : 200, GAP = n === 3 ? 90 : 170, AV = 132, BASE = 541, MAXH = 161, MINH = 28;  // cela grupa ≤ 624 px: natpis ostaje ispod gornje IG trake (y ≥ 240)
   const times = sets.map((s, i) => at0(s, i === 0 ? 0.25 : 0.8 + i));
   let cur = 0;
   times.forEach((tt, i) => { if (c.t >= tt) cur = i; });
@@ -1835,7 +1831,7 @@ const Pillars: React.FC<{d: any}> = ({d}) => {
   const noteT = note ? at0(note, (times[cur] ?? 0) + 0.9) : 0;
   const kn = note ? ease(c.t, noteT, 0.6, Easing.bezier(0.34, 1.4, 0.64, 1)) : 0;
   return (
-    <div style={{width: ZONE.w, height: 680, position: 'relative'}}>
+    <div style={{width: ZONE.w, height: 606, position: 'relative'}}>
       {setLabel ? (
         <div style={{position: 'absolute', left: 0, right: 0, top: 0, textAlign: 'center', ...font(700, fit(setLabel, 700, 36, ZONE.w, 24)), color: c.th.mut,
           whiteSpace: 'nowrap',
@@ -1848,21 +1844,22 @@ const Pillars: React.FC<{d: any}> = ({d}) => {
       ) : null}
       <div style={{position: 'absolute', left: x0 - 40, width: totalW + 80, top: BASE, height: 3, borderRadius: 3, background: c.th.line}} />
       {bars.map((b, i) => {
-        // ulaz stubića: za ~0.3 s cela kolona (lice, ime) na mestu, bez bledog početka (aazar-trial-2 00:03)
+        // ulaz stubića: za ~0.3 s cela kolona (lice, ime) na mestu, bez bledog početka (test 00:03)
         const inn = c.swap ? 1 : enterK(c.t, staggerAt(0, i), 0.5);
         // visina: od prethodnog skupa ka trenutnom (glatko), prvi skup raste od nule
-        const prev = cur > 0 ? hOf(cur - 1, i) : 0;
         const k = ease(c.t, (times[cur] ?? 0) + i * 0.12, 1.0, CAM_GLIDE);
-        const h = (prev + (hOf(cur, i) - prev) * k) * (cur === 0 ? 1 : 1);
-        const hh = cur === 0 ? hOf(0, i) * k : h;
+        // visina se nastavlja od one koja je TRENUTNO na ekranu: i kad novi skup stigne pre nego što je prethodni narastao,
+        // stubić ne skoči na punu staru visinu (test 19.2 s, 22.12.2026)
+        let hh = 0;
+        for (let si = 0; si <= cur; si++) hh += (hOf(si, i) - hh) * ease(c.t, (times[si] ?? 0) + i * 0.12, 1.0, CAM_GLIDE);
         const tone = sets[cur]?.tones?.[i];
         const col = tone === 'bad' ? TONES.bad : tone === 'good' ? c.acc : c.th.hi;
         const shown = sets[cur]?.display?.[i] ?? String(sets[cur]?.values?.[i] ?? '');
-        // Ono što je već na ekranu se NE resetuje kad stigne novi skup (recenzija aazar-trial-1 v4, s02, principle 44):
+        // Ono što je već na ekranu se NE resetuje kad stigne novi skup (recenzija test v4, s02, principle 44):
         // nepromenjena vrednost stoji puna; promenjena prelazi iz stare u novu (bez vraćanja na nulu).
         const before = cur > 0 ? (sets[cur - 1]?.display?.[i] ?? String(sets[cur - 1]?.values?.[i] ?? '')) : null;
         const same = before !== null && before === shown;
-        const kv = same ? 1 : k;
+        const kv = same ? 1 : cur > 0 ? ease(c.t, times[cur] ?? 0, 0.25) : k;  // nova vrednost je odmah čitljiva
         const valueText = same ? shown : countUp(shown, k);
         const left = x0 + i * (BW + GAP);
         const top = BASE - hh;
@@ -1893,7 +1890,7 @@ const Pillars: React.FC<{d: any}> = ({d}) => {
 };
 
 /**
- * Scena — full-screen custom animacija (recenzija aazar-trial-1 v3 + vlasnik): kad govornik objašnjava nešto što
+ * Scena — full-screen custom animacija (recenzija test v3 + vlasnik): kad govornik objašnjava nešto što
  * gledalac treba da ZAMISLI, ceo gornji deo postaje pozornica i stvari o kojima se priča odglume to na reč.
  * Glumci su PRAVI asseti (reklama, proizvod, logo, lice); grafika (ikonica/tekst) samo kad asseta nema.
  *   actors: [{id, file | icon | text, x, y, size, aspect?, at?, frame?, round?}] — x/y = centar u px gornjeg dela (1080 × visina), size = širina
@@ -2040,7 +2037,7 @@ const Scene: React.FC<{d: any; sf: number; height: number}> = ({d, height}) => {
       <div key={`t${i}`} style={{position: 'absolute', left: x, top: y, zIndex: 3000, whiteSpace: 'nowrap',
         transform: `translate(-50%, -50%) scale(${(stamp ? 1.5 - 0.5 * k : 0.7 + 0.3 * k)}) rotate(${stamp ? -8 : 0}deg)`, opacity: Math.min(1, k * 1.5) * (1 - gone),
         ...font(900, ts, 1), letterSpacing: stamp ? '0.02em' : '-0.02em',
-        color: stamp ? col : onAccent(col), background: stamp ? 'rgba(0,0,0,0.35)' : col,
+        color: stamp ? col : onAccent(col), background: stamp ? rgba(c.th.dark ? '#0A0A0B' : '#FFFFFF', 0.86) : col,
         border: stamp ? `6px solid ${col}` : undefined, padding: stamp ? '10px 26px' : '10px 26px', borderRadius: 18,
         textTransform: stamp ? 'uppercase' : undefined, boxShadow: `0 0 40px ${rgba(col, 0.35)}`}}>{b.text}</div>,
     );
@@ -2092,13 +2089,14 @@ const Logo: React.FC<{d: any}> = ({d}) => {
   // poluprazan kadar dok se čeka prvo ime; principles.md 97); inače svi u JEDNOM redu
   const cols = list.length === 4 ? 2 : Math.min(4, list.length);
   const size0 = list.length === 4 ? 250 : list.length >= 4 ? 190 : list.length === 3 ? 240 : 300;
-  // humanoid-dyn 24.11.: širok znak "FIGURE" je pao u drugi red → pločice i imena se smanje koliko treba da red stane
+  // test 24.11.: širok znak "FIGURE" je pao u drugi red → pločice i imena se smanje koliko treba da red stane
   const gapX = list.length > 4 ? 30 : 56, nm0 = 44;
   // širina imena (font 800): ~0.66 visine slova po znaku; rezerva 30 px da red sigurno stane
   const units = list.map((x) => Math.max((x?.w && x?.h && x.w / x.h > 2.2 ? 1.9 : 1), String(x?.name ?? '').length * 0.66 * nm0 / size0));
   const rowsU = Array.from({length: Math.ceil(units.length / cols)}, (_, r) => units.slice(r * cols, r * cols + cols));
   const kFit = Math.min(1, ...rowsU.map((u) => (ZONE.w - 30 - gapX * (u.length - 1)) / (size0 * u.reduce((a, b) => a + b, 0))));
   const size = Math.round(size0 * kFit), nmSize = Math.round(nm0 * kFit);
+  const wait = c.th.dark ? 0.55 : 0.8;  // dok čeka reč: prigušena, ali se logo čita (na svetloj podlozi 0.38 je bila siva mrlja)
   return (
     <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 34}}>
       {d.title ? <div style={{...font(700, 46), color: c.th.mut}}>{d.title}</div> : null}
@@ -2107,12 +2105,12 @@ const Logo: React.FC<{d: any}> = ({d}) => {
         {list.map((x, i) => {
           const on = ease(c.t, times[i], 0.55);
           const nm = ease(c.t, times[i] + 0.12, 0.5);
-          const inn = ease(c.t, i * 0.14, 0.75, Easing.bezier(0.2, 0.9, 0.25, 1));  // ulazak: odozdo, sa rotacijom, jedna za drugom
+          const inn = pop(prog(c, i * 0.06));  // ulazak: bloom kao svi šabloni (principles.md 75), cela mreža za ~0.3 s
           const bob = (1 - on) * Math.sin((c.t + i * 0.7) * 2.4) * 6;            // dok čeka: lagano lebdi
           return (
             <div key={i} style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 22,
-              opacity: Math.min(1, inn * 1.6), transform: `translateY(${(1 - inn) * 90 + bob}px) rotate(${(1 - inn) * (i % 2 ? 9 : -9)}deg)`}}>
-              <div style={{opacity: 0.38 + 0.62 * on, filter: on < 0.99 ? `grayscale(${1 - on}) brightness(${0.72 + 0.28 * on})` : undefined,
+              ...inn, transform: `translateY(${bob}px) ${inn.transform}`}}>
+              <div style={{opacity: wait + (1 - wait) * on, filter: on < 0.99 ? `grayscale(${0.6 * (1 - on)})` : undefined,
                 transform: `scale(${0.9 + 0.1 * on + 0.06 * Math.sin(Math.PI * on)})`, boxShadow: `0 0 ${46 * on}px ${rgba(c.acc, 0.35 * on)}`, borderRadius: size * 0.29}}>
                 <LogoPlate f={x} size={size} at={times[i]} />
               </div>
@@ -2156,7 +2154,7 @@ const FOCUS_C = {x: 540, y: 540};  // centar sigurne zone gornjeg dela (x 90–9
 
 const picPlan = (d: any, H: number, kind = 'screenshot'): PicPlan => {
   const W = 1080, iw = d.w || 1600, ih = d.h || 1000;
-  // Fotografija se NIKAD ne seče da popuni ekran (recenzija ai-actor-0 v2, s19): preko celog gornjeg dela samo kad
+  // Fotografija se NIKAD ne seče da popuni ekran (recenzija test v2, s19): preko celog gornjeg dela samo kad
   // `cover` odseca ≤ 12 % — inače ceo kadar, manji, na čistoj podlozi (prozor), kao ostali asseti.
   if (kind === 'image' && !d.focus && !d.highlight) {
     const cut = 1 - Math.min((iw / ih) / (W / H), (W / H) / (iw / ih));
@@ -2193,7 +2191,7 @@ const picPlan = (d: any, H: number, kind = 'screenshot'): PicPlan => {
   }
   // 2) blend — i svetla stranica sa izgovorenim oznakama čija je ivica jednobojna bar sa 2 strane (članak: belo
   // oko teksta, tamno zaglavlje gore): kamera sme da priđe tekstu krupno, iza je boja stranice (recenzija
-  // ai-actor-0 v1, s13/s17 — prozor je ostavljao citat i cene sitnim)
+  // test v1, s13/s17 — prozor je ostavljao citat i cene sitnim)
   const markedLight = (d.marks ?? []).some((m: any) => m.rect && m.rect.w && !m.blur) && (d.edgeSides?.length ?? 0) >= 2
     && typeof d.edge === 'string' && d.edge.length === 7 && lum(d.edge) > 0.6;
   if (d.edgeUniform || markedLight) {
@@ -2209,7 +2207,7 @@ const picPlan = (d: any, H: number, kind = 'screenshot'): PicPlan => {
 /** Pogled koji stavlja označenu frazu (marker) u sredinu, malo bliže od trenutnog pogleda (s14/s15 recenzije). */
 const markView = (v1: View, m: any, iw: number, ih: number, free = false, W = 1080, main?: any,
                   center: {x: number; y: number} = FOCUS_C, fitW = 860): View => {
-  // Recenzija ai-actor-0 v1 (s13, s17): istaknut tekst na KRAJU pokreta je u sredini kadra i KRUPAN.
+  // Recenzija test v1 (s13, s17): istaknut tekst na KRAJU pokreta je u sredini kadra i KRUPAN.
   // `center` = sredina vidljivog dela (gornji deo: FOCUS_C; prozor: sredina prozora — ranije je i prozor koristio
   // 540/540 sa celog ekrana, pa je fraza završavala dole desno). Zoom: red teksta ~70 px na ekranu, a sve označene
   // fraze zajedno staju u `fitW`; nikad dalje od dosadašnjeg pogleda osim kad mora da stane.
@@ -2218,7 +2216,7 @@ const markView = (v1: View, m: any, iw: number, ih: number, free = false, W = 10
   const sv = W / v1.w;
   let sc = Math.min(fitW / r.w, Math.max(sv * 1.05, Math.min(70 / lh, sv * 3.2)));
   // Oznaka unutar NASLOVA (kratak istaknut deo, do ~4 reda): ceo naslov mora da stane — zoom staje tamo gde staje
-  // (ai-actor-0-r2 pregled kadrova: "$38000" i "ad pulled" krupno, a naslov isečen desno; principles.md 51).
+  // (test-r2 pregled kadrova: "$38000" i "ad pulled" krupno, a naslov isečen desno; principles.md 51).
   // Pasus (duži istaknut deo) ostaje krupno na oznaci.
   // Samo pravi naslov: krupan font, pa i kad ceo stane, red teksta ostaje ≥ 34 px (inače je to pasus — ostaje zoom na
   // oznaci; prva verzija pravila je i kratke pasuse smanjila na celu stranicu sa sitnim tekstom).
@@ -2242,6 +2240,25 @@ const markView = (v1: View, m: any, iw: number, ih: number, free = false, W = 10
   }
   if (free) return {x, y, w, h};
   return {x: Math.min(Math.max(x, 0), Math.max(0, iw - w)), y: Math.min(Math.max(y, 0), Math.max(0, ih - h)), w, h};
+};
+
+/** Redovi oznake spremni za marker: komadi istog reda (izmereni odvojeno, npr. poslednji razmak) spojeni u jedan, da se
+ *  marker ne duplira na kraju reda (test 0:51). Preklop između redova rešava zajednički sloj (opacity na grupi). */
+const markLines = (m: any, gap = 3): any[] => {
+  const out: any[] = [];
+  for (const q of (m.lines?.length ? m.lines : [m.rect]) as any[]) {
+    const p = out[out.length - 1];
+    if (p && Math.abs(p.y - q.y) < 0.5 * Math.min(p.h, q.h) && q.x - (p.x + p.w) < Math.max(p.h, q.h) && q.x >= p.x) {
+      const y = Math.min(p.y, q.y), r = Math.max(p.x + p.w, q.x + q.w), b = Math.max(p.y + p.h, q.y + q.h);
+      out[out.length - 1] = {x: p.x, y, w: r - p.x, h: b - y};
+    } else out.push({...q});
+  }
+  // redovi se na stranici preklapaju (slovo je više od proreda): marker nikad preko markera (principles.md 120)
+  for (let i = 1; i < out.length; i++) {
+    const a = out[i - 1], b = out[i], over = a.y + a.h + gap - b.y;
+    if (over > 0 && b.y > a.y) { a.h -= over / 2; b.y += over / 2; b.h -= over / 2; }
+  }
+  return out;
 };
 
 /** Sve izgovorene oznake zajedno (ne samo prva): pravougaonik koji ih obuhvata + visina reda + prvi takt. */
@@ -2278,19 +2295,20 @@ const LiftCard: React.FC<{d: any; r: any; k: number; s0: number; x0: number; y0:
       overflow: 'hidden', zIndex: 5, background: d.edge && d.edge.length === 7 ? d.edge : '#FFFFFF',
       boxShadow: `0 ${30 * k}px ${80 * k}px rgba(0,0,0,${0.55 * k}), 0 0 0 1.5px rgba(255,255,255,${0.15 * k})`}}>
       {d.src ? <Img src={staticFile(d.src)} style={{position: 'absolute', left: -(r.x - p) * sc, top: -(r.y - pv) * sc, width: iw * sc, height: ih * sc}} /> : null}
-      {marks.flatMap((m, i) => {
-        const at = at0(m, 0.4), lines: any[] = m.lines?.length ? m.lines : [m.rect];
-        const total = lines.reduce((a, q) => a + q.w, 0) || 1;
-        let acc = 0;
-        return lines.map((q, j) => {
-          const mk = ease(c.t, at + (acc / total) * 0.45, 0.45 * (q.w / total) + 0.05);
-          acc += q.w;
-          if (mk <= 0) return null;
-          return <div key={`${i}-${j}`} style={{position: 'absolute', left: (q.x - 6 - (r.x - p)) * sc, top: (q.y - 6 - (r.y - pv)) * sc,
-            width: (q.w + 12) * sc * mk, height: (q.h + 12) * sc, borderRadius: 6 * sc,
-            background: rgba(c.acc, lightPage ? 0.55 : 0.4), mixBlendMode: lightPage ? 'multiply' : 'screen'}} />;
-        });
-      })}
+      <div style={{position: 'absolute', inset: 0, opacity: lightPage ? 0.55 : 0.4, mixBlendMode: lightPage ? 'multiply' : 'screen'}}>
+        {marks.flatMap((m, i) => {
+          const at = at0(m, 0.4), lines: any[] = markLines(m);
+          const total = lines.reduce((a, q) => a + q.w, 0) || 1;
+          let acc = 0;
+          return lines.map((q, j) => {
+            const mk = ease(c.t, at + (acc / total) * 0.45, 0.45 * (q.w / total) + 0.05);
+            acc += q.w;
+            if (mk <= 0) return null;
+            return <div key={`${i}-${j}`} style={{position: 'absolute', left: (q.x - 6 - (r.x - p)) * sc, top: (q.y - 6 - (r.y - pv)) * sc,
+              width: (q.w + 12) * sc * mk, height: (q.h + 12) * sc, borderRadius: 6 * sc, background: c.acc}} />;
+          });
+        })}
+      </div>
     </div>
   );
 };
@@ -2308,12 +2326,12 @@ const PicLayer: React.FC<{d: any; s: number; tx: number; ty: number; kh: number;
     <div style={{position: 'absolute', left: 0, top: 0, width: iw, height: ih, transformOrigin: '0 0',
       transform: `translate(${tx}px, ${ty}px) scale(${s})`}}>
       <div style={{position: 'absolute', inset: 0, background: bg}} />
-      {/* Isticanje (principles.md 59, Petar 22.11.): iza slike oblik u boji pozadine OKO istaknutog dela (dimBg, izmereno
+      {/* Isticanje (principles.md 59, CCC 22.11.): iza slike oblik u boji pozadine OKO istaknutog dela (dimBg, izmereno
           u engine-u), preko cele pozornice; ostatak slike smanji vidljivost i utopi se u njega, bez "isečene" ivice. */}
       {kh > 0 && d.dimBg && !d.lift ? <div style={{position: 'absolute', left: -iw * 4, top: -ih * 4, width: iw * 9, height: ih * 9,
         background: d.dimBg, opacity: Math.min(1, kh * 1.6)}} /> : null}
       {/* pozadina oko istaknutog dela NIJE jednobojna (gradijent, slika): "podizanje" umesto utapanja — stranica se
-          zamuti i potamni, istaknuti deo izađe napred kao kartica sa senkom (Petar 22.11. v6, s02; principles.md 59) */}
+          zamuti i potamni, istaknuti deo izađe napred kao kartica sa senkom (CCC 22.11. v6, s02; principles.md 59) */}
       {d.src ? <Img src={staticFile(d.src)} style={{position: 'absolute', inset: 0, width: iw, height: ih,
         ...(d.lift ? {filter: kh > 0.01 ? `blur(${7 * kh}px) brightness(${1 - 0.5 * kh})` : undefined} : {opacity: 1 - 0.78 * kh})}} /> : null}
       {hl && hl.w && !d.hideFocus ? (
@@ -2324,7 +2342,7 @@ const PicLayer: React.FC<{d: any; s: number; tx: number; ty: number; kh: number;
         </div>
       ) : null}
       {(d.hideFocus ? [] : marks).flatMap((m, i) => {
-        const at = at0(m, 0.4), lines: any[] = m.lines?.length ? m.lines : [m.rect], p2 = 6;
+        const at = at0(m, 0.4), p2 = 6, lines: any[] = markLines(m, 2 * p2 + 3);
         const total = lines.reduce((a, q) => a + q.w, 0) || 1;
         let acc = 0;
         return lines.map((r, j) => {
@@ -2396,7 +2414,7 @@ const PictureFull: React.FC<{d: any; plan: PicPlan}> = ({d, plan}) => {
 };
 
 /**
- * Čitanje sa stranice (Petar 24.11., humanoid-dyn 00:21, principles.md 96) — JEDAN stil za svaki istaknut tekst na
+ * Čitanje sa stranice (CCC 24.11., test 00:21, principles.md 96) — JEDAN stil za svaki istaknut tekst na
  * screenshotu, u gornjoj polovini (Split, Dynamic scena 2) i preko celog ekrana (scena 4):
  *  - kamera od prvog frejma ide KA delu koji se ističe (zoom + pomeranje), nikad mirna stranica;
  *  - istaknuta rečenica (ceo red, cela širina kolone, `block` iz `ccc shot --mark`) ostaje puna, ostatak stranice
@@ -2450,7 +2468,7 @@ const Read: React.FC<{d: any; height: number; zone: {t: number; b: number}}> = (
     // cela rečenica staje u sigurnu zonu; red teksta najviše ~90 px (kratka fraza ne postaje ogromna)
     // + okvir rečenice (10 px sa strane, ~0.18 reda gore/dole) i lagani nastavak zuma (+4 %) moraju da ostanu u zoni
     const DRIFT = 1.04, bw = b.w + 20, bh = b.h + 2 * Math.max(4, st.lh * 0.18);
-    // red teksta najviše 90 px u gornjoj polovini, 130 px preko celog ekrana (ramp-dyn: naslov je bio sitan na celom ekranu)
+    // red teksta najviše 90 px u gornjoj polovini, 130 px preko celog ekrana (test: naslov je bio sitan na celom ekranu)
     const lhMax = Z.b - Z.t > 800 ? 130 : 90;
     const sc = Math.min((Z.r - Z.l) / (bw * DRIFT), (Z.b - Z.t - 10) / (bh * DRIFT), lhMax / Math.max(8, st.lh), (W / iw) * 4);
     return {x: b.x + b.w / 2 - zc.x / sc, y: b.y + b.h / 2 - zc.y / sc, w: W / sc, h: H / sc};
@@ -2489,18 +2507,20 @@ const Read: React.FC<{d: any; height: number; zone: {t: number; b: number}}> = (
     return (
       <div key={key} data-ccc-focus="1" style={{position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h, overflow: 'hidden', opacity: op}}>
         <Img src={staticFile(d.src)} style={{position: 'absolute', left: -r.x, top: -r.y, width: iw, height: ih}} />
-        {ms.filter((m) => inside(m, st.b)).flatMap((m, mi) => {
-          const at = at0(m, 0.4), lines: any[] = m.lines?.length ? m.lines : [m.rect];
-          const total = lines.reduce((a, q) => a + q.w, 0) || 1;
-          let acc = 0;
-          return lines.map((q, j) => {
-            const mk = ease(c.t, at + (acc / total) * 0.45, 0.45 * (q.w / total) + 0.05);
-            acc += q.w;
-            if (mk <= 0) return null;
-            return <div key={`${mi}-${j}`} style={{position: 'absolute', left: q.x - 5 - r.x, top: q.y - 3 - r.y, width: (q.w + 10) * mk, height: q.h + 6,
-              borderRadius: 6, background: rgba(c.acc, light ? 0.6 : 0.42), mixBlendMode: light ? 'multiply' : 'screen'}} />;
-          });
-        })}
+        <div style={{position: 'absolute', inset: 0, opacity: light ? 0.6 : 0.42, mixBlendMode: light ? 'multiply' : 'screen'}}>
+          {ms.filter((m) => inside(m, st.b)).flatMap((m, mi) => {
+            const at = at0(m, 0.4), lines: any[] = markLines(m);
+            const total = lines.reduce((a, q) => a + q.w, 0) || 1;
+            let acc = 0;
+            return lines.map((q, j) => {
+              const mk = ease(c.t, at + (acc / total) * 0.45, 0.45 * (q.w / total) + 0.05);
+              acc += q.w;
+              if (mk <= 0) return null;
+              return <div key={`${mi}-${j}`} style={{position: 'absolute', left: q.x - 5 - r.x, top: q.y - 3 - r.y, width: (q.w + 10) * mk, height: q.h + 6,
+                borderRadius: 6, background: c.acc}} />;
+            });
+          })}
+        </div>
       </div>
     );
   };
@@ -2534,7 +2554,7 @@ const Tour: React.FC<{d: any; height: number}> = ({d, height}) => {
   // "cela stranica" = po širini, a kod visoke stranice vertikalno oko delova ture (ne vrh stranice sa zaglavljem)
   const tr: any[] = (d.tour ?? []).map((k: any) => k.rect ?? (k.mark ? marks.find((x: any) => String(x.text ?? '').toLowerCase() === String(k.mark).toLowerCase())?.rect : null)).filter(Boolean);
   // široka stranica (desktop, tekst u koloni): "cela" = pasus koji je `ccc shot --find` našao (focus), ne cela širina sa
-  // praznim marginama i ugrađenim sadržajem (humanoid-dyn 24.11.: "Video unavailable" iznad pasusa, desno prazno)
+  // praznim marginama i ugrađenim sadržajem (test 24.11.: "Video unavailable" iznad pasusa, desno prazno)
   const fx: any = d.focus && d.focus.w && d.focus.w < iw * 0.8 ? d.focus : null;
   const ax = fx ? Math.max(0, fx.x - 40) : 0, aw = fx ? Math.min(iw - ax, fx.w + 80) : iw;
   const allH = Math.min(ih, (H / W) * aw);
@@ -2550,7 +2570,7 @@ const Tour: React.FC<{d: any; height: number}> = ({d, height}) => {
     // kamera staje kad se vidi fraza SA kontekstom: kadar bar ~55% širine stranice (p6-split 24.11.: na 3x se videla
     // samo jedna reč, rečenica oko nje je nestala), najviše 3x
     // kadar oko ~4 širine izgovorene reči (najmanje 600 px stranice), ali ne uži od pola uske stranice: na širokoj stranici
-    // (2560 px) reč mora biti krupna, na uskoj se vidi i rečenica oko nje (p6-split, humanoid-dyn 24.11.)
+    // (2560 px) reč mora biti krupna, na uskoj se vidi i rečenica oko nje (p6-split, test 24.11.)
     const vw = Math.min(iw * 0.55, Math.max(r.w * 4, 600));
     const sc = Math.max(base * 1.2, Math.min(base * 3, W / vw, (H * 0.6) / r.h));
     const w = W / sc, h = H / sc;
@@ -2593,7 +2613,7 @@ const Screenshot: React.FC<{d: any; photo?: boolean}> = ({d, photo}) => {
   // fotografija (image) nije stranica: bez trake pregledača, samo ceo kadar u okviru na čistoj podlozi
   const barH = phone || photo ? 0 : 46;
   const capH = photo && d.caption ? 80 : 0;  // natpis ispod fotografije (npr. naziv serije)
-  // Dynamic scena 4 (`window`): stranica krupno, preko većeg dela ekrana (Petar 22.11. v6: vizual pokriva više prostora)
+  // Dynamic scena 4 (`window`): stranica krupno, preko većeg dela ekrana (CCC 22.11. v6: vizual pokriva više prostora)
   const maxW = d.window ? (phone ? 540 : 960) : phone ? 360 : 880, maxH = (d.window ? 1080 : 560) - barH - capH;
   const fw = Math.min(maxW, maxH * ar), fh = fw / ar;
   const hl = d.highlight ? {...(d.focus ?? {}), ...d.highlight} : null;
@@ -2608,7 +2628,7 @@ const Screenshot: React.FC<{d: any; photo?: boolean}> = ({d, photo}) => {
     v1 = {x: Math.min(Math.max(f.x + f.w / 2 - w / 2, 0), iw - w), y: Math.min(Math.max(f.y + f.h / 2 - h / 2, 0), ih - h), w, h};
   }
   const mk = markUnion(d);  // sve izgovorene oznake zajedno; zamućena oznaka: bez približavanja
-  // Krupna kartica (liftBig, Split i Dynamic, Petar 22.11.): stranica ostaje CELA u prozoru (bez zuma koji seče), ostatak
+  // Krupna kartica (liftBig, Split i Dynamic, CCC 22.11.): stranica ostaje CELA u prozoru (bez zuma koji seče), ostatak
   // se zamuti i potamni, a istaknuti deo (highlight ili izgovorene oznake) izlazi krupno kao kartica u sredini (59, 71).
   // kartica = redovi od prvog do poslednjeg sa izgovorenom oznakom, preko cele širine kolone (highlight): krupno i
   // čitljivo; ivice kartice su tačno na redovima sa oznakom, pa nijedan red nije presečen (principles.md 71)
@@ -2865,7 +2885,7 @@ const News: React.FC<{d: any}> = ({d}) => {
   });
   if (rest) segs.push({t: rest});
   // Interpunkcija priljubljena uz istaknuti deo (navodnici, tačka) ide u isti red sa njim: istaknuti deo se ne prelama,
-  // pa bi `.”` inače pao sam u novi red (dyn-actor 22.11., citat Sixth Tone)
+  // pa bi `.”` inače pao sam u novi red (test 22.11., citat Sixth Tone)
   segs.forEach((sg, i) => {
     if (typeof sg.at !== 'number') return;
     const nx = segs[i + 1], pv = segs[i - 1];
@@ -2878,7 +2898,7 @@ const News: React.FC<{d: any}> = ({d}) => {
     <Highlight key={i} at={sg.at as number} size={sz}><span>{sg.lead}{sg.t}{sg.tail}</span></Highlight>
   );
   if (d.layout === 'center') {
-    // Jedna rečenica sa stranice (Petar 22.11., dyn-meta v7 s14): bez telefona i prozora, krupno u sredini, istaknut deo u
+    // Jedna rečenica sa stranice (CCC 22.11., test v7 s14): bez telefona i prozora, krupno u sredini, istaknut deo u
     // boji brenda; iznad čip izvora (favicon + domen) da tekst ne stoji sam (principles.md 57, 69).
     const big = head.length > 70 ? 62 : head.length > 45 ? 72 : 84;
     const ck = prog(c, d.atT ?? 0), hk = prog(c, (d.atT ?? 0) + MOTION.stagger);
@@ -2960,6 +2980,8 @@ const KitAvatar: React.FC<{f?: any; name?: string; size: number; ring?: boolean;
  *  prvo slovo +0.32 s, cela reč do +0.6 s posle reči "comment"; ostaje do poslednjeg frejma. */
 const CommentField: React.FC<{d: any}> = ({d}) => {
   const c = useC();
+  // samostalno u gornjoj polovini (nije kartica uz titl): skoro cela širina, da kadar nije poluprazan
+  const z = useContext(AnchorCtx) ? 1 : 1.18, px = (n: number) => Math.round(n * z);
   const kw = String(d.text ?? '').toUpperCase();
   const at = at0(d, 0);
   const t0 = at + 0.32, per = Math.min(0.12, 0.28 / Math.max(1, kw.length - 1));
@@ -2967,20 +2989,22 @@ const CommentField: React.FC<{d: any}> = ({d}) => {
   const caret = c.t >= at && Math.floor(c.t * 2.2) % 2 === 0 && shown.length < kw.length + 1;
   const sendK = ease(c.t, t0 + per * kw.length + 0.1, 0.25);
   return (
-    <div style={{display: 'flex', alignItems: 'center', gap: 20, ...pop(prog(c, Math.max(0, at - 0.25)))}}>
-      <KitAvatar f={d.avatar} name={d.user ?? d.author ?? 'you'} size={96} tone="#1F8A4C" />
-      <div style={{width: 640, height: 104, borderRadius: 999, background: c.th.dark ? 'rgba(30,32,38,0.92)' : 'rgba(20,22,28,0.88)',
+    <div style={{display: 'flex', alignItems: 'center', gap: px(20), ...pop(prog(c, 0))}}>
+      {/* polje je tu od prvog frejma (test 56.8 s: 1 s prazno); na reč se samo kuca */}
+      {/* komentar piše neko drugi, nikad govornik ni klijent (principles.md 121) */}
+      <KitAvatar f={{src: `kit/faces/${String(1 + [...kw].reduce((a, q) => a + q.charCodeAt(0), 0) % 30).padStart(2, '0')}.jpg`}} size={px(96)} />
+      <div style={{width: px(640), height: px(104), borderRadius: 999, background: c.th.dark ? 'rgba(30,32,38,0.92)' : 'rgba(20,22,28,0.88)',
         border: '1.5px solid rgba(255,255,255,0.14)', boxShadow: '0 18px 44px rgba(0,0,0,0.35)', display: 'flex', alignItems: 'center',
         padding: '0 14px 0 36px', boxSizing: 'border-box', gap: 12}}>
-        <div style={{flex: 1, minWidth: 0, height: 64, display: 'flex', alignItems: 'center', ...font(800, 50, 1), color: '#FFFFFF',
+        <div style={{flex: 1, minWidth: 0, height: px(64), display: 'flex', alignItems: 'center', ...font(800, px(50), 1), color: '#FFFFFF',
           letterSpacing: '0.02em', whiteSpace: 'nowrap', overflow: 'hidden'}}>
           {/* flex red: kursor i tekst su stavke reda, pa linija nikad ne preraste polje (geometrija: "Add a comment…" overflow) */}
-          {shown || <span style={{color: 'rgba(255,255,255,0.4)', ...font(500, 34, 1)}}>{tr('Add a comment…')}</span>}
-          {caret ? <span style={{display: 'block', flex: 'none', width: 4, height: 48, marginLeft: 4, background: '#FFFFFF'}} /> : null}
+          {shown || <span style={{color: 'rgba(255,255,255,0.4)', ...font(500, px(34), 1)}}>{tr('Add a comment…')}</span>}
+          {caret ? <span style={{display: 'block', flex: 'none', width: 4, height: px(48), marginLeft: 4, background: '#FFFFFF'}} /> : null}
         </div>
-        <div style={{width: 76, height: 76, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none',
+        <div style={{width: px(76), height: px(76), borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none',
           background: `rgba(124, 92, 255, ${0.45 + 0.55 * sendK})`, boxShadow: sendK > 0.5 ? '0 0 24px rgba(124,92,255,0.6)' : undefined}}>
-          <Ph.ArrowUp size={38} weight="bold" color="#FFFFFF" />
+          <Ph.ArrowUp size={px(38)} weight="bold" color="#FFFFFF" />
         </div>
       </div>
     </div>
@@ -2989,7 +3013,7 @@ const CommentField: React.FC<{d: any}> = ({d}) => {
 
 /** Follow kartica (reference: R07, R13, R16): avatar(i), ime + plava kvačica, domen, "Follow" postaje "Following". */
 /**
- * Stepenice od pravih slika (Petar 24.11., ramp-dyn 1:20, principles.md 100) — umesto ikonica koje se spajaju:
+ * Stepenice od pravih slika (CCC 24.11., test 1:20, principles.md 100) — umesto ikonica koje se spajaju:
  * osnova (logo/foto subjekta) dole levo, pa se na reč penju stepenice sa PRAVIM slikama iz priče (svaka na svom
  * gazištu), na `top` poslednja zasija i gore levo izađe poenta ("Next level"). Stepenice koje tek dolaze su obrisi (97).
  * data: {base: {file, label}, steps: [{file, label, at}] 2–3, top: {text, at}}
@@ -3066,7 +3090,7 @@ const Climb: React.FC<{d: any; height: number}> = ({d, height}) => {
 };
 
 /**
- * Follow CTA kao na platformi (Petar 24.11., ramp-dyn 1:23, principles.md 99): bez profilne, samo pravo dugme Follow
+ * Follow CTA kao na platformi (CCC 24.11., test 1:23, principles.md 99): bez profilne, samo pravo dugme Follow
  * (Instagram plavo / TikTok crveno) — ulazi odmah, prst dolazi i dodirne ga na reč "follow", dugme se utisne, talas
  * dodira, pa postaje "Following" (sivo, kao u aplikaciji). Ispod opciono kratko `sub` (o čemu je nalog).
  */
@@ -3198,12 +3222,13 @@ const IgHeader: React.FC<{d: any}> = ({d}) => {
   const f = d.followers ?? {};
   const target = txt(typeof f === 'object' ? (f.value ?? f.to ?? '') : f);
   const fat = typeof f === 'object' && typeof f.atT === 'number' ? f.atT : at0(d, 0.3);
-  // brojač vidljiv od prvog frejma, isto trajanje kao njegov zvuk; i u zameni okvira (aazar-trial-2 s06: zvuk bez vrćenja)
+  // brojač vidljiv od prvog frejma, isto trajanje kao njegov zvuk; i u zameni okvira (test s06: zvuk bez vrćenja)
   const k = counterK(c.t, fat);
   const counting = k > 0.001 && k < 0.999;
+  const solo = !txt(d.posts) && !txt(d.following);  // samo pratioci: broj je glavna stvar na kartici
   const stat = (v: any, l: string, live?: boolean) => (
-    <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4}}>
-      <span style={{...font(800, 44, 1), color: c.th.dark ? '#FFFFFF' : '#0B0D12', fontVariantNumeric: 'tabular-nums',
+    <div style={{display: 'flex', flexDirection: 'column', alignItems: solo ? 'flex-start' : 'center', gap: solo ? 8 : 4}}>
+      <span style={{...font(800, solo ? 72 : 44, 1), color: c.th.dark ? '#FFFFFF' : '#0B0D12', fontVariantNumeric: 'tabular-nums',
         padding: live && counting ? '4px 12px' : 0, borderRadius: 12, background: live && counting ? rgba(c.acc, 0.25) : 'transparent'}}>
         {live ? (typeof f === 'object' && f.from ? countBetween(txt(f.from), target, k) : countUp(target, k)) : txt(v)}</span>
       <span style={{...font(600, 26, 1), color: c.th.mut}}>{tr(l)}</span>
@@ -3334,7 +3359,9 @@ const Outliers: React.FC<{d: any}> = ({d}) => {
             {x.src ? <Img src={staticFile(x.src)} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
               : <div style={{position: 'absolute', inset: 0, background: `linear-gradient(160deg, #2C3038, #16181D)`}} />}
             <div style={{position: 'absolute', inset: 0, background: `rgba(0,0,0,${o ? 0.6 * dim * (1 - ok) : 0.6 * dim})`}} />
-            {o ? <div style={{position: 'absolute', inset: 0, background: `rgba(57,255,58,${0.42 * ok})`, mixBlendMode: 'multiply'}} /> : null}
+            {/* tamni sloj ispod zelenog: i na beloj objavi se beli natpis čita */}
+            {o ? <div style={{position: 'absolute', inset: 0, background: `rgba(6,40,10,${0.62 * ok})`}} /> : null}
+            {o ? <div style={{position: 'absolute', inset: 0, background: `rgba(57,255,58,${0.3 * ok})`}} /> : null}
             {o && ok > 0 ? (
               <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
                 ...bloomStyle(ok)}}>
@@ -3467,7 +3494,7 @@ const Arrow: React.FC<{size?: number}> = ({size = 64}) => (
 
 const Hire: React.FC<{d: any}> = ({d}) => {
   const c = useC();
-  // kartica nije mirna slika (Petar 27.11., forbes v2 1:00, principles.md 108): kursor dolazi i klikne dugme na reč,
+  // kartica nije mirna slika (CCC 27.11., forbes v2 1:00, principles.md 108): kursor dolazi i klikne dugme na reč,
   // dugme se utisne i pređe u potvrđeno stanje (✓)
   const at = Math.max(0.7, at0(d, Math.min(1.3, c.dur * 0.45)));
   const k = ease(c.t, at, 0.25);
@@ -4173,7 +4200,7 @@ const lastAt = (n: any): number => {
   return 0;
 };
 
-// Prvi moment videa (start 0) je pun od PRVOG frejma, bez ulaza (Petar 21.11., dyn-ramp s01: prazan prvi frejm).
+// Prvi moment videa (start 0) je pun od PRVOG frejma, bez ulaza (CCC 21.11., test s01: prazan prvi frejm).
 const Moment: React.FC<{it: TopItem; t: number; fps: number; th: Theme; acc: string; exit: number; height: number; safeTop?: number; fit?: 'component' | 'device';
   fitAlign?: 'center' | 'group'; uiBare?: boolean; anchor?: 'top' | 'bottom'; zoneBox?: {y: number; h: number}; seamless?: string;
   pads?: Pads}> = ({it, t, fps, th, acc, exit, height, safeTop = 240, fit, fitAlign, uiBare, anchor, zoneBox, seamless, pads}) => {
@@ -4347,7 +4374,7 @@ const Moment: React.FC<{it: TopItem; t: number; fps: number; th: Theme; acc: str
   const padB = it.start < 0.01 ? (pads?.open ?? 90) : (pads?.rest ?? 20);
   // SVI momenti se mere u konačnom izgledu (CenterFit); snimak u skrivenoj kopiji ostaje samo okvir (MeasureCtx u Vid),
   // pa se ne dekodira dva puta. Ranije su faceoff/mediatext/video mereni frejm po frejm i grupa je skakala kad se
-  // pojavi novi red (Petar 27.11., aazar-trial-2 00:01 i 00:55).
+  // pojavi novi red (CCC 27.11., test 00:01 i 00:55).
   // (22.11. v6: "lebdenje/disanje" izbačeno na Petrov zahtev; ništa mirno > 2 s rešavaju taktovi u planu, principles.md 63)
   return (
     <C.Provider value={ctx}>
@@ -4360,7 +4387,7 @@ const Moment: React.FC<{it: TopItem; t: number; fps: number; th: Theme; acc: str
         opacity: 1 - out,
         // zamena: kratak beli bljesak celog okvira (0.18 s) umesto ulaza (reference R01, R05, R18; bez glitch-a, d08)
         filter: out > 0.01 ? `blur(${out * 10}px)` : ctx.swap && t - it.start < 0.18 ? `brightness(${1 + 0.9 * (1 - (t - it.start) / 0.18)})` : undefined,
-        transform: `translateY(${-out * 24}px) scale(${drift * (1 - 0.05 * out)})`}}>
+        transform: `translateY(${-out * 24}px) rotate(0.02deg) scale(${drift * (1 - 0.05 * out)})`}}>
         {anchor ? <AnchorCtx.Provider value>{body}</AnchorCtx.Provider>
           : <CenterFit zoneW={ZONE.w} areaH={(zoneBox?.h ?? ZONE.h) - padB} below={pads?.below}
               measure={<C.Provider value={{...ctx, t: Math.max(0, ctx.dur - 0.05), measure: true}}>{body}</C.Provider>}>{body}</CenterFit>}

@@ -5,985 +5,724 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CCC Style</title>
 <link rel="icon" href="/logo.png">
+<link rel="stylesheet" href="/assets/ui.css">
 <style>
-  @font-face { font-family: "Montserrat"; src: url("/fonts/Montserrat-Variable.ttf"); font-weight: 100 900; }
-  @font-face { font-family: "Inter"; src: url("/fonts/Inter-SemiBold.ttf"); font-weight: 600; }
-  @font-face { font-family: "Inter"; src: url("/fonts/Inter-Bold.ttf"); font-weight: 700; }
-  @font-face { font-family: "Inter"; src: url("/fonts/Inter-Light.ttf"); font-weight: 300; }
-  @font-face { font-family: "TikTok Sans"; src: url("/fonts/TikTokSans-Variable.ttf"); font-weight: 300 900; }
+  /* Koraci u gornjoj traci */
+  .steps { display: flex; align-items: center; gap: 4px; margin: 0 auto; }
+  .steps button { display: flex; align-items: center; gap: 9px; padding: 9px 14px 9px 9px; border-radius: 99px; font: 650 14px/1 var(--body); color: var(--muted); transition: color .15s, background .15s; }
+  .steps button i { width: 24px; height: 24px; border-radius: 99px; display: grid; place-items: center; font: 750 12px/1 var(--body); background: var(--s3); color: var(--soft); transition: background .2s, color .2s; }
+  .steps button:hover { color: #fff; }
+  .steps button.on { color: #fff; background: rgba(255,255,255,.08); }
+  .steps button.on i { background: var(--blue); color: #fff; }
+  .steps button.ok:not(.on) i { background: rgba(65,219,139,.16); color: var(--ok); }
+  .stepmini { display: none; font: 650 14px/1 var(--body); color: var(--soft); margin: 0 auto; }
+  .topl, .topr { flex: 1; display: flex; align-items: center; gap: 14px; } .topr { justify-content: flex-end; }
 
-  :root {
-    --bg: #000; --panel: #06080D; --panel-2: #0D111A; --line: rgba(255,255,255,.08);
-    --text: #FFFFFF; --muted: #8C95A8; --dim: #5B6275;
-    --accent: #0066FF; --accent-hi: #3D8BFF; --accent-line: rgba(0,102,255,.38); --glow: rgba(0,102,255,.22);
-    --danger: #FF5A4E;
-    --head: "Montserrat", "Inter", system-ui, sans-serif;
+  /* Raspored: izbori levo, telefon desno */
+  .work { max-width: 1240px; margin: 0 auto; padding: 38px 28px 106px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 56px; align-items: start; }
+  .side { position: sticky; top: 98px; --h: clamp(360px, calc(100vh - 310px), 660px); width: calc(var(--h) * 9 / 16); }
+  .phone { position: relative; width: 100%; aspect-ratio: 9 / 16; border-radius: 30px; overflow: hidden; background: #05070C; box-shadow: 0 0 0 1px var(--line2), 0 0 0 8px #0B0E15, 0 0 0 9px var(--line), 0 30px 90px rgba(0,102,255,.26); isolation: isolate; }
+  .pctl { display: flex; align-items: center; gap: 12px; margin-top: 22px; }
+  .pctl button { width: 34px; height: 34px; flex: none; border-radius: 99px; display: grid; place-items: center; background: var(--s2); color: var(--soft); transition: background .15s; }
+  .pctl button:hover { background: var(--s3); color: #fff; }
+  .pctl svg { width: 14px; height: 14px; fill: currentColor; }
+  .pbar { flex: 1; height: 3px; border-radius: 9px; background: var(--s3); overflow: hidden; } .pbar i { display: block; height: 100%; width: 0; background: var(--blue-hi); }
+  .pnote { margin-top: 12px; color: var(--muted); font-size: 12.5px; line-height: 1.45; min-height: 36px; }
+  .closep { display: none; }
+
+  .step { animation: rise .35s var(--ease); }
+  .step > h1 { font: 800 clamp(26px, 3.2vw, 34px)/1.12 var(--head); letter-spacing: -.025em; }
+  .step > .lead { color: var(--muted); font-size: 16px; margin-top: 8px; max-width: 60ch; }
+  .grp { position: relative; margin-top: 34px; scroll-margin: 100px; }
+  .grp > h2 { display: flex; align-items: center; gap: 8px; font: 750 16.5px/1.3 var(--body); letter-spacing: -.005em; }
+  .grp > .hint { color: var(--muted); font-size: 14px; margin-top: 3px; max-width: 80ch; }
+  .grp > .body { margin-top: 14px; }
+  .grp.pulse > h2 { animation: glow 1.5s; } @keyframes glow { 0%, 60% { color: var(--blue-hi); } }
+  .opt0 { color: var(--muted); font-weight: 500; }
+
+  /* Izbori */
+  .tiles { display: grid; gap: 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tiles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tile { position: relative; display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; width: 100%; border-radius: 16px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; transition: box-shadow .18s, background .18s; }
+  .tile:hover { box-shadow: inset 0 0 0 1px var(--line2); background: var(--s2); }
+  .tile .pic { position: relative; display: block; flex: none; overflow: hidden; height: 118px; background: #0C1019; border-radius: 16px 16px 0 0; }
+  .tile .pic > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .tile .lab { display: block; padding: 12px 14px 14px; }
+  .tile .lab b { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; font: 700 14.5px/1.3 var(--body); }
+  .tile .lab small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; line-height: 1.4; }
+  .tile::after { content: ""; position: absolute; inset: 0; border-radius: 16px; pointer-events: none; transition: box-shadow .18s; }
+  .tile[aria-pressed="true"] { background: #0C1322; }
+  .tile[aria-pressed="true"]::after { box-shadow: inset 0 0 0 2px var(--blue), 0 0 30px rgba(0,102,255,.28); }
+  .tile .chk { position: absolute; z-index: 3; top: 10px; right: 10px; width: 24px; height: 24px; border-radius: 99px; background: var(--blue); box-shadow: 0 0 0 2px #0A0D14; display: grid; place-items: center; transform: scale(.4); opacity: 0; transition: transform .25s var(--ease), opacity .15s; }
+  .tile .chk svg { width: 12px; height: 12px; stroke: #fff; stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .tile[aria-pressed="true"] .chk { transform: none; opacity: 1; }
+  .tile.big .pic { height: auto; aspect-ratio: 1 / 1; } .tile.big .pic > video { object-position: 50% 24%; } .tile.big .lab { padding: 16px 18px 18px; } .tile.big .lab b { font: 800 18px/1.25 var(--head); } .tile.big .lab small { font-size: 14px; margin-top: 4px; }
+  .tile.row { flex-direction: row; } .tile.row .pic { width: 116px; height: auto; min-height: 86px; flex: none; border-radius: 16px 0 0 16px; } .tile.row .lab { align-self: center; padding: 14px 40px 14px 16px; }
+  .fontpic { display: grid !important; place-content: center; justify-items: center; gap: 9px; height: 112px !important; background: linear-gradient(160deg, #39414F, #1B202B) !important; }
+  .fontpic .h { background: #fff; color: #0B0D12; font-size: 19px; line-height: 1; padding: 8px 11px; border-radius: 8px; white-space: nowrap; }
+  .fontpic .c { color: #fff; font-size: 15px; font-weight: 600; line-height: 1; white-space: nowrap; }
+
+  .seg { display: inline-flex; padding: 4px; gap: 4px; border-radius: 14px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--line); }
+  .seg button { padding: 12px 18px; border-radius: 11px; font: 700 14.5px/1 var(--body); color: var(--muted); display: flex; gap: 8px; align-items: center; transition: background .15s, color .15s; }
+  .seg button:hover { color: #fff; } .seg button[aria-pressed="true"] { background: var(--blue); color: #fff; } .seg button[aria-pressed="true"] .tag { background: rgba(255,255,255,.22); }
+
+  /* Tekst hooka */
+  .hookbox { margin-top: 16px; border-radius: 18px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow .15s; }
+  .hookbox:focus-within { box-shadow: inset 0 0 0 2px var(--blue), 0 0 30px rgba(0,102,255,.2); }
+  .hookbox textarea { display: block; width: 100%; min-height: 84px; resize: none; background: none; border: 0; outline: none; padding: 18px 20px 6px; font: 650 21px/1.35 var(--body); letter-spacing: -.012em; }
+  .hookbox textarea::placeholder { color: #667086; }
+  .hookbox .foot { display: flex; align-items: center; gap: 14px; padding: 4px 20px 14px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+  .meter.ok { color: var(--ok); } .meter.warn { color: var(--warn); } .meter.long { color: var(--bad); }
+  .lk { color: var(--blue-hi); font: 650 13.5px/1.4 var(--body); } .lk:hover { color: #fff; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { padding: 10px 14px; border-radius: 11px; background: var(--s2); color: var(--soft); font: 550 14px/1.3 var(--body); transition: background .15s, color .15s; text-align: left; }
+  .chip:hover { background: var(--s3); color: #fff; }
+  .words { display: flex; flex-wrap: wrap; gap: 4px; } .words button { padding: 7px 9px; border-radius: 8px; font: 650 16px/1.1 var(--body); color: var(--soft); background: var(--s2); }
+  .words button:hover { background: var(--s3); } .words button[aria-pressed="true"] { background: var(--blue); color: #fff; }
+
+  /* Boja */
+  .colors { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .sw { width: 42px; height: 42px; border-radius: 99px; background: var(--c); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); transition: box-shadow .15s; }
+  .sw[aria-pressed="true"] { box-shadow: 0 0 0 3px #000, 0 0 0 5px #fff; }
+  .hex { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px 0 7px; border-radius: 99px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--line2); margin-left: 6px; }
+  .hex:focus-within { box-shadow: inset 0 0 0 2px var(--blue); }
+  .hex input[type=color] { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 99px; background: none; cursor: pointer; } .hex input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } .hex input[type=color]::-webkit-color-swatch { border: 0; border-radius: 99px; }
+  .hex input[type=text] { width: 108px; border: 0; background: none; outline: none; font: 600 14.5px/1 var(--body); }
+  .note { color: var(--muted); font-size: 13.5px; margin-top: 10px; } .note.bad { color: var(--bad); } .note:empty { display: none; }
+
+  /* Fajlovi i linkovi */
+  .drop { display: flex; align-items: center; gap: 18px; padding: 24px; border-radius: 18px; border: 1.5px dashed var(--blue-line); background: var(--blue-soft); cursor: pointer; transition: background .15s, border-color .15s; }
+  .drop:hover, .over .drop { background: rgba(0,102,255,.22); border-color: var(--blue-hi); } .drop svg { width: 34px; height: 34px; flex: none; stroke: var(--blue-hi); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .drop b { font: 700 16px/1.3 var(--body); } .drop small { display: block; color: var(--muted); font-size: 13.5px; margin-top: 2px; }
+  .file { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 14px; align-items: center; margin-top: 10px; padding: 10px; border-radius: 14px; background: var(--s1); }
+  .file .th { width: 58px; height: 58px; border-radius: 10px; background: var(--s3) center / cover no-repeat; display: grid; place-items: center; font: 700 11px/1 var(--body); color: var(--muted); overflow: hidden; } .file video { width: 100%; height: 100%; object-fit: cover; }
+  .file .nm { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .file .sz { color: var(--muted); font-weight: 450; }
+  .field { width: 100%; background: var(--s2); border: 0; border-radius: 10px; padding: 10px 12px; outline: none; font: 500 14.5px/1.45 var(--body); box-shadow: inset 0 0 0 1px var(--line); } .field:focus { box-shadow: inset 0 0 0 2px var(--blue); } .field::placeholder { color: #707B91; } .file .field { margin-top: 6px; padding: 8px 11px; font-size: 13.5px; }
+  .file .up { height: 4px; border-radius: 4px; background: var(--s3); margin-top: 10px; overflow: hidden; } .file .up i { display: block; height: 100%; background: var(--blue); } .file .rm { width: 34px; height: 34px; border-radius: 9px; color: var(--muted); text-align: center; } .file .rm:hover { background: var(--s3); color: #fff; }
+  textarea.field { min-height: 84px; resize: vertical; padding: 14px 16px; border-radius: 14px; background: var(--s1); }
+  .ex { margin-top: 10px; display: grid; gap: 6px; font-size: 13.5px; color: var(--muted); } .ex b { color: var(--soft); font-weight: 600; } .ex code { color: #9CC2FF; font: 500 12.5px/1.4 ui-monospace, Menlo, monospace; word-break: break-all; }
+
+  /* Male slike u opcijama */
+  .d { position: absolute; inset: 0; display: grid; place-items: center; }
+  .d-tone { width: 62px; height: 44px; border-radius: 9px; padding: 9px; display: grid; gap: 5px; align-content: center; } .d-tone i { height: 5px; border-radius: 9px; background: currentColor; } .d-tone i + i { width: 58%; background: var(--acc, var(--blue)); }
+  .d-mot i { position: absolute; left: 16px; width: 26px; height: 12px; border-radius: 5px; background: var(--blue-hi); animation: mv 1.9s cubic-bezier(.16,1,.3,1) infinite alternate; } .d-mot i:nth-child(1) { top: calc(50% - 22px); } .d-mot i:nth-child(2) { top: calc(50% - 6px); background: #DCE6FA; animation-delay: .1s; } .d-mot i:nth-child(3) { top: calc(50% + 10px); opacity: .55; animation-delay: .2s; } .d-mot.calm i { animation-duration: 4.2s; animation-timing-function: cubic-bezier(.45,0,.25,1); } @keyframes mv { 0%, 12% { transform: none; } 88%, 100% { transform: translateX(58px); } }
+  .d-pace { display: flex; align-items: center; gap: var(--g); padding: 0 14px; } .d-pace i { height: 28px; border-radius: 5px; background: linear-gradient(#5C9DFF, #0066FF); }
+  .d-per { width: 26px; height: 32px; border-radius: 13px 13px 9px 9px; background: #6B768D; position: relative; } .d-per::after { content: ""; position: absolute; left: 50%; top: 36px; width: 66px; height: 40px; margin-left: -33px; border-radius: 22px 22px 0 0; background: #4A5469; } .d-cam .d-per { margin-top: -14px; } .d-cam.zoom .d-per { animation: cam 2.6s steps(1, end) infinite; } @keyframes cam { 50% { transform: scale(1.45) translateY(5px); } }
+  .d-pos .d-per { margin-top: -10px; } .d-pos u { position: absolute; left: 50%; width: 60px; height: 11px; margin-left: -30px; border-radius: 4px; background: var(--blue); } .d-pos s { position: absolute; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 4px; background: #fff; bottom: 25px; } .d-pos.below u { bottom: 8px; } .d-pos.above u { top: 6px; }
+  .d-dur { padding: 0 16px; } .d-dur > span { display: block; width: 100%; height: 14px; border-radius: 5px; background: rgba(255,255,255,.12); overflow: hidden; } .d-dur i { display: block; height: 100%; background: var(--blue); border-radius: 5px; }
+  .d-ic svg { width: 32px; height: 32px; stroke: var(--blue-hi); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Pomoć uz naslov */
+  .q { width: 22px; height: 22px; border-radius: 99px; display: grid; place-items: center; font: 700 12.5px/1 var(--body); color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--line2); } .q:hover, .q[aria-expanded="true"] { background: var(--blue); color: #fff; box-shadow: none; }
+  .pop { position: absolute; z-index: 20; top: 32px; left: 0; width: min(440px, 100%); padding: 20px 22px; border-radius: 16px; background: #151B29; box-shadow: 0 0 0 1px var(--line2), 0 24px 70px rgba(0,0,0,.7); animation: rise .2s var(--ease); font-size: 14.5px; color: var(--soft); }
+  .pop h3 { font: 750 16px/1.3 var(--body); color: #fff; margin: 0 34px 6px 0; } .pop ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 7px; } .pop li b { color: #fff; } .pop p + p, .pop ul + p { margin-top: 10px; } .pop .x { position: absolute; top: 14px; right: 14px; width: 30px; height: 30px; text-align: center; color: var(--muted); border-radius: 8px; } .pop .x:hover { background: var(--s3); color: #fff; }
+
+  .last { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; padding: 13px 18px; border-radius: 14px; background: var(--blue-soft); color: var(--soft); font-size: 14.5px; } .last b { color: #fff; font-weight: 650; }
+
+  /* Završni korak */
+  .sum { border-radius: 18px; background: var(--s1); overflow: hidden; } .sum div { display: grid; grid-template-columns: 132px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 14px 20px; } .sum div + div { border-top: 1px solid var(--line); }
+  .sum dt { color: var(--muted); font-size: 14px; } .sum dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; } .sum dd.miss { color: var(--warn); } .sum dd i { display: inline-block; width: 14px; height: 14px; border-radius: 99px; margin-right: 8px; vertical-align: -2px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
+  .eta { margin-top: 14px; color: var(--soft); font-size: 15px; } .eta b { color: #fff; }
+
+  .bar { position: fixed; z-index: 25; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.9); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-top: 1px solid var(--line); }
+  .bar .in { max-width: 1240px; margin: 0 auto; padding: 14px 28px; display: flex; align-items: center; gap: 14px; }
+  .state { flex: 1; color: var(--muted); font-size: 14.5px; min-width: 0; } .state .need { color: #fff; font-weight: 650; text-decoration: underline; text-decoration-color: var(--blue-hi); text-underline-offset: 4px; } .state .need:hover { color: var(--blue-hi); }
+  #prevBtn { display: none; }
+
+  .done { max-width: 720px; margin: 0 auto; padding: 84px 24px 80px; text-align: center; animation: rise .5s var(--ease); } .done .big { width: 68px; height: 68px; margin: 0 auto 26px; border-radius: 99px; background: var(--blue); display: grid; place-items: center; box-shadow: 0 0 60px rgba(0,102,255,.6); } .done .big svg { width: 30px; stroke: #fff; stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .done h1 { font: 800 clamp(30px, 5vw, 42px)/1.1 var(--head); letter-spacing: -.028em; } .done > p { color: var(--soft); font-size: 17px; margin-top: 12px; }
+  .next { text-align: left; margin-top: 40px; display: grid; gap: 26px; } .next h2 { font: 750 16.5px/1.3 var(--body); margin-bottom: 10px; } .next ol { margin: 0; padding: 0; list-style: none; counter-reset: n; display: grid; gap: 10px; color: var(--soft); } .next li { counter-increment: n; display: grid; grid-template-columns: 26px 1fr; gap: 12px; } .next li::before { content: counter(n); width: 24px; height: 24px; border-radius: 99px; background: var(--s3); display: grid; place-items: center; font: 750 12px/1 var(--body); color: #fff; } .next p { color: var(--soft); }
+
+  @media (max-width: 1080px) { .steps { display: none; } .stepmini { display: block; } .work { gap: 36px; } }
+  @media (max-width: 900px) {
+    .work { grid-template-columns: 1fr; padding: 28px 20px 120px; }
+    .side { display: none; } .side.open { display: grid; justify-items: center; align-content: center; position: fixed; inset: 0; z-index: 60; width: auto; background: rgba(0,0,0,.9); backdrop-filter: blur(12px); padding: 20px; } .side.open .phone { width: min(300px, 74vw, calc((100vh - 190px) * 9 / 16)); } .side.open .pctl, .side.open .pnote { width: min(300px, 74vw); } .side.open .closep { display: inline-flex; margin-top: 6px; }
+    #prevBtn { display: inline-flex; } .bar .in { padding: 12px 20px; gap: 10px; }
   }
-  * { box-sizing: border-box; }
-  html { background: var(--bg); }
-  body { margin: 0; color: var(--text); font: 400 15px/1.5 "Inter", system-ui, sans-serif; -webkit-font-smoothing: antialiased;
-    background: radial-gradient(900px 380px at 50% -140px, rgba(0,102,255,.24), transparent 70%), var(--bg); min-height: 100vh; }
-  .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 16px 130px; }
-
-  .back { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); text-decoration: none; font: 700 13.5px/1 var(--head);
-    padding: 9px 13px 9px 10px; border-radius: 999px; border: 1px solid var(--line); transition: color .15s, border-color .15s; }
-  .back:hover, .back:focus-visible { color: #fff; border-color: var(--accent-line); outline: none; }
-  header { display: flex; gap: 18px; align-items: flex-start; margin-top: 26px; }
-  header .logo { width: 46px; height: auto; flex: none; margin-top: 4px; filter: drop-shadow(0 0 14px rgba(0,102,255,.5)); }
-  .eyebrow { color: var(--accent-hi); font: 800 12px/1 var(--head); letter-spacing: .2em; text-transform: uppercase; margin-bottom: 10px; }
-  header h1 { font: 800 clamp(28px, 5vw, 38px)/1.1 var(--head); letter-spacing: -0.02em; margin: 0 0 8px; }
-  header p { margin: 0; color: var(--muted); }
-  .fixed { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 7px; align-items: center; color: var(--muted); font-size: 13px; }
-  .fixed .chip { color: #D5DEF0; padding: 6px 10px; border-radius: 8px; background: rgba(0,102,255,.10); border: 1px solid rgba(0,102,255,.24); font-weight: 600; font-size: 12.5px; }
-
-  section { background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin-top: 18px; }
-  section.hidden { display: none; }
-  section { position: relative; scroll-margin-top: 24px; }
-  /* Pomoćnici (PLAN §14, faza 1): "?" pored naslova, prozorčić sa objašnjenjem, oznaka "Recommended", skok na sekciju */
-  .help-btn { margin-left: 4px; width: 26px; height: 26px; flex: none; border-radius: 99px; border: 1.5px solid var(--accent-line);
-    background: rgba(0,102,255,.10); color: var(--accent-hi); font: 800 14px/1 var(--head); cursor: pointer; display: inline-grid;
-    place-items: center; padding: 0; box-shadow: none; transition: background .15s, color .15s, border-color .15s; }
-  .help-btn:hover, .help-btn[aria-expanded="true"] { background: var(--accent); color: #fff; border-color: var(--accent); transform: none; box-shadow: 0 0 16px rgba(0,102,255,.5); }
-  .help-btn:focus-visible { outline: 3px solid var(--accent-hi); outline-offset: 2px; }
-  .help-pop { position: absolute; z-index: 30; top: 58px; left: 22px; right: 22px; max-width: 460px; background: #0B0F18;
-    border: 1px solid var(--accent-line); border-radius: 16px; padding: 18px 20px 16px; box-shadow: 0 18px 50px rgba(0,0,0,.6), 0 0 30px rgba(0,102,255,.18);
-    animation: popIn .16s ease-out; }
-  .help-pop[hidden] { display: none; }
-  .help-pop h3 { margin: 0 34px 6px 0; font: 800 16px/1.3 var(--head); color: #fff; }
-  .help-pop p { margin: 0 0 10px; color: #C9D2E4; font-size: 14.5px; line-height: 1.5; }
-  .help-pop ul { margin: 0 0 10px; padding: 0; list-style: none; display: grid; gap: 8px; }
-  .help-pop li { font-size: 14px; line-height: 1.45; color: #B7C1D6; padding-left: 14px; position: relative; }
-  .help-pop li::before { content: ""; position: absolute; left: 0; top: 8px; width: 6px; height: 6px; border-radius: 9px; background: var(--accent-hi); }
-  .help-pop li b { color: #fff; font-weight: 700; }
-  .help-pop .rec-line { margin: 4px 0 0; padding: 10px 12px; border-radius: 10px; background: rgba(0,102,255,.12); border: 1px solid rgba(0,102,255,.28);
-    color: #DCE6FA; font-size: 13.5px; }
-  .help-pop .tip { color: var(--muted); font-size: 13.5px; margin: 6px 0 0; }
-  .help-pop .close { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--line);
-    background: transparent; color: var(--muted); font: 700 16px/1 "Inter"; padding: 0; box-shadow: none; cursor: pointer; }
-  .help-pop .close:hover, .help-pop .close:focus-visible { color: #fff; border-color: var(--accent-line); transform: none; box-shadow: none; outline: none; }
-  @keyframes popIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-  .rec { position: absolute; z-index: 2; top: 10px; right: 10px; padding: 3px 9px; border-radius: 99px; background: rgba(0,102,255,.92); color: #fff;
-    font: 800 10.5px/1.5 var(--head); letter-spacing: .06em; text-transform: uppercase; box-shadow: 0 0 14px rgba(0,102,255,.5); pointer-events: none; }
-  .opt { position: relative; }
-  .opt .rec { top: -10px; right: 12px; }  /* na gornjoj ivici opcije: nikad ne prekriva naziv (uski ekran) */
-  /* oznaka je <span> u opciji/kartici: pravila tipa ".opt span { color: muted }" su je bledela (Petar 15.11.) */
-  .opt span.rec, .card span.rec, .fcard span.rec, span.rec { color: #fff; opacity: 1; font: 800 10.5px/1.5 var(--head);
-    letter-spacing: .06em; text-transform: uppercase; background: #0066FF; }
-  .options { padding-top: 6px; }
-  section.pulse { animation: pulse 1.6s ease-out; }
-  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(0,102,255,.0); border-color: var(--line); }
-    20% { box-shadow: 0 0 0 4px rgba(0,102,255,.55), 0 0 40px rgba(0,102,255,.35); border-color: var(--accent); }
-    100% { box-shadow: 0 0 0 0 rgba(0,102,255,0); border-color: var(--line); } }
-  .need { background: none; border: 0; padding: 0; margin: 0; box-shadow: none; color: #fff; font: 600 13.5px/1.4 "Inter"; text-decoration: underline;
-    text-decoration-color: var(--accent-hi); text-underline-offset: 3px; cursor: pointer; white-space: normal; }
-  .need:hover, .need:focus-visible { color: var(--accent-hi); transform: none; box-shadow: none; outline: none; }
-  /* Živi pregledi u opcijama (PLAN §14, faza 2): pokazuju razliku umesto da je opisuju */
-  .pv { height: 120px; margin-bottom: 10px; border-radius: 9px; background: #151A24; position: relative; overflow: hidden; }
-  /* Pacing: govor (blokovi) i pauze između rečenica; Fast = jedva pauza, Chill = kratak dah */
-  .pv-pace { display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 0 14px; }
-  .pv-pace .track { position: relative; display: flex; align-items: center; gap: 0; width: 100%; height: 40px; flex: none; }
-  .pv-pace .w { height: 100%; border-radius: 6px; background: linear-gradient(180deg, #3D8BFF, #0066FF); opacity: .9; }
-  .pv-pace .w i { display: block; height: 100%; background: repeating-linear-gradient(90deg, rgba(255,255,255,.28) 0 2px, transparent 2px 6px); border-radius: 6px; }
-  .pv-pace .g { flex: none; height: 2px; background: rgba(255,255,255,.18); }
-  .pv-pace .play { position: absolute; top: -8px; bottom: -8px; width: 2px; background: #fff; box-shadow: 0 0 10px rgba(255,255,255,.8); left: 0; animation: play 3.2s linear infinite; }
-  .pv-pace .lbl { font: 600 11.5px/1.2 "Inter"; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  @keyframes play { from { left: 0; } to { left: 100%; } }
-  /* Trajanje hooka: traka videa i traka hooka (samo početak ili ceo video), ista linija puštanja kao Pacing */
-  .pv-dur .row { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 8px; }
-  .pv-dur .bar2 { position: relative; height: 16px; border-radius: 5px; background: rgba(255,255,255,.08); overflow: hidden; }
-  .pv-dur .bar2 .on { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: linear-gradient(180deg, #3D8BFF, #0066FF); }
-  .pv-dur .bar2.vid .on { background: #3A4252; right: 0; }
-  /* Kamera: na svakom rezu kadar skoči široko ↔ krupno (Zoom) ili stoji (Static) */
-  .pv-cam .shot { position: absolute; inset: 0; transform-origin: 50% 40%; }
-  .pv-cam.zoom .shot { animation: camcut 2.8s steps(1, end) infinite; }
-  .pv-cam .cut { position: absolute; top: 8px; left: 10px; font: 800 10.5px/1 var(--head); letter-spacing: .08em; color: #fff; background: rgba(0,102,255,.85);
-    padding: 3px 7px; border-radius: 6px; opacity: 0; }
-  .pv-cam.zoom .cut { animation: cutflash 1.4s ease-out infinite; }
-  @keyframes camcut { 0% { transform: scale(1); } 50% { transform: scale(1.32) translateY(6px); } }
-  @keyframes cutflash { 0%, 6% { opacity: 1; } 30%, 100% { opacity: 0; } }
-  /* Gornja polovina: mini telefon, vizual gore (tamno/svetlo), govornik dole */
-  .pv-top { display: grid; place-items: center; background: #0C0F16; }
-  .pv-top .ph { width: 60px; height: 106px; border-radius: 10px; overflow: hidden; border: 2px solid #2A3245; display: grid; grid-template-rows: 1fr 1fr; }
-  .pv-top .t { position: relative; display: grid; place-items: center; }
-  .pv-top .t .crd { width: 34px; height: 22px; border-radius: 5px; display: grid; gap: 3px; padding: 4px; align-content: center; }
-  .pv-top .t .crd b { display: block; height: 3px; border-radius: 2px; }
-  .pv-top .b { background: #3A3F48 linear-gradient(160deg, #6E7480, #2C3038); position: relative; }
-  .pv-top .b::after { content: ""; position: absolute; left: 50%; top: 10px; width: 16px; height: 18px; margin-left: -8px; border-radius: 8px 8px 6px 6px; background: #1E232D; }
-  .pv-top.dark .t { background: radial-gradient(circle at 50% 55%, #1B2540, #0B0F18 75%); }
-  .pv-top.dark .crd { background: #161D2C; box-shadow: 0 0 8px rgba(0,102,255,.5); }
-  .pv-top.dark .crd b { background: #DCE6FA; } .pv-top.dark .crd b + b { background: #3D8BFF; width: 60%; }
-  .pv-top.light .t { background: #F2F3F6; }
-  .pv-top.light .crd { background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
-  .pv-top.light .crd b { background: #0B0D12; } .pv-top.light .crd b + b { background: #0066FF; width: 60%; }
-  /* Pravi vizuali: pravi logo + naslov sa markerom, naspram animirane ikonice */
-  .pv-web { display: flex; align-items: center; justify-content: center; gap: 12px; background: radial-gradient(circle at 50% 60%, #18213A, #0B0F18 80%); }
-  .pv-web .logo { width: 44px; height: 44px; border-radius: 12px; background: #1C2230; border: 1px solid rgba(255,255,255,.12); display: grid; place-items: center; }
-  .pv-web .logo i { width: 22px; height: 22px; border-radius: 6px; background: conic-gradient(#FF5A4E, #FFB020, #3DDC84, #3D8BFF, #B06BFF, #FF5A4E); }
-  .pv-web .news { width: 92px; padding: 8px; border-radius: 8px; background: #fff; display: grid; gap: 4px; }
-  .pv-web .news b { display: block; height: 4px; border-radius: 2px; background: #1B1F27; position: relative; overflow: hidden; }
-  .pv-web .news b.mk::after { content: ""; position: absolute; inset: -2px 100% -2px 0; background: rgba(0,102,255,.55); animation: marker 2.6s ease-out infinite; }
-  .pv-web .news b:nth-child(2) { width: 80%; } .pv-web .news b:nth-child(3) { width: 55%; background: #B8BDC8; }
-  @keyframes marker { 0%, 20% { right: 100%; } 55%, 100% { right: 0; } }
-  .pv-web .tile { width: 44px; height: 44px; border-radius: 12px; background: #161D2C; border: 1px solid rgba(61,139,255,.45); box-shadow: 0 0 12px rgba(0,102,255,.35);
-    display: grid; place-items: center; color: #3D8BFF; font: 800 18px/1 var(--head); }
-  .pv-web .flowl { width: 34px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, rgba(61,139,255,.2), #3D8BFF); position: relative; overflow: hidden; }
-  .pv-web .flowl::after { content: ""; position: absolute; top: -2px; width: 7px; height: 7px; border-radius: 9px; background: #fff; animation: dot 1.6s ease-in-out infinite; }
-  @keyframes dot { from { left: -8px; } to { left: 100%; } }
-  /* Primeri i ideje (faza 2) */
-  .ideas { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
-  .ideas[hidden] { display: none; }
-  .ideas-note { flex-basis: 100%; margin: 0 0 2px; color: var(--muted); font-size: 13px; }
-  .idea { background: #0B0F18; border: 1px solid var(--line); color: #DCE6FA; font: 600 13.5px/1.3 "Inter"; padding: 9px 12px; border-radius: 10px;
-    box-shadow: none; cursor: pointer; white-space: normal; text-align: left; }
-  .idea:hover, .idea:focus-visible { border-color: var(--accent); color: #fff; transform: none; box-shadow: 0 0 14px rgba(0,102,255,.3); outline: none; }
-  .linkbtn { background: none; border: 0; padding: 0; box-shadow: none; color: var(--accent-hi); font: 700 13.5px/1.4 "Inter"; cursor: pointer;
-    text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
-  .linkbtn:hover, .linkbtn:focus-visible { color: #fff; transform: none; box-shadow: none; outline: none; }
-  .meter { font: 600 13px/1.4 "Inter"; color: var(--muted); }
-  .meter.ok { color: #3DDC84; } .meter.warn { color: #FFC24D; } .meter.long { color: var(--danger); }
-  .examples { margin-top: 10px; display: grid; gap: 6px; font-size: 13.5px; color: var(--muted); }
-  .examples[hidden] { display: none; }
-  .examples b { color: #DCE6FA; font-weight: 600; }
-  .examples code { font: 500 12.5px/1.4 ui-monospace, Menlo, monospace; color: #9CC2FF; background: rgba(0,102,255,.10); padding: 1px 6px; border-radius: 6px; word-break: break-all; }
-  @media (prefers-reduced-motion: reduce) {
-    .help-pop, section.pulse, .pv-pace .play, .pv-cam .shot, .pv-cam .cut, .pv-web .news b.mk::after, .pv-web .flowl::after { animation: none !important; }
-    .pv-pace .play { display: none; } .pv-cam.zoom .shot { transform: scale(1.2); } .pv-web .news b.mk::after { right: 0; }
+  @media (max-width: 640px) {
+    .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .tiles.rows { grid-template-columns: 1fr; } .tile .pic { height: 92px; } .tiles.styles { grid-template-columns: 1fr; } .tiles.styles .tile { flex-direction: row; } .tiles.styles .tile .pic { width: 128px; flex: none; border-radius: 16px 0 0 16px; } .tiles.styles .tile .lab { align-self: center; padding-right: 42px; } .state, #skip { display: none; } .bar .in { justify-content: space-between; } .btn { padding: 0 16px; } .topr .quiet:first-child { display: none; }
+    .sum div { grid-template-columns: 1fr auto; gap: 2px 12px; } .sum dt { grid-column: 1; } .sum dd { grid-column: 1; } .sum .lk { grid-column: 2; grid-row: 1 / 3; } .seg { display: flex; } .seg button { flex: 1; justify-content: center; padding: 12px 8px; } .hex { margin-left: 0; }
   }
-  section.disabled { opacity: 0.35; pointer-events: none; }
-  h2 { font: 800 18px/1.3 var(--head); letter-spacing: -0.01em; margin: 0 0 4px; display: flex; gap: 10px; align-items: center; }
-  h2 .n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--accent); color: #fff; font-size: 12.5px; box-shadow: 0 0 14px rgba(0,102,255,.55); }
-  .hint { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
-
-  textarea, input[type=text] {
-    width: 100%; background: #070A11; color: var(--text); border: 1px solid var(--line); border-radius: 12px;
-    padding: 13px 15px; font: 500 16px/1.4 "Inter"; outline: none; resize: vertical; transition: border-color .15s, box-shadow .15s;
-  }
-  textarea:focus, input[type=text]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,102,255,.22); }
-  .row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
-  .check { display: inline-flex; gap: 8px; align-items: center; color: var(--muted); cursor: pointer; }
-  .check input { accent-color: var(--accent); }
-
-  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
-  @media (max-width: 820px) { .grid { grid-template-columns: repeat(2, 1fr); } }
-  .card { position: relative; background: #070A11; border: 2px solid transparent; border-radius: 14px; overflow: hidden; cursor: pointer; transition: border-color .15s, transform .15s, box-shadow .15s; }
-  .card:hover { transform: translateY(-2px); }
-  .card.selected { border-color: var(--accent); box-shadow: 0 0 26px var(--glow); }
-  .card:focus-visible, .opt:focus-visible, .sw:focus-visible { outline: 3px solid var(--accent-hi); outline-offset: 2px; }
-  .card video { display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: cover; background: #000; }
-  .card .label { padding: 10px 12px 12px; }
-  .card .label b { display: block; font: 800 14px/1.3 var(--head); }
-  .card .label span { color: var(--muted); font-size: 12.5px; }
-  .card .num { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,.6); border-radius: 999px; padding: 2px 10px; font: 800 12.5px/1.6 var(--head); }
-  .card.selected .num { background: var(--accent); color: #fff; }
-
-  .options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .opt { background: #070A11; border: 2px solid transparent; border-radius: 14px; padding: 14px; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
-  .opt.selected { border-color: var(--accent); box-shadow: 0 0 22px var(--glow); }
-  .opt b { display: block; font: 800 14.5px/1.3 var(--head); } .opt span { color: var(--muted); font-size: 13px; }
-  .diagram { height: 120px; margin-bottom: 10px; border-radius: 9px; background: #151A24; position: relative; overflow: hidden; }
-  .diagram .head { position: absolute; left: 50%; width: 44px; height: 54px; margin-left: -22px; top: 34px; border-radius: 22px 22px 18px 18px; background: #3A4252; }
-  .diagram .body { position: absolute; left: 50%; width: 110px; margin-left: -55px; top: 84px; height: 60px; border-radius: 30px 30px 0 0; background: #2E3545; }
-  .diagram .cap { position: absolute; left: 50%; width: 64px; margin-left: -32px; height: 6px; border-radius: 3px; background: #fff; top: 94px; }
-  .diagram .hk { position: absolute; left: 50%; width: 96px; margin-left: -48px; height: 16px; border-radius: 4px; background: var(--accent); box-shadow: 0 0 12px rgba(0,102,255,.7); }
-
-  .swatches { display: flex; gap: 10px; flex-wrap: wrap; }
-  .sw { width: 38px; height: 38px; border-radius: 10px; cursor: pointer; border: 2px solid transparent; }
-  .sw.selected { border-color: #fff; box-shadow: 0 0 0 2px var(--bg) inset; }
-  .colorrow { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
-  @media (max-width: 820px) { .colorrow { grid-template-columns: 1fr; } }
-  .live { background: #3A3F48 linear-gradient(160deg, #6E7480, #2C3038); border-radius: 12px; padding: 22px 16px; display: grid; gap: 16px; justify-items: center; }
-  .live .cap { font: 600 24px/1 "Inter"; letter-spacing: -0.045em; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.5); }
-  .live .block { font: 800 22px/1 "TikTok Sans"; font-variation-settings: "wdth" 95; padding: 10px 14px; border-radius: 6px; }
-  .live .pill { font: 700 15px/1 "Inter"; letter-spacing: -0.03em; padding: 7px 10px; border-radius: 7px; }
-  .fcard { position: relative; background: #070A11; border: 2px solid transparent; border-radius: 14px; overflow: hidden; cursor: pointer; transition: border-color .15s, transform .15s, box-shadow .15s; }
-  .fcard:hover { transform: translateY(-2px); }
-  .fcard.selected { border-color: var(--accent); box-shadow: 0 0 26px var(--glow); }
-  .fcard:focus-visible { outline: 3px solid var(--accent-hi); outline-offset: 2px; }
-  .fcard .num { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,.6); border-radius: 999px; padding: 2px 10px; font: 800 12.5px/1.6 var(--head); }
-  .fcard.selected .num { background: var(--accent); color: #fff; }
-  .fprev { height: 150px; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 26px 10px 14px;
-    background: #3A3F48 linear-gradient(160deg, #6E7480, #2C3038); }
-  .fprev .c { color: #fff; font-size: 17px; font-weight: 600; line-height: 1; text-shadow: 0 2px 6px rgba(0,0,0,.5); white-space: nowrap; }
-  .fprev .h { background: #fff; color: #000; font-size: 21px; font-weight: 700; line-height: 1; padding: 8px 10px; border-radius: 6px; white-space: nowrap; }
-  .fcard .label { padding: 10px 12px 12px; }
-  .fcard .label b { display: block; font: 800 14px/1.3 var(--head); }
-  .fcard .label span { color: var(--muted); font-size: 12.5px; }
-  .drop { display: block; border: 2px dashed var(--accent-line); border-radius: 16px; padding: 30px 18px; text-align: center; cursor: pointer;
-    background: rgba(0,102,255,.05); transition: background .15s, border-color .15s; }
-  .drop.over, .drop:hover { background: rgba(0,102,255,.12); border-color: var(--accent); }
-  .drop-in b { font: 800 17px var(--head); } .drop-in u { color: var(--accent-hi); text-underline-offset: 3px; }
-  .drop-in span { display: block; color: var(--muted); font-size: 13px; margin-top: 6px; }
-  .frow { display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: center; margin-top: 12px; padding: 10px;
-    border-radius: 14px; background: #070A11; border: 1px solid var(--line); }
-  .frow .th { width: 64px; height: 64px; border-radius: 10px; background: #151A24 center/cover no-repeat; display: grid; place-items: center;
-    font: 800 12px var(--head); color: var(--muted); overflow: hidden; }
-  .frow .nm { font-weight: 600; font-size: 14px; word-break: break-all; } .frow .sz { color: var(--muted); font-size: 12px; }
-  .frow input { margin-top: 6px; padding: 9px 12px; font-size: 14px; }
-  .frow .rm { background: none; border: 1px solid var(--line); color: var(--muted); box-shadow: none; padding: 8px 12px; font-size: 14px; border-radius: 10px; }
-  .frow .bar { height: 4px; border-radius: 4px; background: var(--accent); margin-top: 8px; transition: width .2s; }
-  .textbox { margin-top: 14px; transition: opacity .15s; }
-  .textbox.locked { opacity: .35; pointer-events: none; }
-  .yn { display: flex; gap: 12px; align-items: center; }
-  .yn .ic { width: 42px; height: 42px; flex: none; border-radius: 10px; background: #151A24; display: grid; place-items: center; font: 800 16px/1 var(--head); color: var(--muted); }
-  .opt.selected .yn .ic { background: var(--accent); color: #fff; box-shadow: 0 0 14px rgba(0,102,255,.55); }
-  .warn { color: var(--danger); font-size: 13px; min-height: 18px; margin-top: 8px; }
-
-  .bar { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.86);  /* iznad oznaka "Recommended" (z 2) pri skrolu */ backdrop-filter: blur(12px); border-top: 1px solid var(--accent-line); box-shadow: 0 -10px 40px rgba(0,102,255,.10); }
-  .bar .in { max-width: 1080px; margin: 0 auto; padding: 14px 16px; display: flex; gap: 16px; align-items: center; justify-content: space-between; }
-  .summary { color: var(--muted); font-size: 13.5px; }
-  button { background: var(--accent); color: #fff; border: 0; border-radius: 13px; padding: 15px 28px; font: 800 16px var(--head); cursor: pointer; box-shadow: 0 0 24px rgba(0,102,255,.5); transition: transform .15s, box-shadow .15s; white-space: nowrap; }
-  button:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 0 34px rgba(0,102,255,.75); }
-  button:disabled { opacity: .35; cursor: not-allowed; box-shadow: none; }
-  .done { text-align: center; padding: 90px 16px; }
-  .done img { width: 54px; filter: drop-shadow(0 0 18px rgba(0,102,255,.7)); }
-  .done h1 { font: 800 34px/1.15 var(--head); letter-spacing: -0.02em; margin: 22px 0 8px; } .done p { color: var(--muted); }
-  /* "What happens next" posle Start editing (PLAN §14, faza 3) */
-  .whatnext { max-width: 620px; margin: 34px auto 0; text-align: left; display: grid; gap: 14px; }
-  .whatnext .card2 { background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line); border-radius: 18px; padding: 20px 22px; }
-  .whatnext h2 { font: 800 16px/1.3 var(--head); margin: 0 0 12px; color: #fff; }
-  .whatnext ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; counter-reset: s; }
-  .whatnext ol li { counter-increment: s; display: grid; grid-template-columns: 28px 1fr; gap: 12px; align-items: start; color: #C9D2E4; font-size: 14.5px; }
-  .whatnext ol li::before { content: counter(s); width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: rgba(0,102,255,.14);
-    border: 1px solid var(--accent-line); color: var(--accent-hi); font: 800 13px/1 var(--head); }
-  .whatnext .time { color: #fff; font-weight: 600; }
-  .whatnext .say { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-  .whatnext .say span { background: rgba(0,102,255,.10); border: 1px solid rgba(0,102,255,.26); color: #DCE6FA; border-radius: 99px; padding: 6px 12px; font-size: 13.5px; }
-  .helprow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  @media (max-width: 520px) { .options { grid-template-columns: 1fr; } }
-  .howbtn { margin-top: 0; background: transparent; border: 1px solid var(--accent-line); color: #DCE6FA; border-radius: 999px; padding: 8px 14px;
-    font: 700 13px/1 var(--head); cursor: pointer; box-shadow: none; }
-  .howbtn:hover, .howbtn:focus-visible { border-color: var(--accent); color: #fff; box-shadow: 0 0 16px rgba(0,102,255,.4); outline: none; transform: none; }
 </style>
+<script src="/assets/ui.js"></script>
+<script src="/assets/stage.js"></script>
 <script src="/assets/tour.js"></script>
 <script src="/assets/faq.js"></script>
 </head>
 <body>
-<div class="wrap" id="app">
-  <a class="back" href="/">← All formats</a>
-  <header>
-    <img class="logo" src="/logo.png" alt="Create Content Club">
-    <div>
-      <div class="eyebrow" id="ftitle">Create Content Club</div>
-      <h1>Pick your style</h1>
-      <p>Choose how your video should look. Your video is being prepared in the background while you choose.</p>
-      <div class="fixed" id="fixed" hidden></div>
-      <div class="helprow"><button type="button" class="howbtn" id="howBtn">How does this work?</button>
-      <button type="button" class="howbtn" id="faqBtn">Questions?</button></div>
+<header class="top" id="top">
+  <div class="topl"><a class="brand" href="/" aria-label="All formats"><img src="/logo.png" alt=""></a><a class="quiet" href="/" style="text-decoration:none">← All formats</a></div>
+  <nav class="steps" id="steps" aria-label="Steps"></nav><div class="stepmini" id="stepmini"></div>
+  <div class="topr"><button type="button" class="quiet" id="howBtn">How it works</button><button type="button" class="quiet" id="faqBtn">Questions</button></div>
+</header>
+
+<main class="work" id="app">
+  <div id="panel">
+    <div class="last" id="last" hidden><span class="sp">This is <b>your look from last time</b>. Write a new hook and you're ready, or change anything.</span><button type="button" class="lk" id="fresh">Start fresh</button></div>
+
+    <div class="step" data-step="look" hidden>
+      <h1 id="lookTitle">Choose the look</h1><p class="lead" id="lookLead"></p>
+      <section class="grp" id="s-style" hidden><h2>Visual style</h2><p class="hint">The same video in every look. Yours is made from scratch around what you say.</p><div class="body tiles styles" id="styleGrid"></div></section>
+      <section class="grp" id="s-color"><h2>Brand color</h2><p class="hint" id="colorWhy"></p>
+        <div class="body colors" id="colors"></div><p class="note" id="colorNote"></p></section>
+      <section class="grp" id="s-top" hidden><h2>Light or dark</h2><div class="body tiles two rows" id="topOpts"></div></section>
+      <section class="grp" id="s-motion" hidden><h2>Motion</h2><div class="body tiles two rows" id="motionOpts"></div></section>
+      <section class="grp" id="s-font"><h2>Font</h2><p class="hint" id="fontHint"></p><div class="body tiles" id="fontGrid"></div></section>
     </div>
-  </header>
 
-  <section id="s-text" data-step>
-    <h2><span class="n"></span> Text hook</h2>
-    <p class="hint">Big text on screen in the first ~3 seconds. Want one, or just captions?</p>
-    <div class="options" id="hookYesNo"></div>
-    <div id="hookTextBox" class="textbox">
-      <textarea id="hookText" rows="2" placeholder="e.g. How to become a big dog in your industry"></textarea>
-      <div class="row">
-        <span class="meter" id="hookMeter">Keep it short and punchy.</span>
-        <button type="button" class="linkbtn" id="ideasBtn" aria-expanded="false" aria-controls="hookIdeas">Need ideas?</button>
-        <button type="button" class="linkbtn" id="splitBtn" style="display:none">Add the | split sign</button>
-        <span class="hint" id="stackHint" style="margin:0;display:none">Stacked style: use <b>|</b> to split into two parts, e.g. <i>how to go viral | start growing, stop guessing</i></span>
-      </div>
-      <div class="ideas" id="hookIdeas" hidden></div>
+    <div class="step" data-step="hook" hidden>
+      <h1>Write your hook</h1><p class="lead">The big text people see first. It tells them why they should keep watching.</p>
+      <section class="grp" id="s-text"><h2>Text hook</h2>
+        <div class="body"><div class="seg" id="hookYesNo"></div>
+          <div id="hookTextBox">
+            <div class="hookbox"><textarea id="hookText" rows="2" maxlength="160" aria-label="Hook text" placeholder="How to become a big dog in your industry"></textarea>
+              <div class="foot"><span class="meter" id="hookMeter"></span><span class="sp"></span><span id="stackHint" hidden>Use <b>|</b> to choose where the second line starts</span><button type="button" class="lk" id="splitBtn" hidden>Add |</button></div></div>
+            <div style="margin-top:18px"><p class="note" id="ideasNote" style="margin:0 0 9px"></p><div class="chips" id="hookIdeas"></div></div>
+          </div></div></section>
+      <section class="grp hk" id="s-hook"><h2>Hook style</h2><div class="body tiles" id="hookGrid"></div></section>
+      <section class="grp hk" id="s-key"><h2>Highlight</h2><p class="hint">Tap the words that should stand out.</p><div class="body words" id="keyWords"></div></section>
+      <section class="grp hk" id="s-pos"><h2>Position</h2><div class="body tiles two rows" id="posOpts"></div></section>
+      <section class="grp hk" id="s-dur"><h2>How long it stays</h2><div class="body tiles two rows" id="durOpts"></div></section>
     </div>
-  </section>
 
-  <section id="s-hook" data-step>
-    <h2><span class="n"></span> Hook style</h2>
-    <p class="hint">Tap a style to select it.</p>
-    <div class="grid" id="hookGrid"></div>
-  </section>
-
-  <section id="s-pos" data-step>
-    <h2><span class="n"></span> Hook position</h2>
-    <p class="hint">Where the hook sits. If there's no room in your video, we'll use the other spot and let you know.</p>
-    <div class="options" id="posOpts"></div>
-  </section>
-
-  <section id="s-dur" data-step>
-    <h2><span class="n"></span> Hook duration</h2>
-    <p class="hint">How long the hook stays on screen.</p>
-    <div class="options" id="durOpts"></div>
-  </section>
-
-  <section id="s-cap" data-step>
-    <h2><span class="n"></span> Caption style</h2>
-    <p class="hint">How the subtitles appear while you talk.</p>
-    <div class="grid" id="capGrid"></div>
-  </section>
-
-  <section id="s-font" data-step>
-    <h2><span class="n"></span> Font</h2>
-    <p class="hint">Used for your captions and text hook.<span id="serifNote" style="display:none"> Editorial Serif hook keeps its own serif font.</span></p>
-    <div class="grid" id="fontGrid"></div>
-  </section>
-
-  <section id="s-top" class="hidden" data-step>
-    <h2><span class="n"></span> <span id="topTitle">Top half style</span></h2>
-    <p class="hint" id="topHint">The look of the visuals above you. Your brand color is the accent.</p>
-    <div class="options" id="topOpts"></div>
-  </section>
-
-  <section id="s-files" class="hidden" data-step>
-    <h2><span class="n"></span> Your files <span style="color:var(--muted);font-weight:600;font-size:14px">· optional</span></h2>
-    <p class="hint">Screenshots, screen recordings or clips you want on screen. We place each one where you talk about it. Anything without a file gets our animated visuals.</p>
-    <label class="drop" id="drop">
-      <input type="file" id="fileIn" multiple accept="image/*,video/*,.heic,.heif" hidden>
-      <div class="drop-in"><b>Drag files here</b> or <u>choose files</u><span>PNG · JPG · WEBP · HEIC · MP4 · MOV · up to 2 GB each</span></div>
-    </label>
-    <div class="row" style="margin-top:8px"><button type="button" class="linkbtn" id="fileExBtn" aria-expanded="false" aria-controls="fileEx">What should I add?</button></div>
-    <div class="examples" id="fileEx" hidden></div>
-    <div id="fileList"></div>
-    <div class="warn" id="fileWarn"></div>
-  </section>
-
-  <section id="s-web" class="hidden" data-step>
-    <h2><span class="n"></span> Real visuals</h2>
-    <p class="hint">When you mention a brand, app, website, news story, post or public person, we can show the real thing.</p>
-    <div class="options" id="webOpts"></div>
-    <div class="textbox" style="margin-top:16px">
-      <b style="font:800 14.5px var(--head)">Links you mention <span style="color:var(--muted);font-weight:600">· optional</span></b>
-      <p class="hint" style="margin:4px 0 10px">Articles, products, posts or pages you talk about, one per line. We use these first.</p>
-      <textarea id="links" rows="3" placeholder="https://www.theverge.com/…&#10;https://x.com/…/status/…"></textarea>
-      <div class="row" style="margin-top:6px"><button type="button" class="linkbtn" id="linkExBtn" aria-expanded="false" aria-controls="linkEx">What can I paste?</button></div>
-      <div class="examples" id="linkEx" hidden></div>
-      <div class="warn" id="linkWarn"></div>
+    <div class="step" data-step="captions" hidden>
+      <h1>Pick your captions</h1><p class="lead">Most people watch without sound, so these carry your words.</p>
+      <section class="grp" id="s-cap"><h2>Caption style</h2><div class="body tiles" id="capGrid"></div></section>
     </div>
-  </section>
 
-  <section id="s-sfx" class="hidden" data-step>
-    <h2><span class="n"></span> Sound effects</h2>
-    <p class="hint">Subtle sounds on the moments that matter: the hook landing, scene changes, a notification, a tick. Your voice always stays on top.</p>
-    <div class="options" id="sfxOpts"></div>
-  </section>
-
-  <section id="s-color" class="hidden" data-step>
-    <h2><span class="n"></span> Brand color</h2>
-    <p class="hint" id="colorWhy">Used for the highlighted word / hook box.</p>
-    <div class="colorrow">
-      <div>
-        <div class="swatches" id="swatches"></div>
-        <div class="row"><input type="text" id="hex" placeholder="Or your brand hex, e.g. #FF5A1F" maxlength="7" style="max-width:260px"></div>
-        <div class="warn" id="colorWarn"></div>
-      </div>
-      <div class="live" id="live"></div>
+    <div class="step" data-step="material" hidden>
+      <h1>Add your own material</h1><p class="lead">All optional. Anything you don't add, we design for you.</p>
+      <section class="grp" id="s-files"><h2>Your files</h2><p class="hint">Screenshots, screen recordings or clips. We place each one where you talk about it.</p>
+        <div class="body"><label class="drop" id="drop"><input type="file" id="fileIn" multiple accept="image/*,video/*,.heic,.heif" style="position:absolute;opacity:0;width:1px;height:1px">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><span><b>Drop files here or click to choose</b><small>Images and videos, up to 2 GB each. They stay on your computer.</small></span></label>
+          <div id="fileList"></div><p class="note bad" id="fileWarn" role="alert"></p><button type="button" class="lk" id="fileExBtn" style="margin-top:12px" aria-expanded="false">What should I add?</button><div class="ex" id="fileEx" hidden></div></div></section>
+      <section class="grp" id="s-web"><h2>Real visuals</h2><p class="hint">When you mention a brand, app, news story or public person, we can show the real thing.</p><div class="body tiles two rows" id="webOpts"></div><p class="hint" id="webNote" role="status" hidden style="margin-top:12px">Classic is made of real pictures. Turn this on, or add your own files or links, so there is something to show.</p></section>
+      <section class="grp" id="s-links"><h2>Links you mention <span class="opt0">optional</span></h2><p class="hint">Articles, products, posts or pages, one per line. We use these first.</p>
+        <div class="body"><textarea class="field" id="links" rows="3" aria-label="Links" placeholder="https://"></textarea><p class="note bad" id="linkWarn" role="alert"></p><button type="button" class="lk" id="linkExBtn" style="margin-top:10px" aria-expanded="false">What can I paste?</button><div class="ex" id="linkEx" hidden></div></div></section>
     </div>
-  </section>
 
-  <section id="s-pace" data-step>
-    <h2><span class="n"></span> Pacing</h2>
-    <p class="hint">How tight the cuts are. Both remove mistakes, dead air at the start and end, and long pauses.</p>
-    <div class="options" id="paceOpts"></div>
-  </section>
+    <div class="step" data-step="finish" hidden>
+      <h1>Last touches</h1><p class="lead">Set the pace, check your choices and start.</p>
+      <section class="grp" id="s-pace"><h2>Pacing</h2><p class="hint">Both remove mistakes, repeated takes and dead air.</p><div class="body tiles two rows" id="paceOpts"></div></section>
+      <section class="grp" id="s-cam"><h2>Camera</h2><div class="body tiles two rows" id="camOpts"></div></section>
+      <section class="grp" id="s-sfx" hidden><h2>Sound effects</h2><p class="hint">Subtle sounds on the moments that matter. Your voice always stays on top.</p><div class="body tiles two rows" id="sfxOpts"></div></section>
+      <section class="grp"><h2>Your edit</h2><div class="body"><dl class="sum" id="sum" style="margin:0"></dl><p class="eta" id="eta"></p></div></section>
+    </div>
+  </div>
 
-  <section id="s-cam" data-step>
-    <h2><span class="n"></span> Camera</h2>
-    <p class="hint">Zoom switches between a wide and a closer shot at every visible jump cut, so cuts feel like a camera change.</p>
-    <div class="options" id="camOpts"></div>
-  </section>
-</div>
+  <aside class="side" id="side" aria-label="Preview of your choices">
+    <div class="phone" id="phone"></div>
+    <div class="pctl"><button type="button" id="pPlay" aria-label="Pause preview"></button><button type="button" id="pBack" aria-label="Play from the start"><svg viewBox="0 0 14 14"><path d="M1 1h2v12H1zM13 1v12L4 7z"/></svg></button><div class="pbar"><i id="pFill"></i></div></div>
+    <p class="pnote" id="pNote"></p>
+    <button type="button" class="btn line closep" id="closeP">Close preview</button>
+  </aside>
+</main>
 
-<div class="bar"><div class="in">
-  <div class="summary" id="summary"></div>
-  <button id="go" disabled>Start editing</button>
+<div class="bar" id="bar"><div class="in">
+  <button type="button" class="btn text" id="prev">Back</button>
+  <div class="state" id="summary" aria-live="polite"></div>
+  <button type="button" class="btn line" id="prevBtn">Preview</button>
+  <button type="button" class="btn text" id="skip" hidden>Skip to the end</button>
+  <button type="button" class="btn main" id="go">Continue</button>
 </div></div>
 
 <script>
-// Dashboard formata: prikazuje samo izbore koje format dozvoljava (pravila: engine/ccc/formats.py).
-// Element koji format ne koristi → sekcija sakrivena; jedna dozvoljena vrednost → zaključano i sakriveno.
+// Strana formata (PLAN §30.17): koraci + živi pregled. Prikazuje samo izbore koje format dozvoljava (engine/ccc/formats.py):
+// element koji format ne koristi → sekcija sakrivena; jedna dozvoljena vrednost → zaključano i sakriveno.
+const $ = (id) => document.getElementById(id), esc = CCC.esc;
 const FID = decodeURIComponent(location.pathname.split("/").filter(Boolean)[1] || "basic");
-const S = { hookText: "", noHook: null, hookStyle: null, position: "below", duration: "start", captionStyle: null, font: "ccc", color: null, camera: "zoom", pacing: "fast", topStyle: "dark", web: "on", sfx: "on", links: "", files: [], uploading: 0 };
+const DEF = { hookText: "", noHook: false, hookStyle: "card", hookKey: null, position: "below", duration: "start", captionStyle: "card", font: "ccc", color: null, camera: "zoom",
+  pacing: "fast", visualStyle: null, motion: "punchy", topStyle: "light", web: "on", sfx: "on", links: "", hookTouched: false, capTouched: false };
+const S = { ...DEF };
+const FILES = []; let uploading = 0, CFG = {}, EL = {}, HELP = {}, STAGE = {}, LOOKS = {}, phone = null, step = 0, STEPS = [], notes = {};
+const SAMPLE = "How to write a hook that sells";
+const STYLES = [
+  { id: "editorial", name: "Editorial", desc: "Like a printed magazine: paper, serif headlines, photos cut out by hand." },
+  { id: "interface", name: "Interface", desc: "Like a product film: real app screens, messages and taps." },
+  { id: "classic", name: "Classic", desc: "Simple and calm: real photos, clips and pages of what you talk about." },
+];
 const HOOKS = [
-  { id: "box", name: "TikTok Box", desc: "Black text on white boxes" },
-  { id: "serif", name: "Editorial Serif", desc: "Elegant serif, no box" },
-  { id: "color", name: "Color Block", desc: "Bold text on your brand color" },
-  { id: "stack", name: "Stacked", desc: "Main line + brand-color subline" },
+  { id: "card", name: "Card", desc: "Key words in your color" }, { id: "paper", name: "Paper", desc: "Magazine serif, marker" },
+  { id: "noir", name: "Glass Serif", desc: "Elegant, on dark glass" }, { id: "glass", name: "Glass", desc: "Clean, on dark glass" },
+  { id: "box", name: "TikTok Box", desc: "Black on white boxes" }, { id: "serif", name: "Editorial Serif", desc: "White serif, no box" },
+  { id: "color", name: "Color Block", desc: "Bold, on your color" }, { id: "stack", name: "Stacked", desc: "Main line and a subline" },
 ];
 const CAPS = [
-  { id: "clean", name: "Clean", desc: "Soft blur-in" },
-  { id: "karaoke", name: "Karaoke", desc: "Spoken word in your color" },
-  { id: "box", name: "Box Fill", desc: "Words light up on a dark box" },
-  { id: "minimal", name: "Minimal", desc: "One key word in bold" },
+  { id: "card", name: "Card", desc: "Black on a white card" }, { id: "paper", name: "Paper", desc: "Calm, on paper" }, { id: "glass", name: "Glass", desc: "White on dark glass" },
+  { id: "clean", name: "Clean", desc: "White text, soft entrance" }, { id: "karaoke", name: "Karaoke", desc: "Spoken word in your color" },
+  { id: "box", name: "Box Fill", desc: "Words light up on dark" }, { id: "minimal", name: "Minimal", desc: "One key word in bold" },
 ];
-let CFG = { palette: {}, default_color: "#FFE600", elements: {} };
-let EL = {};  // elementi formata: hook / captions / camera (nema ključa = format ga ne koristi)
-
-const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const PAIR = { card: "card", paper: "paper", noir: "glass", glass: "glass" };        // hook na kartici ima svoj par titla
+const STYLE_TEXT = { editorial: "paper", interface: "card", classic: "glass" };       // formats.TEXT_PAIR
+const CALM = ["classic"];                                                             // stil koji je uvek miran: bez izbora kretanja
+const KEYED = ["card", "paper", "noir"];
 const hexOk = (v) => /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v.trim());
 const normHex = (v) => { let h = v.trim().replace("#", ""); if (h.length === 3) h = h.split("").map(c => c + c).join(""); return "#" + h.toUpperCase(); };
 const lum = (hex) => { const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
-const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-const textOn = (bg) => contrast(bg, "#FFFFFF") >= 3 ? "#FFFFFF" : "#000000";
-
-// Kartice, opcije i boje su prava dugmad: Tab + Enter/razmak, a čitač ekrana zna šta je izabrano.
-function makeButton(el, label) {
-  el.setAttribute("role", "button"); el.tabIndex = 0; el.setAttribute("aria-label", label);
-  el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.click(); } });
-}
-const press = (sel, on) => document.querySelectorAll(sel).forEach(el => { const v = on(el); el.classList.toggle("selected", v); el.setAttribute("aria-pressed", v); });
-
-// Primer (video) koji nije stigao (pao zahtev, Petar 19.11.: crni primeri) → još 3 pokušaja, pa bar slika (poster).
-function retryVideo(v, left = 3) {
-  v.addEventListener("error", () => {
-    if (left-- <= 0) return;
-    setTimeout(() => { const src = v.getAttribute("src"); v.removeAttribute("src"); v.load(); v.src = src; v.play().catch(() => {}); }, 400 * (3 - left));
-  });
-}
-
-function cards(gridId, items, kind) {
-  const g = $(gridId);
-  items.forEach((it, i) => {
-    const c = document.createElement("div");
-    c.className = "card"; c.dataset.id = it.id; makeButton(c, `${it.name}: ${it.desc}`);
-    c.innerHTML = `<span class="num">${i + 1}</span>
-      <video src="/assets/${kind}-${it.id}.mp4" poster="/assets/${kind}-${it.id}.jpg" muted loop playsinline autoplay></video>
-      <div class="label"><b>${it.name}</b><span>${it.desc}</span></div>`;
-    c.onclick = () => { S[kind === "hook" ? "hookStyle" : "captionStyle"] = it.id; render(); };
-    const v = c.querySelector("video");
-    v.setAttribute("aria-hidden", "true");
-    retryVideo(v);
-    g.appendChild(c);
-  });
-}
-
-// Font kartice: svaki set se učitava sa servera (iste fajlove koristi render) i prikazuje titl + hook.
-function fontCards(items) {
-  const g = $("fontGrid");
-  items.forEach((it, i) => {
-    const fam = (role) => `F_${it.id}_${role}`;
-    (it.spec?.faces || []).forEach(f => {
-      const role = f.family.includes("Hook") ? "hook" : "cap";
-      const face = new FontFace(fam(role), `url(/fonts/${encodeURIComponent(f.file)})`, { weight: f.weight, ...(f.stretch ? { stretch: f.stretch } : {}) });
-      const add = (left) => face.load().then(ff => document.fonts.add(ff))
-        .catch(() => { if (left) setTimeout(() => add(left - 1), 400 * (4 - left)); });  // pao zahtev → još 3 pokušaja
-      add(3);
-    });
-    const tr = it.spec?.tracking || { caption: 0, hook: 0 };
-    const axes = it.spec?.hookAxes ? `font-variation-settings:'wght' 700,'wdth' ${it.spec.hookAxes.wdth},'opsz' ${it.spec.hookAxes.opsz};` : "";
-    const c = document.createElement("div");
-    c.className = "fcard"; c.dataset.id = it.id; makeButton(c, `${it.name}: ${it.desc}`);
-    c.innerHTML = `<span class="num">${i + 1}</span>
-      <div class="fprev">
-        <div class="c" style="font-family:'${fam("cap")}';letter-spacing:${tr.caption}em">your reels don't go viral</div>
-        <div class="h" style="font-family:'${fam("hook")}';letter-spacing:${tr.hook}em;${axes}">How to go viral</div>
-      </div>
-      <div class="label"><b>${esc(it.name)}</b><span>${esc(it.desc)}</span></div>`;
-    c.onclick = () => { S.font = it.id; render(); };
-    g.appendChild(c);
-  });
-}
-
-function options(boxId, items, key) {
-  const b = $(boxId);
-  items.forEach(it => {
-    const o = document.createElement("div");
-    o.className = "opt"; o.dataset.id = it.id; makeButton(o, `${it.name}: ${it.desc}`);
-    o.innerHTML = (it.diagram || "") + `<b>${it.name}</b><span>${it.desc}</span>`;
-    o.onclick = () => { S[key] = it.id; render(); };
-    b.appendChild(o);
-  });
-}
-
-const hookOn = () => !!EL.hook && S.noHook === false;
-const isSplit = () => CFG.layout === "split";
-// formati sa vizualima (Split Screen, Dynamic Edit): stil vizuala, pravi vizuali, fajlovi
 const hasVisuals = () => CFG.layout === "split" || CFG.layout === "dynamic";
-function needsColor() { return hasVisuals() || S.captionStyle === "karaoke" || (hookOn() && (S.hookStyle === "color" || S.hookStyle === "stack")); }
+const hookOn = () => !!EL.hook && !S.noHook;
+const color = () => S.color || CFG.default_color || "#FFE600";
+const needsColor = () => hasVisuals() || S.captionStyle === "karaoke" || (hookOn() && ["color", "stack", "paper", "card"].includes(S.hookStyle));
+const press = (sel, on) => document.querySelectorAll(sel).forEach(e => e.setAttribute("aria-pressed", String(!!on(e))));
+const CHK = `<span class="chk" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2 6.4 4.8 9 10 3.4"/></svg></span>`;
+const PLAY = `<svg viewBox="0 0 14 14"><path d="M3 1v12l10-6z"/></svg>`, PAUSE = `<svg viewBox="0 0 14 14"><path d="M2 1h3.6v12H2zM8.4 1H12v12H8.4z"/></svg>`;
 
+/* ---- pločice ---- */
+function tile(box, it, pic, cls, pick) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "tile " + (cls || ""); b.dataset.id = it.id;
+  b.innerHTML = `<span class="pic" aria-hidden="true">${pic || ""}</span><span class="lab"><b><span class="nm">${esc(it.name)}</span></b><small>${esc(it.desc)}</small></span>${CHK}`;
+  b.onclick = () => { pick(it.id); render(); };
+  $(box).appendChild(b);
+  return b;
+}
+function options(section, box, items, allowed, key) {
+  const list = allowed ? items.filter(x => allowed.includes(x.id)) : items;
+  if (allowed && allowed.length === 1) { S[key] = allowed[0]; $(section).hidden = true; return; }
+  $(section).hidden = false;
+  list.forEach(it => tile(box, it, it.pic, "row", (id) => { S[key] = id; }));
+}
+
+/* ---- koraci ---- */
+const LOOPS = { hook: () => stageInfo() && S.duration !== "full" && hookOn() ? [0, stageInfo().hookEnd + 1.5] : null, captions: () => stageInfo()?.capLoop || null };
+const stageKey = () => CFG.layout === "split" || CFG.layout === "dynamic" ? `${CFG.layout}-${S.visualStyle || "editorial"}` : "basic";
+const stageInfo = () => STAGE[stageKey()];
+function show(i, focus = true) {
+  step = Math.max(0, Math.min(STEPS.length - 1, i));
+  document.querySelectorAll(".step").forEach(e => { e.hidden = e.dataset.step !== STEPS[step].id; });
+  closePop(); $("side").classList.remove("open");
+  scrollTo({ top: 0 });
+  const loop = LOOPS[STEPS[step].id]?.() || null;
+  phone && phone.set({ loop, ...(loop ? { at: loop[0] } : {}) });
+  if (STEPS[step].id === "hook") loadIdeas();
+  render();
+  if (focus) { const h = document.querySelector(".step:not([hidden]) h1"); h.tabIndex = -1; h.style.outline = "none"; h.focus({ preventScroll: true }); }
+}
+function missing() {
+  const m = [];
+  if (hasVisuals() && !S.visualStyle) m.push(["visual style", "look", "s-style"]);
+  if (hookOn() && !S.hookText.trim()) m.push(["hook text", "hook", "s-text", "hookText"]);
+  if (hookOn() && S.hookText.trim() && LOOKS[S.hookStyle]?.long) m.push(["shorter hook", "hook", "s-text", "hookText"]);
+  if (uploading) m.push(["files still uploading", "material", "s-files"]);
+  if (hasVisuals() && badLinks().length) m.push(["fix the links", "material", "s-links", "links"]);
+  return m;
+}
+function goTo([, st, sec, field]) {
+  const i = STEPS.findIndex(x => x.id === st);
+  if (i !== step) show(i, false);
+  const e = $(sec);
+  if (sec !== "s-text" && sec !== "s-style") e.scrollIntoView({ behavior: CCC.reduced() ? "auto" : "smooth", block: "center" });
+  e.classList.remove("pulse"); void e.offsetWidth; e.classList.add("pulse");
+  if (field) setTimeout(() => $(field).focus({ preventScroll: true }), 60);
+}
+
+/* ---- isti hook u svim stilovima: prelom računa engine (hook.py) ---- */
+let lookKey = "", lookTimer = null, lookSeq = 0;
+function refreshLooks(now) {
+  const text = S.hookText.trim() || SAMPLE, q = new URLSearchParams({ text, font: S.font, color: color(), key: S.hookText.trim() && S.hookKey || "" }).toString();
+  if (q === lookKey) return;
+  lookKey = q; clearTimeout(lookTimer);
+  const mine = ++lookSeq;
+  lookTimer = setTimeout(async () => {
+    let r = null;
+    try { r = await (await fetch("/api/hook-looks?" + q)).json(); } catch (e) { lookKey = ""; }
+    if (mine !== lookSeq || !r || r.error) return;
+    LOOKS = r; drawHookTiles(); render();
+  }, now ? 0 : 140);
+}
+const TILE = {};
+function drawHookTiles() {
+  Object.entries(TILE.hook || {}).forEach(([id, t]) => {
+    const o = LOOKS[id]; if (!o) return;
+    const mid = id === "stack" && o.lines.length === 2 ? o.height / 2 : o.height / 2;
+    t.put(CCCStage.hook(id, o, S.font, 1180 - mid).el, 1180);
+  });
+}
+let capEls = [];
+function drawCapTiles() {
+  capEls = Object.entries(TILE.cap || {}).map(([id, t]) => {
+    const c = { s: 0, e: 9, k: 2, w: [["Let", .15], ["me", .4], ["show", .62], ["you", .95]] };
+    const x = CCCStage.caption(id, c, 1130, S.font, color(), S.hookStyle); t.put(x.el, 1130); return x;
+  });
+}
+(function capClock() {
+  if (capEls.length && STEPS[step]?.id === "captions") { const t = CCC.reduced() ? .7 : (performance.now() / 1000) % 2.4; capEls.forEach(x => x.tick(t)); }
+  requestAnimationFrame(capClock);
+})();
+
+/* ---- crtanje stanja ---- */
+let tileSig = "", noteText = "";
 function render() {
-  press("#hookGrid .card", c => c.dataset.id === S.hookStyle);
-  press("#capGrid .card", c => c.dataset.id === S.captionStyle);
-  press("#posOpts .opt", o => o.dataset.id === S.position);
-  press("#durOpts .opt", o => o.dataset.id === S.duration);
-  press("#camOpts .opt", o => o.dataset.id === S.camera);
-  press("#paceOpts .opt", o => o.dataset.id === S.pacing);
-  press("#topOpts .opt", o => o.dataset.id === S.topStyle);
-  press("#webOpts .opt", o => o.dataset.id === S.web);
-  press("#sfxOpts .opt", o => o.dataset.id === S.sfx);
-  press("#fontGrid .fcard", c => c.dataset.id === S.font);
-  $("serifNote").style.display = (hookOn() && S.hookStyle === "serif") ? "inline" : "none";
-  // Prvo Da/Ne: dok klijent ne izabere "Yes", tekst, stil i pozicija hooka su zaključani.
-  press("#hookYesNo .opt", o => (o.dataset.id === "no") === S.noHook && S.noHook !== null);
-  ["s-hook", "s-pos", "s-dur"].forEach(id => $(id).classList.toggle("disabled", !hookOn()));
-  $("hookTextBox").classList.toggle("locked", !hookOn());
-  $("hookText").disabled = !hookOn();
-  $("stackHint").style.display = (hookOn() && S.hookStyle === "stack") ? "inline" : "none";
-  $("splitBtn").style.display = (hookOn() && S.hookStyle === "stack" && S.hookText.trim() && !S.hookText.includes("|")) ? "inline" : "none";
-  $("ideasBtn").style.display = hookOn() ? "inline" : "none";
-  if (!hookOn()) { $("hookIdeas").hidden = true; $("ideasBtn").setAttribute("aria-expanded", "false"); }
-  hookMeter();
+  const C = color();
+  document.documentElement.style.setProperty("--acc", C);
+  [["#styleGrid", S.visualStyle], ["#motionOpts", S.motion], ["#topOpts", S.topStyle], ["#fontGrid", S.font], ["#hookGrid", S.hookStyle], ["#capGrid", S.captionStyle], ["#posOpts", S.position],
+   ["#durOpts", S.duration], ["#webOpts", S.web], ["#paceOpts", S.pacing], ["#camOpts", S.camera], ["#sfxOpts", S.sfx]].forEach(([box, v]) => press(`${box} > .tile`, e => e.dataset.id === v));
+  press("#hookYesNo button", e => (e.dataset.id === "no") === S.noHook);
+  press(".sw", e => e.dataset.c === C);
+  if (document.activeElement !== $("hex")) $("hex").value = [...document.querySelectorAll(".sw")].some(e => e.dataset.c === C) ? "" : C;
+  $("pick").value = C.toLowerCase();
 
-  const showColor = needsColor();
-  $("s-color").classList.toggle("hidden", !showColor);
-  const col = S.color || CFG.default_color;
-  press(".sw", s => s.dataset.c === col);
-  const why = [];
-  if (S.captionStyle === "karaoke") why.push("the highlighted spoken word");
-  if (hookOn() && S.hookStyle === "color") why.push("the hook box");
-  if (hookOn() && S.hookStyle === "stack") why.push("the hook's second line");
-  if (hasVisuals()) why.push(isSplit() ? "the visuals in the top half" : "the visuals");
-  $("colorWhy").textContent = "Used for " + why.join(" and ") + ".";
-  const fg = textOn(col);
-  $("live").innerHTML =
-    (S.captionStyle === "karaoke" ? `<div class="cap">your reels don't <span style="color:${col}">go</span> viral</div>` : "") +
-    (hookOn() && S.hookStyle === "color" ? `<div class="block" style="background:${col};color:${fg}">How to go viral</div>` : "") +
-    (hookOn() && S.hookStyle === "stack" ? `<div class="pill" style="background:${col};color:${fg}">start growing, stop guessing</div>` : "");
-  $("colorWarn").textContent = (S.captionStyle === "karaoke" && lum(col) < 0.2)
-    ? "This color is quite dark, so the highlighted word may be hard to read. Pick a lighter shade." : "";
-
-  // Brojevi koraka prate samo vidljive sekcije.
-  let n = 0;
-  document.querySelectorAll("section[data-step]").forEach(s => { if (!s.classList.contains("hidden")) s.querySelector(".n").textContent = ++n; });
-
-  const missing = [];
-  if (EL.hook && S.noHook === null) missing.push("text hook yes or no");
-  if (hookOn() && !S.hookText.trim()) missing.push("hook text");
-  if (hookOn() && !S.hookStyle) missing.push("hook style");
-  if (!S.captionStyle) missing.push("caption style");
-  if (S.uploading > 0) missing.push("files still uploading");
   if (hasVisuals()) {
-    const bad = badLinks();
-    $("linkWarn").textContent = bad.length ? `Not a link: ${bad.slice(0, 2).map(x => x.length > 40 ? x.slice(0, 40) + "…" : x).join(", ")}. Paste the full link (copy it from the address bar).` : "";
-    if (bad.length) missing.push("fix the links");
+    $("s-motion").hidden = CALM.includes(S.visualStyle);
+    $("webNote").hidden = !(S.visualStyle === "classic" && S.web === "off" && !FILES.length && !linkList().length);
   }
-  $("go").disabled = missing.length > 0;
-  const sum = $("summary");
-  if (!missing.length) { sum.textContent = "Ready. We'll edit your video automatically."; }
-  else {
-    sum.textContent = "Still needed: ";
-    missing.forEach((m, i) => {
-      const target = (HELP.missing || {})[m];
-      if (i) sum.appendChild(document.createTextNode(", "));
-      if (!target) { sum.appendChild(document.createTextNode(m)); return; }
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "need"; b.textContent = m;
-      b.setAttribute("aria-label", `Go to ${m}`);
-      b.onclick = () => goTo(target, m === "hook text" ? "hookText" : m === "fix the links" ? "links" : null);
-      sum.appendChild(b);
-    });
-  }
+  const on = hookOn();
+  document.querySelectorAll(".hk").forEach(e => { e.style.display = on ? "" : "none"; });
+  $("hookTextBox").hidden = !on;
+  $("stackHint").hidden = S.hookStyle !== "stack"; $("splitBtn").hidden = S.hookStyle !== "stack" || !S.hookText.trim() || S.hookText.includes("|");
+  meter(); drawKeys();
+  $("s-key").hidden = !KEYED.includes(S.hookStyle) || !S.hookText.trim();
+
+  const use = [];
+  if (hasVisuals()) use.push("your visuals");
+  if (on && ["card", "paper", "color", "stack"].includes(S.hookStyle)) use.push("your hook");
+  if (S.captionStyle === "karaoke") use.push("your captions");
+  $("colorWhy").textContent = use.length ? `Used in ${use.join(" and ")}.` : "Your current hook and captions don't use a color. Pick one if you choose Card, Paper, Color Block, Stacked or Karaoke.";
+  $("colorNote").textContent = S.captionStyle === "karaoke" && lum(C) < .2 ? "This color is quite dark, so we brighten it a little on your captions." : on && S.hookStyle === "card" && lum(C) > .55 ? "Light colors are hard to read as text on white, so your key words get a marker instead." : "";
+  $("fontHint").textContent = "For your hook and captions. " + (S.font === "ccc" ? "CCC Signature uses the font each style was designed with." : ["paper", "noir", "serif"].includes(S.hookStyle) && on ? "Your current hook style keeps its own serif." : "");
+
+  const sig = [S.font, C, S.hookStyle].join();
+  if (sig !== tileSig) { tileSig = sig; drawCapTiles(); }
+  refreshLooks();
+
+  // telefon
+  const place = CFG.layout === "full" || !hasVisuals() ? S.position : "line";
+  phone && phone.set({ key: stageKey(), hookOn: on, hookStyle: S.hookStyle, look: LOOKS[S.hookStyle], font: S.font, color: C, capStyle: S.captionStyle, position: place, duration: S.duration, zoom: S.camera === "zoom", loop: LOOPS[STEPS[step]?.id]?.() || null });
+  const n = [];
+  if (on && !S.hookText.trim()) n.push("Sample hook. Type yours to see it here.");
+  if (hasVisuals()) {
+    n.push("Example visuals. Yours show what you talk about" + (C.toUpperCase() !== "#0066FF" ? ", in your color" : "") + (S.topStyle === "dark" ? ", in dark" : "") + (S.motion === "calm" ? ", with calmer motion" : "") + ".");
+  } else if (!n.length) n.push("Example video with your choices.");
+  if (n.join(" ") !== noteText) $("pNote").textContent = noteText = n.join(" ");
+
+  // koraci i donja traka
+  const miss = missing(), last = step === STEPS.length - 1;
+  $("steps").innerHTML = ""; STEPS.forEach((s, i) => {
+    const b = document.createElement("button"), bad = miss.some(m => m[1] === s.id), ok = i !== step && s.seen && !bad;
+    if (i === step) s.seen = true;
+    b.type = "button"; b.className = (i === step ? "on" : "") + (ok ? " ok" : ""); if (i === step) b.setAttribute("aria-current", "step");
+    b.innerHTML = `<i>${ok ? "✓" : i + 1}</i>${s.name}`; b.onclick = () => show(i); $("steps").appendChild(b);
+  });
+  $("stepmini").textContent = `${step + 1} of ${STEPS.length} · ${STEPS[step]?.name || ""}`;
+  $("prev").style.visibility = step ? "" : "hidden";
+  $("go").textContent = last ? "Start editing" : "Continue"; $("go").disabled = last && miss.length > 0;
+  $("skip").hidden = last || miss.length > 0 || step === STEPS.length - 2;
+  const sum = $("summary"); sum.textContent = "";
+  if (miss.length && (last || miss.some(m => STEPS.findIndex(x => x.id === m[1]) <= step))) {
+    sum.append("Still needed: ");
+    miss.filter(m => last || STEPS.findIndex(x => x.id === m[1]) <= step).forEach((m, i) => { if (i) sum.append(", "); const b = document.createElement("button"); b.type = "button"; b.className = "need"; b.textContent = m[0]; b.onclick = () => goTo(m); sum.append(b); });
+  } else if (!miss.length) sum.textContent = last ? "Everything is set." : "You have everything we need.";
+  if (last) drawSummary();
+  save();
+}
+function drawSummary() {
+  const nm = (list, id) => (list.find(x => x.id === id) || {}).name || "", L = [];
+  const lc = (s) => s.toLowerCase();
+  if (hasVisuals()) L.push(["Visuals", S.visualStyle ? [nm(STYLES, S.visualStyle), S.topStyle, ...(CALM.includes(S.visualStyle) ? [] : [S.motion])].join(", ") : "", "look", "Pick a visual style"]);
+  if (EL.hook) L.push(["Hook", S.noHook ? "No text hook" : S.hookText.trim() ? `“${S.hookText.trim()}”` : "", "hook", "Write your hook"]);
+  if (hookOn()) L.push(["Hook style", nm(HOOKS, S.hookStyle) + ($("s-pos").hidden ? "" : `, ${S.position === "above" ? "above your head" : "below captions"}`) + (S.duration === "full" ? ", whole video" : ""), "hook"]);
+  L.push(["Captions", nm(CAPS, S.captionStyle), "captions"]);
+  if (EL.font) L.push(["Font", CFG.fonts?.[S.font]?.name || "", "look"]);
+  if (needsColor()) L.push(["Brand color", color(), "look", "", color()]);
+  if (hasVisuals()) { const f = FILES.filter(x => x.done).length, l = linkList().length; L.push(["Your material", [f ? `${f} file${f > 1 ? "s" : ""}` : "", l ? `${l} link${l > 1 ? "s" : ""}` : "", S.web === "on" ? "real visuals from the web" : "animated visuals only"].filter(Boolean).join(", ").replace(/^./, c => c.toUpperCase()), "material"]); }
+  $("sum").innerHTML = L.map(([a, b, , alt, c], i) => `<div><dt>${a}</dt><dd class="${b ? "" : "miss"}">${c ? `<i style="background:${c}"></i>` : ""}${esc(b || alt)}</dd><button type="button" class="lk" data-i="${i}" aria-label="Edit ${lc(a)}">Edit</button></div>`).join("");
+  $("sum").querySelectorAll("button").forEach(b => { b.onclick = () => show(STEPS.findIndex(s => s.id === L[b.dataset.i][2])); });
+  $("eta").innerHTML = `Usually <b>${CCC.editTime(hasVisuals(), CFG.duration)} minutes</b>${CFG.duration ? " for a video this long" : ""}. You can close this page after you start.`;
 }
 
-// ---- Pomoćnici (PLAN §14): sadržaj je u /assets/help.json, jedan unos po sekciji.
-let HELP = { sections: {}, missing: {} };
-let openPop = null;
-const reduced = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-function closePop(restoreFocus) {
-  if (!openPop) return;
-  const { pop, btn } = openPop;
-  pop.hidden = true; btn.setAttribute("aria-expanded", "false");
-  openPop = null;
-  if (restoreFocus) btn.focus();
+/* ---- hook: dužina, ideje, istaknute reči ---- */
+function meter() {
+  const m = $("hookMeter"), n = S.hookText.replace(/\|/g, "").trim().length, long = n && LOOKS[S.hookStyle]?.long;
+  const [c, t] = !n ? ["", "One idea, under 10 words"] : long ? ["long", S.hookStyle === "stack" ? "Too long for two lines. Shorten it or pick another style" : "Too long to fit. Cut it to the main idea"] : n <= 45 ? ["ok", "Good length"] : n <= 70 ? ["warn", "A bit long. Shorter hooks read faster"] : ["long", "Too long for the first seconds. Cut it to the main idea"];
+  m.className = "meter " + c; m.textContent = t;
+}
+const flat = () => S.hookText.replace(/\s*\|\s*/g, " ").trim().split(/\s+/).filter(Boolean);
+let keySig = "";
+function drawKeys() {
+  const ws = flat(), k = LOOKS[S.hookStyle]?.key, sig = JSON.stringify([ws, k]);
+  if (sig === keySig) return; keySig = sig;
+  $("keyWords").innerHTML = ws.map((w, i) => `<button type="button" data-i="${i}" aria-pressed="${!!k && i >= k[0] && i <= k[1]}">${esc(w)}</button>`).join("");
+  $("keyWords").querySelectorAll("button").forEach(b => { b.onclick = () => {
+    const i = +b.dataset.i; let [a, z] = k || [i, i];
+    if (k && i === z + 1) z = i; else if (k && i === a - 1) a = i; else if (k && z > a && i === z) z--; else if (k && z > a && i === a) a++; else a = z = i;
+    S.hookKey = ws.slice(a, z + 1).join(" ");
+    Object.values(LOOKS).forEach(o => { if (o.key) o.key = [a, z]; }); drawHookTiles(); render();  // odmah, ne čeka server (dva brza dodira)
+  }; });
+}
+let ideasDone = false, ideasTimer = null;
+async function loadIdeas() {
+  clearTimeout(ideasTimer);
+  if (ideasDone || !EL.hook) return;
+  let r = null;
+  try { r = await (await fetch("/api/hook-ideas")).json(); } catch (e) {}
+  const mine = r && r.ready && r.ideas.length, list = mine ? r.ideas : (HELP.examples?.hooks || []);
+  ideasDone = !!(r && r.ready);
+  $("ideasNote").textContent = mine ? "Ideas from your video. Tap one, then make it yours:" : ideasDone ? "Need a start? Tap one and make it yours:" : "Still listening to your video. Ideas from it show up here soon. For now, some examples:";
+  $("hookIdeas").innerHTML = "";
+  list.slice(0, 6).forEach(t => { const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = t; b.onclick = () => { $("hookText").value = S.hookText = t; S.hookKey = null; render(); $("hookText").focus(); }; $("hookIdeas").appendChild(b); });
+  if (!ideasDone) ideasTimer = setTimeout(() => { if (STEPS[step]?.id === "hook") loadIdeas(); }, 4000);
 }
 
+/* ---- pomoć uz naslove (tekst: help.json) ---- */
+let pop = null;
+function closePop(back) { if (!pop) return; pop.el.remove(); pop.btn.setAttribute("aria-expanded", "false"); if (back) pop.btn.focus(); pop = null; }
 function setupHelp() {
   Object.entries(HELP.sections || {}).forEach(([sid, h]) => {
-    const sec = $(sid);
+    const sec = $(sid), rec = h.recommended;
     if (!sec) return;
-    const h2 = sec.querySelector("h2");
-    const btn = document.createElement("button");
-    btn.type = "button"; btn.className = "help-btn"; btn.textContent = "?";
-    btn.setAttribute("aria-label", `Help: ${h.title}`); btn.setAttribute("aria-expanded", "false");
-    const pop = document.createElement("div");
-    pop.className = "help-pop"; pop.hidden = true; pop.id = `help-${sid}`;
-    pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", h.title);
-    btn.setAttribute("aria-controls", pop.id);
-    const rec = h.recommended;
-    const recName = rec ? (document.querySelector(`#${rec.box} [data-id="${rec.id}"] b`) || {}).textContent : "";
-    pop.innerHTML = `<button type="button" class="close" aria-label="Close help">✕</button>
-      <h3>${esc(h.title)}</h3><p>${esc(h.what || "")}</p>
-      ${(h.options || []).length ? `<ul>${h.options.map(o => `<li><b>${esc(o.name)}</b>: ${esc(o.when)}</li>`).join("")}</ul>` : ""}
-      ${rec && recName ? `<p class="rec-line">Not sure? Pick <b>${esc(recName)}</b>. ${esc(rec.why)}</p>` : ""}
-      ${h.tip ? `<p class="tip">${esc(h.tip)}</p>` : ""}`;
-    btn.onclick = (e) => {
-      e.stopPropagation();
-      const wasOpen = openPop && openPop.pop === pop;
-      closePop(false);
-      if (!wasOpen) { pop.hidden = false; btn.setAttribute("aria-expanded", "true"); openPop = { pop, btn }; pop.querySelector(".close").focus(); }
+    const el = rec && document.querySelector(`#${rec.box} [data-id="${rec.id}"]`);
+    if (el) { const t = document.createElement("span"); t.className = "tag rec"; t.textContent = "Recommended"; (el.querySelector("b") || el).appendChild(t); }
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "q"; b.textContent = "?"; b.setAttribute("aria-label", `Help: ${h.title}`); b.setAttribute("aria-expanded", "false");
+    b.onclick = (e) => {
+      e.stopPropagation(); const same = pop && pop.btn === b; closePop(); if (same) return;
+      const p = document.createElement("div"); p.className = "pop"; p.setAttribute("role", "dialog"); p.setAttribute("aria-label", h.title);
+      const rn = el && el.querySelector(".nm")?.textContent;
+      p.innerHTML = `<button type="button" class="x" aria-label="Close help">✕</button><h3>${esc(h.title)}</h3><p>${esc(h.what)}</p>${(h.options || []).length ? `<ul>${h.options.map(o => `<li><b>${esc(o.name)}</b>: ${esc(o.when)}</li>`).join("")}</ul>` : ""}${rn ? `<p>Not sure? Pick <b style="color:#fff">${esc(rn)}</b>. ${esc(rec.why)}</p>` : ""}${h.tip ? `<p>${esc(h.tip)}</p>` : ""}`;
+      p.onclick = (e) => e.stopPropagation(); p.querySelector(".x").onclick = () => closePop(true);
+      sec.appendChild(p); b.setAttribute("aria-expanded", "true"); pop = { el: p, btn: b }; p.querySelector(".x").focus({ preventScroll: true });
     };
-    pop.querySelector(".close").onclick = () => closePop(true);
-    pop.addEventListener("click", (e) => e.stopPropagation());
-    h2.appendChild(btn);
-    h2.after(pop);
-    // oznaka "Recommended" na preporučenoj opciji (samo oznaka, izbor ostaje klijentu)
-    if (rec) {
-      const el = document.querySelector(`#${rec.box} [data-id="${rec.id}"]`);
-      if (el && !el.querySelector(".rec")) {
-        const chip = document.createElement("span");
-        chip.className = "rec"; chip.textContent = "Recommended"; chip.title = rec.why;
-        el.appendChild(chip);
-        el.setAttribute("aria-label", `${el.getAttribute("aria-label") || ""} (recommended: ${rec.why})`);
-      }
-    }
+    sec.querySelector("h2").appendChild(b);
   });
-  document.addEventListener("click", () => closePop(false));
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(true); });
-}
-
-// ---- Faza 2: primeri i ideje
-function toggleBox(btn, box) {
-  const open = box.hidden;
-  box.hidden = !open; btn.setAttribute("aria-expanded", String(open));
-}
-function setupExamples() {
-  const ex = HELP.examples || {};
-  // ideje za hook: klik upisuje tekst (može da se menja)
-  // Ideje iz klijentovog videa (rečenice iz transkripta, /api/hook-ideas). Dok se video još čita: opšti primeri
-  // + napomena, i stranica sama proveri ponovo dok je kutija otvorena (Petar 15.11.: ranije uvek isti primeri).
-  const ideas = $("hookIdeas");
-  let mine = null, timer = null;
-  const fill = (list, note) => {
-    ideas.innerHTML = note ? `<p class="ideas-note">${esc(note)}</p>` : "";
-    list.forEach(t => {
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "idea"; b.textContent = t;
-      b.onclick = () => { const ta = $("hookText"); ta.value = t; S.hookText = t; render(); ta.focus(); };
-      ideas.appendChild(b);
-    });
+  document.addEventListener("click", () => closePop());
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closePop(true); $("side").classList.remove("open"); } });
+  const ex = HELP.examples || {}, list = (btn, box, items) => {
+    $(box).innerHTML = (items || []).map(x => `<div><b>${esc(x.what)}</b>${x.example ? `: <code>${esc(x.example)}</code>` : ""}</div>`).join("");
+    $(btn).onclick = () => { $(box).hidden = !$(box).hidden; $(btn).setAttribute("aria-expanded", String(!$(box).hidden)); };
   };
-  const load = async () => {
-    clearTimeout(timer);
-    if (mine) return;
-    let r = null;
-    try { r = await (await fetch("/api/hook-ideas")).json(); } catch (e) {}
-    if (r && r.ready && r.ideas.length) {
-      mine = r.ideas;
-      fill(mine, "From your video. Tap one to use it, then make it yours:");
-    } else if (r && r.ready) {
-      fill(ex.hooks || [], "Some examples to get you started:");
-    } else {
-      fill(ex.hooks || [], "Still reading your video. Ideas from it will show up here in a moment. For now, some examples:");
-      if (!ideas.hidden) timer = setTimeout(load, 4000);
-    }
-  };
-  $("ideasBtn").onclick = () => { toggleBox($("ideasBtn"), ideas); if (!ideas.hidden) load(); else clearTimeout(timer); };
-  // Stacked: ubaci "|" gde je kursor
-  $("splitBtn").onclick = () => {
-    const ta = $("hookText"), p = ta.selectionStart ?? ta.value.length;
-    ta.value = ta.value.slice(0, p).replace(/\s+$/, "") + " | " + ta.value.slice(p).replace(/^\s+/, "");
-    S.hookText = ta.value; render(); ta.focus();
-  };
-  const list = (id, items) => {
-    const box = $(id);
-    box.innerHTML = (items || []).map(x => `<div><b>${esc(x.what)}</b>${x.example ? `: <code>${esc(x.example)}</code>` : ""}</div>`).join("");
-  };
-  list("linkEx", ex.links); list("fileEx", ex.files);
-  $("linkExBtn").onclick = () => toggleBox($("linkExBtn"), $("linkEx"));
-  $("fileExBtn").onclick = () => toggleBox($("fileExBtn"), $("fileEx"));
-}
-// dužina hooka: koliko se brzo čita na ekranu
-function hookMeter() {
-  const m = $("hookMeter"), t = S.hookText.replace(/\|/g, "").trim(), n = t.length;
-  if (!hookOn() || !n) { m.className = "meter"; m.textContent = "Keep it short and punchy."; return; }
-  if (n <= 45) { m.className = "meter ok"; m.textContent = `${n} characters. Good length.`; }
-  else if (n <= 70) { m.className = "meter warn"; m.textContent = `${n} characters. A bit long, shorter hooks read faster.`; }
-  else { m.className = "meter long"; m.textContent = `${n} characters. Too long for the first seconds, cut it to the main idea.`; }
+  list("fileExBtn", "fileEx", ex.files); list("linkExBtn", "linkEx", ex.links);
 }
 
-// "Still needed" → skok na sekciju i kratko isticanje (i fokus na polje kad je to tekst)
-function goTo(sid, focusId) {
-  const sec = $(sid);
-  if (!sec) return;
-  sec.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "center" });
-  sec.classList.remove("pulse"); void sec.offsetWidth; sec.classList.add("pulse");
-  setTimeout(() => sec.classList.remove("pulse"), 1700);
-  const f = focusId && $(focusId);
-  if (f && !f.disabled) setTimeout(() => f.focus({ preventScroll: true }), reduced() ? 0 : 450);
-}
-
-// Pravilo formata za jedan izbor: lista dozvoljenih; jedna vrednost = zaključano (sekcija se sakriva).
-function applyRule(sectionId, allowed, all, stateKey) {
-  const items = all.filter(it => allowed.includes(it.id));
-  if (allowed.length === 1) { S[stateKey] = allowed[0]; $(sectionId).classList.add("hidden"); }
-  return items;
-}
-
-async function init() {
-  try {
-    const r = await fetch("/api/format/" + encodeURIComponent(FID));
-    if (!r.ok) throw new Error("format");
-    CFG = await r.json();
-  } catch (e) { location.href = "/"; return; }
-  EL = CFG.elements || {};
-  document.title = `${CFG.title} · CCC`;
-  $("ftitle").textContent = CFG.title;
-  if (CFG.fixed && CFG.fixed.length) {
-    $("fixed").hidden = false;
-    $("fixed").innerHTML = `<span>Set by this format:</span>` + CFG.fixed.map(t => `<span class="chip">${esc(t)}</span>`).join("");
-  }
-
-  const dia = (hookTop) => `<div class="diagram"><div class="head"></div><div class="body"></div><div class="cap"></div><div class="hk" style="top:${hookTop}px"></div></div>`;
-  const POS = [
-    { id: "below", name: "Below captions", desc: "Under the subtitles", diagram: dia(106) },
-    { id: "above", name: "Above the head", desc: "In the space above you", diagram: dia(10) },
-  ];
-  // Trajanje hooka (Petar 30.11.): samo Basic; Split/Dynamic ga zaključavaju na "start" (sekcija sakrivena)
-  const durPv = (w) => `<div class="pv pv-pace pv-dur" aria-hidden="true">` +
-    `<div class="row"><span class="lbl">Hook</span><div class="bar2"><div class="on" style="width:${w}"></div></div></div>` +
-    `<div class="row"><span class="lbl">Video</span><div class="bar2 vid"><div class="on"></div></div></div></div>`;
-  const DUR = [
-    { id: "start", diagram: durPv("24%"), name: "Just the start", desc: "The first few seconds, then captions only" },
-    { id: "full", diagram: durPv("100%"), name: "Whole video", desc: "Stays on screen until the end" },
-  ];
-  const camPv = (k) => `<div class="pv pv-cam ${k}" aria-hidden="true"><div class="shot"><div class="diagram" style="height:120px;margin:0;border-radius:0">` +
-    `<div class="head"></div><div class="body"></div></div></div>${k === "zoom" ? '<div class="cut">CUT</div>' : ""}</div>`;
-  const CAM = [
-    { id: "zoom", diagram: camPv("zoom"), name: "Zoom", desc: "Wide / close shot changes on jump cuts" },
-    { id: "static", diagram: camPv("static"), name: "Static", desc: "One steady frame, no zoom" },
-  ];
-
-  if (EL.hook) {
-    if (EL.hook.optional) {
-      const yn = $("hookYesNo");
-      [{ id: "yes", ic: "Aa", name: "Yes, add a text hook", desc: "Your text on screen at the start" },
-       { id: "no", ic: "✕", name: "No text hook", desc: "Captions only" }].forEach(it => {
-        const o = document.createElement("div");
-        o.className = "opt"; o.dataset.id = it.id; makeButton(o, `${it.name}: ${it.desc}`);
-        o.innerHTML = `<div class="yn"><div class="ic">${it.ic}</div><div><b>${it.name}</b><span>${it.desc}</span></div></div>`;
-        o.onclick = () => { S.noHook = it.id === "no"; render(); if (!S.noHook) $("hookText").focus(); };
-        yn.appendChild(o);
-      });
-    } else {
-      S.noHook = false; $("hookYesNo").style.display = "none"; $("hookTextBox").style.marginTop = "0";
-    }
-    cards("hookGrid", applyRule("s-hook", EL.hook.styles, HOOKS, "hookStyle"), "hook");
-    S.position = EL.hook.positions[0];
-    options("posOpts", applyRule("s-pos", EL.hook.positions, POS, "position"), "position");
-    S.duration = (EL.hook.durations || ["start"])[0];
-    options("durOpts", applyRule("s-dur", EL.hook.durations || ["start"], DUR, "duration"), "duration");
-  } else {
-    S.noHook = true;
-    ["s-text", "s-hook", "s-pos", "s-dur"].forEach(id => $(id).classList.add("hidden"));
-  }
-  cards("capGrid", applyRule("s-cap", EL.captions.styles, CAPS, "captionStyle"), "caption");
-  if (EL.font) {
-    const FONTS = EL.font.choices.map(id => ({ id, ...(CFG.fonts || {})[id] })).filter(f => f.name);
-    S.font = EL.font.choices[0];
-    fontCards(applyRule("s-font", EL.font.choices, FONTS, "font"));
-  } else {
-    $("s-font").classList.add("hidden");
-  }
-  if (CFG.layout === "dynamic") {
-    // Dynamic nema stalnu gornju polovinu: isti izbor važi za kartice, split i ceo ekran
-    $("topTitle").textContent = "Visuals style";
-    $("topHint").textContent = "The look of the cards and scenes with your visuals. Your brand color is the accent.";
-    // Zvučni efekti (PLAN §29.2): podrazumevano uključeni
-    $("s-sfx").classList.remove("hidden");
-    const sfxPv = (on) => `<div class="pv pv-web" aria-hidden="true"><div class="tile">${on ? "♪" : "–"}</div><div class="flowl"></div><div class="tile">${on ? "✦" : "✦"}</div></div>`;
-    options("sfxOpts", [
-      { id: "on", diagram: sfxPv(true), name: "Sound effects", desc: "A riser into your first point, soft clicks on scene changes, real UI sounds." },
-      { id: "off", diagram: sfxPv(false), name: "Voice only", desc: "No added sounds, just your clean voice." },
-    ], "sfx");
-  }
-  if (hasVisuals()) {
-    $("s-top").classList.remove("hidden");
-    $("s-files").classList.remove("hidden");
-    initFiles();
-    const sw = (bg, fg) => `<div class="diagram" style="background:${bg};display:grid;place-items:center"><div style="width:58%;height:34px;border-radius:9px;background:${fg}"></div></div>`;
-    const topPv = (k) => `<div class="pv pv-top ${k}" aria-hidden="true"><div class="ph"><div class="t"><div class="crd"><b></b><b></b></div></div><div class="b"></div></div></div>`;
-    options("topOpts", [
-      { id: "dark", name: "Dark", desc: "Deep navy with a soft glow. The CCC look.", diagram: topPv("dark") },
-      { id: "light", name: "Light", desc: "Light grey with black text. High contrast.", diagram: topPv("light") },
-    ], "topStyle");
-    $("s-web").classList.remove("hidden");
-    const webPv = (k) => k === "on"
-      ? `<div class="pv pv-web" aria-hidden="true"><div class="logo"><i></i></div><div class="news"><b class="mk"></b><b></b><b></b></div></div>`
-      : `<div class="pv pv-web" aria-hidden="true"><div class="tile">✦</div><div class="flowl"></div><div class="tile">↗</div></div>`;
-    options("webOpts", [
-      { id: "on", diagram: webPv("on"), name: "Find real visuals online", desc: "Real logos, headlines, screenshots, posts and photos. Sources are listed in your report." },
-      { id: "off", diagram: webPv("off"), name: "Animated visuals only", desc: "No searching online. Our animated graphics, your files and the links below." },
-    ], "web");
-    $("links").oninput = (e) => { S.links = e.target.value; render(); };
-  }
-  const pacePv = (gap, lbl) => `<div class="pv pv-pace" aria-hidden="true"><div class="track">${
-    [26, 18, 30, 14].map((w, i) => `<div class="w" style="flex:${w}"><i></i></div>${i < 3 ? `<div class="g" style="width:${gap}px"></div>` : ""}`).join("")
-    }<div class="play"></div></div><div class="lbl">${lbl}</div></div>`;
-  const PACE = [
-    { id: "fast", diagram: pacePv(5, "Pause: a blink"), name: "Fast-paced", desc: "Tight cuts, no dead air. The classic reel feel." },
-    { id: "chill", diagram: pacePv(16, "Pause: a breath"), name: "Chill", desc: "A touch more breathing room. Great for phone-in-hand videos." },
-  ];
-  if (EL.pacing) {
-    S.pacing = EL.pacing.modes[0];
-    options("paceOpts", applyRule("s-pace", EL.pacing.modes, PACE, "pacing"), "pacing");
-  } else {
-    $("s-pace").classList.add("hidden");
-  }
-  if (EL.camera) {
-    S.camera = EL.camera.modes[0];
-    options("camOpts", applyRule("s-cam", EL.camera.modes, CAM, "camera"), "camera");
-  } else {
-    S.camera = "static"; $("s-cam").classList.add("hidden");
-  }
-
-  const sw = $("swatches");
-  Object.entries(CFG.palette || {}).forEach(([name, c]) => {
-    const d = document.createElement("div");
-    d.className = "sw"; d.dataset.c = c; d.title = name; d.style.background = c; makeButton(d, `${name} ${c}`);
-    d.onclick = () => { S.color = c; $("hex").value = ""; render(); };
-    sw.appendChild(d);
-  });
-  $("hex").oninput = (e) => { if (hexOk(e.target.value)) { S.color = normHex(e.target.value); render(); } };
-  $("hookText").oninput = (e) => { S.hookText = e.target.value; render(); };
-  $("go").onclick = submit;
-  // pomoćnici: stranica radi i bez njih (fajl nedostaje / greška → samo bez "?" i oznaka)
-  try { const hr = await fetch("/assets/help.json"); if (hr.ok) HELP = await hr.json(); } catch (e) {}
-  setupHelp();
-  setupExamples();
-  render();
-  // vodič (PLAN §14, faza 3): sam prvi put, posle na dugme
-  const firstHelp = () => [...document.querySelectorAll("section[data-step]")].find(x => !x.classList.contains("hidden"))?.querySelector(".help-btn");
-  const steps = [
-    { el: "header", title: "Your style, in about a minute", text: "Go from top to bottom and pick what you like. Everything you choose here is used for this video." },
-    { el: firstHelp, title: "Not sure? Tap the ?", text: "Every section explains itself. RECOMMENDED marks the pick that works for most videos." },
-    { el: "#summary", title: "What's left", text: "This line shows what you still need to pick. Tap an item to jump straight to it." },
-    { el: "#go", title: "Start editing", text: "When everything is set, click here. Then you can close the page, the editor does the rest." },
-  ];
-  const go = (force) => window.CCCTour && (force ? CCCTour.start("tour_format", steps, { returnFocus: $("howBtn") }) : CCCTour.auto("tour_format", steps));
-  $("howBtn").onclick = () => go(true);
-  $("faqBtn").onclick = (e) => window.CCCFaq && CCCFaq.show(e.currentTarget);
-  go(false);
-}
-
-// ---- Split Screen: klijentovi fajlovi (ostaju na računaru, u work/<ime>/assets/)
+/* ---- fajlovi (ostaju na računaru, work/<ime>/assets/) i linkovi ---- */
 const IMG = /\.(png|jpe?g|webp|gif)$/i, VID = /\.(mp4|mov|m4v|webm)$/i;
 const fmtSize = (b) => b > 1e9 ? (b / 1e9).toFixed(1) + " GB" : b > 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1e3)) + " KB";
 function drawFiles() {
   $("fileList").innerHTML = "";
-  S.files.forEach((f, i) => {
-    const row = document.createElement("div");
-    row.className = "frow";
-    const th = f.done && IMG.test(f.file) ? `style="background-image:url('/asset/${encodeURIComponent(f.file)}')"` : "";
-    row.innerHTML = `<div class="th" ${th}>${f.done && IMG.test(f.file) ? "" : VID.test(f.name) ? "VIDEO" : "IMG"}</div>
-      <div><div class="nm">${esc(f.name)}</div><div class="sz">${f.done ? fmtSize(f.size) : f.error ? esc(f.error) : "Uploading… " + Math.round(f.pct || 0) + "%"}</div>
-        ${f.done ? `<input type="text" maxlength="200" placeholder="When should it show? (optional) e.g. when I talk about the audit" value="${esc(f.note || "")}">` : `<div class="bar" style="width:${f.pct || 0}%"></div>`}</div>
-      <button class="rm" title="Remove">✕</button>`;
-    const inp = row.querySelector("input");
-    if (inp) inp.oninput = (e) => { f.note = e.target.value; };
+  FILES.forEach((f) => {
+    const row = document.createElement("div"), url = f.done ? "/asset/" + encodeURIComponent(f.file) : "";
+    row.className = "file";
+    row.innerHTML = `<div class="th">${f.done && VID.test(f.file) && f.size < 3e8 ? `<video src="${url}#t=0.5" muted preload="metadata"></video>` : f.done && IMG.test(f.file) ? "" : VID.test(f.name) ? "VIDEO" : "IMAGE"}</div>
+      <div><div class="nm">${esc(f.name)} <span class="sz">${f.done ? fmtSize(f.size) : Math.round(f.pct || 0) + "%"}</span></div>${f.done ? `<input class="field" type="text" maxlength="200" aria-label="When should ${esc(f.name)} show?" placeholder="When should it show? e.g. when I talk about the audit" value="${esc(f.note || "")}">` : `<div class="up"><i style="width:${f.pct || 0}%"></i></div>`}</div>
+      <button type="button" class="rm" aria-label="Remove ${esc(f.name)}">✕</button>`;
+    if (f.done && IMG.test(f.file)) row.querySelector(".th").style.backgroundImage = `url("${url}")`;
+    const inp = row.querySelector("input"); if (inp) inp.oninput = (e) => { f.note = notes[f.file] = e.target.value; save(); };
     row.querySelector(".rm").onclick = async () => {
-      if (f.done) await fetch("/upload/delete", { method: "POST", body: JSON.stringify({ file: f.file }) });
-      S.files.splice(i, 1); drawFiles(); render();
+      if (f.xhr) f.xhr.abort();
+      else await fetch("/upload/delete", { method: "POST", body: JSON.stringify({ file: f.file }) }).catch(() => {});
+      const i = FILES.indexOf(f); if (i >= 0) FILES.splice(i, 1); drawFiles(); render();
     };
-    $("fileList").appendChild(row);
+    f.row = row; $("fileList").appendChild(row);
   });
 }
 function upload(file) {
-  const f = { name: file.name, size: file.size, pct: 0, done: false, note: "" };
-  S.files.push(f); S.uploading++; drawFiles(); render();
-  const x = new XMLHttpRequest();
+  const f = { name: file.name, size: file.size, pct: 0, done: false, note: "" }, x = f.xhr = new XMLHttpRequest();
+  FILES.push(f); uploading++; drawFiles(); render();
   x.open("POST", "/upload?name=" + encodeURIComponent(file.name));
-  x.upload.onprogress = (e) => { if (e.lengthComputable) { f.pct = 100 * e.loaded / e.total; drawFiles(); } };
-  x.onload = x.onerror = () => {
-    S.uploading--;
-    let r = {}; try { r = JSON.parse(x.responseText); } catch (e) { r = { ok: false, error: "Upload failed. Please try again." }; }
-    if (r.ok) { f.done = true; f.file = r.file; f.size = r.size; } else { S.files.splice(S.files.indexOf(f), 1); $("fileWarn").textContent = r.error; }
+  x.upload.onprogress = (e) => { if (!e.lengthComputable) return; f.pct = 100 * e.loaded / e.total; const b = f.row?.querySelector(".up i"); if (b) { b.style.width = f.pct + "%"; f.row.querySelector(".sz").textContent = Math.round(f.pct) + "%"; } };
+  const end = (err) => {
+    uploading--; f.xhr = null;
+    let r = {}; try { r = JSON.parse(x.responseText); } catch (e) { r = { ok: false, error: err || `${file.name}: upload failed. Please try again.` }; }
+    if (r.ok) { f.done = true; f.file = r.file; f.size = r.size; } else { const i = FILES.indexOf(f); if (i >= 0) FILES.splice(i, 1); if (err !== "abort") $("fileWarn").textContent = r.error; }
     drawFiles(); render();
   };
+  x.onload = () => end(); x.onerror = () => end(); x.onabort = () => end("abort");
   x.send(file);
 }
 function initFiles() {
-  const drop = $("drop");
-  ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
-  ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
-  drop.addEventListener("drop", (e) => { $("fileWarn").textContent = ""; [...e.dataTransfer.files].forEach(upload); });
+  // Fajl može da se spusti bilo gde na stranicu (ranije je promašaj zone otvorio fajl i izgubio sve izbore).
+  let depth = 0;
+  const files = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+  addEventListener("dragenter", (e) => { if (files(e)) { depth++; document.body.classList.add("over"); } });
+  addEventListener("dragleave", (e) => { if (files(e) && --depth <= 0) { depth = 0; document.body.classList.remove("over"); } });
+  addEventListener("dragover", (e) => { if (files(e)) e.preventDefault(); });
+  addEventListener("drop", (e) => {
+    if (!files(e)) return;
+    e.preventDefault(); depth = 0; document.body.classList.remove("over");
+    if (!hasVisuals() || window.cccSent) return;
+    const i = STEPS.findIndex(s => s.id === "material"); if (step !== i) show(i);
+    $("fileWarn").textContent = ""; [...e.dataTransfer.files].forEach(upload);
+  });
   $("fileIn").onchange = (e) => { $("fileWarn").textContent = ""; [...e.target.files].forEach(upload); e.target.value = ""; };
-  // Fajlovi već ubačeni (npr. stranica osvežena) ostaju na listi.
-  fetch("/api/assets").then(r => r.json()).then(r => { (r.files || []).forEach(x => S.files.push({ name: x.file, file: x.file, size: x.size, done: true, note: x.note || "" })); drawFiles(); });
+  if (hasVisuals()) fetch("/api/assets").then(r => r.json()).then(r => { (r.files || []).forEach(x => FILES.push({ name: x.file, file: x.file, size: x.size, done: true, note: notes[x.file] ?? x.note ?? "" })); drawFiles(); render(); }).catch(() => {});
 }
-
-// Linkovi: jedan po redu (prihvata i razmake/zareze između), samo pune http(s) adrese.
-const linkList = () => S.links.split(/[\s,]+/).map(x => x.trim()).filter(Boolean)
-  .map(x => /^https?:\/\//i.test(x) ? x : /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(x) ? "https://" + x : x);
+const linkList = () => S.links.split(/[\s,]+/).map(x => x.trim()).filter(x => x && !/^https?:\/\/$/i.test(x)).map(x => /^https?:\/\//i.test(x) ? x : /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(x) ? "https://" + x : x);
 const badLinks = () => linkList().filter(x => !/^https?:\/\/[^\s.]+\.[^\s]+$/i.test(x));
-
-// Koliko traje izrada: po formatu i dužini snimka (stvarna merenja testova, PLAN §18; Petar 15.11.: stari brojevi
-// 5–10 / 10–20 min su bili prekratki). Proveravati u svakom skenu Style Menu-a i menjati kad se izrada ubrza/uspori.
-const EDIT_TIME = {
-  basic: [[90, "10 to 15"], [180, "15 to 25"], [Infinity, "20 to 35"]],
-  split: [[60, "20 to 30"], [120, "25 to 40"], [240, "35 to 55"], [Infinity, "45 to 75"]],
-};
-function editTime(split, dur) {
-  const rows = EDIT_TIME[split ? "split" : "basic"];
-  if (!dur) return `Usually ${split ? "20 to 45" : "10 to 20"} minutes, depending on how long your video is.`;
-  const row = rows.find(([max]) => dur <= max);
-  return `Usually ${row[1]} minutes for a video this long.`;
+function checkLinks() {
+  const bad = badLinks();
+  $("linkWarn").textContent = bad.length ? `Not a link: ${bad.slice(0, 2).map(x => x.length > 40 ? x.slice(0, 40) + "…" : x).join(", ")}. Paste the full link from the address bar.` : "";
 }
-// "What happens next": iskreno šta sada radi editor, koliko otprilike traje, šta klijent (ne) treba da radi
-function nextScreen(b) {
-  const split = hasVisuals();  // Split Screen i Dynamic: vizuali, istraživanje, pregled kadrova (isto vreme izrade)
+
+/* ---- pamćenje: nacrt dok je meni otvoren (povratak na formate ne briše izbore) + izgled iz prošlog videa ---- */
+const DRAFT = `ccc-draft-${FID}`;
+function save() { try { sessionStorage.setItem(DRAFT, JSON.stringify({ S, notes, step })); sessionStorage.setItem("ccc-hook", S.hookText); } catch (e) {} }
+function restore() {
+  let d = null; try { d = JSON.parse(sessionStorage.getItem(DRAFT)); } catch (e) {}
+  if (d && d.S) { Object.assign(S, d.S); notes = d.notes || {}; return d.step || 0; }
+  try { S.hookText = sessionStorage.getItem("ccc-hook") || ""; } catch (e) {}
+  const l = CFG.last;
+  if (l) {
+    const has = (list, v) => v != null && (list || []).includes(v);
+    if (has(EL.hook?.styles, l.hook_style)) { S.hookStyle = l.hook_style; S.hookTouched = true; }
+    if (has(EL.hook?.positions, l.hook_position)) S.position = l.hook_position;
+    if (has(EL.hook?.durations, l.hook_duration)) S.duration = l.hook_duration;
+    if (has(EL.captions?.styles, l.caption_style)) { S.captionStyle = l.caption_style; S.capTouched = true; }
+    if (has(EL.font?.choices, l.font)) S.font = l.font;
+    if (has(EL.camera?.modes, l.camera)) S.camera = l.camera;
+    if (has(EL.pacing?.modes, l.pacing)) S.pacing = l.pacing;
+    if (/^#[0-9a-f]{6}$/i.test(l.color || "")) S.color = l.color.toUpperCase();
+    if (has(STYLES.map(x => x.id), l.visual_style)) S.visualStyle = l.visual_style;
+    if (has(["calm", "punchy"], l.visual_motion)) S.motion = l.visual_motion;
+    if (has(["light", "dark"], l.top_style)) S.topStyle = l.top_style;
+    if (l.web != null) S.web = l.web ? "on" : "off";
+    if (has(["on", "off"], l.sfx)) S.sfx = l.sfx;
+    S.noHook = l.hook === false;
+    $("last").hidden = false;
+  }
+  return 0;
+}
+function defaults() {
+  if (EL.hook) { if (!EL.hook.styles.includes(S.hookStyle)) S.hookStyle = EL.hook.styles[0]; S.position = EL.hook.positions[0]; S.duration = (EL.hook.durations || ["start"])[0]; } else S.noHook = true;
+  if (!EL.captions.styles.includes(S.captionStyle)) S.captionStyle = EL.captions.styles[0];
+  S.pacing = EL.pacing ? EL.pacing.modes[0] : "fast"; S.camera = EL.camera ? EL.camera.modes[0] : "static"; S.font = EL.font ? EL.font.choices[0] : "ccc";
+}
+
+async function init() {
+  try {
+    const r = await fetch("/api/format/" + encodeURIComponent(FID)); if (!r.ok) throw 0; CFG = await r.json();
+  } catch (e) { location.href = "/"; return; }
+  const get = (u) => fetch(u).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+  [HELP, STAGE] = await Promise.all([get("/assets/help.json"), get("/assets/stage/stage.json")]);  // stranica radi i bez njih
+  EL = CFG.elements || {};
+  document.title = `${CFG.title} · CCC`;
+  CCCStage.loadFonts(CFG.fonts);
+  defaults();
+  const back = restore();
+
+  const V = hasVisuals();
+  STEPS = [["look", "Look"], ...(EL.hook ? [["hook", "Hook"]] : []), ["captions", "Captions"], ...(V ? [["material", "Material"]] : []), ["finish", "Finish"]].map(([id, name], i) => ({ id, name, seen: i < back }));
+  $("lookLead").textContent = V ? `${CFG.title}: how everything on screen should feel.` : `${CFG.title}: your color and your font. They carry through the whole video.`;
+  if (!V) $("lookTitle").textContent = "Make it yours";
+
+  if (V) {
+    ["s-style", "s-top", "s-motion"].forEach(id => { $(id).hidden = false; });
+    STYLES.forEach(it => {
+      const u = `/assets/style-${CFG.layout}-${it.id}`;
+      const b = tile("styleGrid", it, `<video src="${u}.mp4" poster="${u}.jpg" muted loop playsinline ${CCC.reduced() ? "" : "autoplay"}></video>`, "big", (id) => {
+        S.visualStyle = id; const t = STYLE_TEXT[id];  // stil nosi svoj par teksta dok klijent sam ne izabere drugi
+        if (!S.hookTouched && (EL.hook?.styles || []).includes(t)) S.hookStyle = t;
+        if (!S.capTouched && EL.captions.styles.includes(t)) S.captionStyle = t;
+      });
+      CCC.retryVideo(b.querySelector("video"));
+    });
+    const tone = (bg, fg) => `<span class="d" style="background:${bg === "#fff" ? "#D9DEE8" : "#05070B"}"><span class="d-tone" style="background:${bg};color:${fg}"><i></i><i></i></span></span>`;
+    options("s-top", "topOpts", [{ id: "light", name: "Light", desc: "Bright, easy to read on a phone", pic: tone("#fff", "#10131A") }, { id: "dark", name: "Dark", desc: "Deep backgrounds, moodier", pic: tone("#1B2130", "#fff") }], null, "topStyle");
+    const mot = (k) => `<span class="d d-mot ${k}"><i></i><i></i><i></i></span>`;
+    options("s-motion", "motionOpts", [{ id: "punchy", name: "Punchy", desc: "Quick moves that land on your words", pic: mot("") }, { id: "calm", name: "Calm", desc: "Slower and softer, for serious topics", pic: mot("calm") }], null, "motion");
+    const ic = (p) => `<span class="d d-ic"><svg viewBox="0 0 24 24">${p}</svg></span>`;
+    options("s-web", "webOpts", [{ id: "on", name: "Find real visuals", desc: "Logos, headlines, posts and photos. Sources are listed for you", pic: ic('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>') }, { id: "off", name: "Animated only", desc: "No searching online. Our graphics, your files and links", pic: ic('<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>') }], null, "web");
+    if (CFG.layout === "dynamic") options("s-sfx", "sfxOpts", [{ id: "on", name: "Sound effects", desc: "Soft clicks and real app sounds", pic: ic('<path d="M4 10v4h4l5 4V6L8 10zM16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>') }, { id: "off", name: "Voice only", desc: "Just your clean voice", pic: ic('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>') }], null, "sfx");
+  }
+  // boja
+  const box = $("colors");
+  Object.entries(CFG.palette || {}).forEach(([n, c]) => { const b = document.createElement("button"); b.type = "button"; b.className = "sw"; b.dataset.c = c.toUpperCase(); b.style.setProperty("--c", c); b.title = n; b.setAttribute("aria-label", `${n} ${c}`); b.onclick = () => { S.color = c.toUpperCase(); render(); }; box.appendChild(b); });
+  const hx = document.createElement("label"); hx.className = "hex";
+  hx.innerHTML = `<input type="color" id="pick" aria-label="Pick any color"><input type="text" id="hex" maxlength="7" spellcheck="false" placeholder="Your hex code" aria-label="Hex code">`; box.appendChild(hx);
+  $("pick").oninput = (e) => { S.color = e.target.value.toUpperCase(); render(); };
+  $("hex").oninput = (e) => { if (hexOk(e.target.value)) { S.color = normHex(e.target.value); render(); } };
+  // font
+  if (EL.font && EL.font.choices.length > 1) EL.font.choices.map(id => ({ id, ...(CFG.fonts || {})[id] })).filter(f => f.name).forEach(it => {
+    const T = (r) => CCCStage.track(it.id, r), b = tile("fontGrid", it, `<span class="h" style="font-family:'${CCCStage.fam(it.id, "hook")}';font-weight:700;letter-spacing:${T("hook")}em;${CCCStage.axes(it.id, 700)}">How to go viral</span><span class="c" style="font-family:'${CCCStage.fam(it.id, "cap")}';letter-spacing:${T("caption")}em">your reels don't go viral</span>`, "", (id) => { S.font = id; });
+    b.querySelector(".pic").classList.add("fontpic");
+  }); else $("s-font").hidden = true;
+  // hook
+  const yn = [{ id: "yes", name: "Add a text hook" }, { id: "no", name: "Captions only" }];
+  if (EL.hook) {
+    if (EL.hook.optional) yn.forEach(it => { const b = document.createElement("button"); b.type = "button"; b.dataset.id = it.id; b.innerHTML = `<span class="nm">${it.name}</span>`; b.onclick = () => { S.noHook = it.id === "no"; render(); if (!S.noHook) $("hookText").focus(); }; $("hookYesNo").appendChild(b); });
+    else $("hookYesNo").hidden = true;
+    TILE.hook = {};
+    const list = HOOKS.filter(h => EL.hook.styles.includes(h.id));
+    if (list.length < 2) $("s-hook").hidden = true;
+    list.forEach(it => { const b = tile("hookGrid", it, "", "", (id) => { S.hookStyle = id; S.hookTouched = true; if (!S.capTouched && PAIR[id] && EL.captions.styles.includes(PAIR[id])) S.captionStyle = PAIR[id]; phone.set({ at: 0 }); }); TILE.hook[it.id] = CCCStage.Tile(b.querySelector(".pic"), "/assets/stage/basic.jpg", 1180); });
+    const pos = (k) => `<span class="d d-pos ${k}"><span class="d-per"></span><s></s><u></u></span>`;
+    options("s-pos", "posOpts", [{ id: "below", name: "Below captions", desc: "Works for almost every shot", pic: pos("below") }, { id: "above", name: "Above your head", desc: "When there's room above you", pic: pos("above") }], EL.hook.positions, "position");
+    const dur = (w) => `<span class="d d-dur"><span><i style="width:${w}"></i></span></span>`;
+    options("s-dur", "durOpts", [{ id: "start", name: "Just the start", desc: "First few seconds, then captions only", pic: dur("24%") }, { id: "full", name: "Whole video", desc: "Stays on screen until the end", pic: dur("100%") }], EL.hook.durations || ["start"], "duration");
+  }
+  // titlovi
+  TILE.cap = {};
+  CAPS.filter(c => EL.captions.styles.includes(c.id)).forEach(it => { const b = tile("capGrid", it, "", "", (id) => { S.captionStyle = id; S.capTouched = true; }); TILE.cap[it.id] = CCCStage.Tile(b.querySelector(".pic"), "/assets/stage/basic.jpg", 1130, 1.35); });
+  if (EL.captions.styles.length === 1) S.captionStyle = EL.captions.styles[0];
+  // kraj
+  const pace = (g) => `<span class="d d-pace" style="--g:${g}px">${[3, 2, 4].map(f => `<i style="flex:${f}"></i>`).join("")}</span>`;
+  const PACE = [{ id: "fast", name: "Fast-paced", desc: "Tight cuts, the classic reel feel", pic: pace(3) }, { id: "chill", name: "Chill", desc: "A touch more breathing room", pic: pace(12) }];
+  if (EL.pacing) options("s-pace", "paceOpts", PACE, EL.pacing.modes, "pacing"); else $("s-pace").hidden = true;
+  const cam = (k) => `<span class="d d-cam ${k}"><span class="d-per"></span></span>`;
+  const CAM = [{ id: "zoom", name: "Zoom", desc: "Wide and close shots change on cuts", pic: cam("zoom") }, { id: "static", name: "Static", desc: "One steady frame", pic: cam("") }];
+  if (EL.camera) options("s-cam", "camOpts", CAM, EL.camera.modes, "camera"); else { S.camera = "static"; $("s-cam").hidden = true; }
+
+  setupHelp(); initFiles();
+  $("hookText").value = S.hookText; $("links").value = S.links;
+  $("hookText").oninput = (e) => { S.hookText = e.target.value.replace(/\n/g, " "); if (S.hookKey && !flat().join(" ").toLowerCase().includes(S.hookKey.toLowerCase())) S.hookKey = null; render(); };
+  $("hookText").onkeydown = (e) => { if (e.key === "Enter") e.preventDefault(); };
+  $("splitBtn").onclick = () => { const ta = $("hookText"), p = ta.selectionStart ?? ta.value.length; ta.value = S.hookText = ta.value.slice(0, p).trimEnd() + " | " + ta.value.slice(p).trimStart(); render(); ta.focus(); };
+  $("links").oninput = (e) => { S.links = e.target.value; if (!badLinks().length) checkLinks(); render(); }; $("links").onblur = checkLinks;
+  $("fresh").onclick = () => { const t = S.hookText; Object.assign(S, DEF, { hookText: t }); defaults(); $("last").hidden = true; show(0); };
+  $("prev").onclick = () => show(step - 1); $("skip").onclick = () => show(STEPS.length - 1);
+  $("go").onclick = () => step === STEPS.length - 1 ? submit() : show(step + 1);
+  $("prevBtn").onclick = () => $("side").classList.add("open"); $("closeP").onclick = () => { $("side").classList.remove("open"); $("prevBtn").focus(); };
+  phone = CCCStage.Phone($("phone"), STAGE);
+  phone.set({ onTime: (t, d) => { $("pFill").style.width = `${100 * t / d}%`; } });
+  const pp = (on) => { $("pPlay").innerHTML = on ? PAUSE : PLAY; $("pPlay").setAttribute("aria-label", on ? "Pause preview" : "Play preview"); }; pp(!CCC.reduced());
+  $("pPlay").onclick = () => pp(phone.toggle()); $("pBack").onclick = () => phone.restart();
+  refreshLooks(true); show(Math.min(back, STEPS.length - 1), false);
+
   const steps = [
+    { el: "#phone", title: "See it before we make it", text: "This preview changes with every choice: your hook, your font, your color." },
+    { el: () => $("steps").offsetParent ? $("steps") : $("stepmini"), title: "A few short steps", text: "Go in order or jump around. RECOMMENDED marks the pick that works for most videos." },
+    { el: () => document.querySelector(".step:not([hidden]) .q"), title: "Not sure? Tap the ?", text: "It explains each choice and when to use it." },
+    { el: "#go", title: "Then start editing", text: "The last step shows everything you picked. After that you can close the page." },
+  ];
+  const tour = (force) => window.CCCTour && (force ? CCCTour.start("tour_studio", steps, { returnFocus: $("howBtn") }) : CCCTour.auto("tour_studio", steps));
+  $("howBtn").onclick = () => { show(0, false); tour(true); };
+  $("faqBtn").onclick = (e) => window.CCCFaq && CCCFaq.show(e.currentTarget);
+  tour(false);
+}
+
+function nextScreen(b) {
+  const V = hasVisuals(), steps = [
     "We cut out mistakes, repeated takes, filler words and long pauses.",
     b.hook_text ? "We add your hook and your captions." : "We add your captions.",
-    ...(split ? [CFG.layout === "dynamic"
-      ? (b.web ? "We plan the scenes, build the visuals and look up the real logos, headlines and photos you mention." : "We plan the scenes and build the visuals.")
-      : (b.web ? "We build the visuals for the top half and look up the real logos, headlines and photos you mention." : "We build the visuals for the top half.")] : []),
-    "We render the final video and run our quality checks.",
+    ...(V ? [`We design the visuals around what you say${b.web ? " and look up the real logos, headlines and photos you mention" : ""}.`] : []),
+    "We render the video and check it from start to finish.",
   ];
-  const time = editTime(split, CFG.duration);
-  return `<div class="done"><img src="/logo.png" alt=""><h1>Editing started ✂️</h1><p>You can close this page now. You don't need to do anything else.</p>
-    <div class="whatnext">
-      <div class="card2"><h2>What happens now</h2><ol>${steps.map(x => `<li><span>${esc(x)}</span></li>`).join("")}</ol>
-        <p style="margin:14px 0 0"><span class="time">${esc(time)}</span> Claude tells you in the chat when it's ready.</p></div>
-      <div class="card2"><h2>Where your video will be</h2><p style="margin:0">Saved right next to your original video, with <b>-CCC-edit</b> at the end of the name. The folder opens by itself when it's ready.</p></div>
-      <div class="card2"><h2>Want changes after?</h2><p style="margin:0 0 8px">Just tell Claude in the same chat, in plain words. For example:</p>
-        <div class="say"><span>bring back the part at 0:22</span><span>make the hook shorter</span><span>switch captions to Clean</span>${split ? "<span>make the top light</span>" : "<span>no zoom please</span>"}</div></div>
-    </div></div>`;
+  return `<div class="done"><div class="big"><svg viewBox="0 0 24 24"><path d="M5 12.6 10 17.4 19 7.4"/></svg></div><h1>We're editing your video</h1><p>You can close this page now. Claude tells you in the chat when it's ready.</p>
+    <div class="next"><section><h2>What happens now</h2><ol>${steps.map(x => `<li><span>${esc(x)}</span></li>`).join("")}</ol></section>
+      <section><h2>How long it takes</h2><p>Usually ${CCC.editTime(V, CFG.duration)} minutes${CFG.duration ? " for a video this long" : ""}. Keep your computer on and awake.</p></section>
+      <section><h2>Where to find it</h2><p>Next to your original video, with <b>-CCC-edit</b> at the end of the name. The folder opens by itself.</p></section>
+      <section><h2>Want changes after?</h2><p style="margin-bottom:12px">Tell Claude in the same chat, in plain words:</p><div class="chips">${["bring back the part at 0:22", b.hook_text ? "make the hook shorter" : "add a text hook", V ? (CALM.includes(S.visualStyle) ? "use a different photo at 0:12" : "make the visuals calmer") : "no zoom please"].map(x => `<span class="chip">${x}</span>`).join("")}</div></section></div></div>`;
 }
-
 async function submit() {
-  $("go").disabled = true;
+  if (window.cccSent || missing().length) return;
+  window.cccSent = true; $("go").disabled = true; $("go").textContent = "Starting…";
   const body = {
-    format: CFG.id,
-    hook_text: hookOn() ? S.hookText.trim() : "",
-    hook_style: hookOn() ? S.hookStyle : null,
-    hook_position: S.position,
-    hook_duration: hookOn() ? S.duration : "start",
-    caption_style: S.captionStyle,
-    font: S.font,
-    color: needsColor() ? (S.color || CFG.default_color) : null,
-    camera: S.camera,
-    pacing: S.pacing,
-    ...(hasVisuals() ? { top_style: S.topStyle, web: S.web === "on", links: linkList().slice(0, 20), assets: S.files.filter(f => f.done).map(f => ({ file: f.file, note: f.note })) } : {}),
+    format: CFG.id, hook_text: hookOn() ? S.hookText.trim() : "", hook_style: hookOn() ? S.hookStyle : null, hook_position: S.position, hook_duration: hookOn() ? S.duration : "start",
+    ...(hookOn() && S.hookKey && KEYED.includes(S.hookStyle) ? { hook_key: S.hookKey } : {}),
+    caption_style: S.captionStyle, font: S.font, color: needsColor() ? color() : null, camera: S.camera, pacing: S.pacing,
+    ...(hasVisuals() ? { visual_style: S.visualStyle, visual_motion: CALM.includes(S.visualStyle) ? "calm" : S.motion, top_style: S.topStyle, web: S.web === "on", links: linkList().slice(0, 20), assets: FILES.filter(f => f.done).map(f => ({ file: f.file, note: f.note || "" })) } : {}),
     ...(CFG.layout === "dynamic" ? { sfx: S.sfx } : {}),
   };
   let res;
-  try {
-    const r = await fetch("/submit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    res = await r.json();
-  } catch (e) { window.cccClosed && window.cccClosed(); return; }  // server je već ugašen (istekao rok)
-  if (!res.ok) { $("summary").textContent = res.error; $("go").disabled = false; return; }
-  window.cccDone = true;
+  try { res = await (await fetch("/submit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json(); }
+  catch (e) { window.cccSent = false; CCC.closed(); return; }  // server je već ugašen (istekao rok)
+  if (!res.ok) { window.cccSent = false; render(); $("summary").textContent = res.error; return; }
+  CCC.finish();
+  try { sessionStorage.clear(); } catch (e) {}
   if (res.duration) CFG.duration = res.duration;  // stranica je otvorena pre nego što je prepare upisao dužinu
   window.CCCTour && CCCTour.finish();
-  $("app").innerHTML = nextScreen(body);
-  document.querySelector(".bar").remove();
+  $("top").remove(); $("bar").remove();
+  const d = document.createElement("main"); d.innerHTML = nextScreen(body); $("app").replaceWith(d); scrollTo(0, 0);
 }
 init();
-</script>
-<script>
-/* Meni zna da je zatvoren (QA 0.8.0, P1-30): server se gasi posle roka ili izbora — stranica to proveri na 5 s
-   i pokaže jasnu poruku umesto dugmeta koje "ne radi". */
-(function () {
-  const show = () => {
-    if (window.cccDone || document.getElementById("ccc-closed")) return;
-    const d = document.createElement("div");
-    d.id = "ccc-closed";
-    d.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(10,10,11,.9);display:grid;place-items:center;" +
-      "color:#fff;font:600 20px/1.45 system-ui,sans-serif;text-align:center;padding:24px";
-    d.innerHTML = "<div><p style='font-size:30px;margin:0 0 12px'>This menu has closed</p>" +
-      "<p style='opacity:.8;margin:0;max-width:520px'>Go back to Claude Code and say \u201copen the style menu again\u201d, " +
-      "or just answer the questions there.</p></div>";
-    document.body.appendChild(d);
-  };
-  window.cccClosed = show;
-  let fails = 0;
-  setInterval(() => {
-    if (window.cccDone) return;
-    fetch("/api/ping", {cache: "no-store"}).then((r) => { fails = r.ok ? 0 : fails + 1; if (fails >= 2) show(); })
-      .catch(() => { if (++fails >= 2) show(); });
-  }, 5000);
-})();
 </script>
 </body>
 </html>

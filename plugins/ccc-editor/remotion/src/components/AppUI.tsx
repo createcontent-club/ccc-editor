@@ -13,7 +13,7 @@ import {KIT3_SKINS} from './AppKit3';
 import {SPEC_SKINS, customSkin} from './AppSpec';
 
 /**
- * App UI kit (principles.md 45–47, recenzija test-video-petar v1): verne rekreacije alata o kojima klijenti pričaju
+ * App UI kit (principles.md 45–47, recenzija test v1): verne rekreacije alata o kojima klijenti pričaju
  * (Claude, ChatGPT, Notion, Google Sheets), da se proces koji govornik opisuje ODIGRA na pravom interfejsu umesto
  * ikonica. Jedan moment `app` = prozor alata + događaji na reč: kursor i klik, meni sa osvetljenom stavkom, kucanje,
  * slanje, snimanje (REC okvir + tajmer), glas (talas), beleške "zašto" uz kursor, skill kartica sa koracima
@@ -444,7 +444,7 @@ const SkillCard: React.FC<{st: St; r: Rect}> = ({st, r}) => {
   const badIn = steps.some((s: any, i: number) => s?.tone === 'bad' && st.t >= T(s, T0 + 0.25 + i * 0.22));
   const lastGood = steps.reduce((m: number, s: any, i: number) => (s?.tone === 'bad' || preDone(s) ? m : i), -1);
   const allDone = !badIn && steps.length > 0 && (lastGood < 0 ? steps.every(preDone) : st.t >= tickT(lastGood) + 0.2);
-  // crveni korak: status samo ako ga plan zada ("Stopped" = posao zaustavljen); "postaje deo posla" (test-video-petar) nema status
+  // crveni korak: status samo ako ga plan zada ("Stopped" = posao zaustavljen); "postaje deo posla" (test) nema status
   const status = badIn ? txt(c.status) : st.t >= run ? (allDone ? 'Done' : 'Running…') : allDone ? 'Done' : txt(c.status);
   return (
     <div style={abs(r, {background: st.dark ? '#2B2B29' : '#FFFFFF', borderRadius: 24, zIndex: 45, padding: '22px 24px',
@@ -499,7 +499,7 @@ const union = (rs: Rect[]): Rect => {
   return {x: x0, y: y0, w: x1 - x0, h: y1 - y0};
 };
 /** Pravougaonik "komponente" (konačna veličina, za razmeru) + gde je SADA dno sadržaja: kartica stoji uz titl i raste
- *  naviše kako stižu poruke/redovi (Petar 22.11., dyn-meta s12). `focus` iz plana = ime dela. */
+ *  naviše kako stižu poruke/redovi (CCC 22.11., test s12). `focus` iz plana = ime dela. */
 export const fitRect = (skin: any, st: any, a: Record<string, Rect>, d: any, FW: number, FH: number, t: number): {r: Rect; bottom: number; p?: number; focus?: {r: Rect; k: number; cover?: boolean} | null} => {
   // samo prozor radnje (principles.md 109): kadar je taj prozor sa mestom za njegovu senku, ništa okolo se ne crta
   const so = st.solo && skin.soloRect ? skin.soloRect(st, a) : null;
@@ -515,7 +515,7 @@ export const fitRect = (skin: any, st: any, a: Record<string, Rect>, d: any, FW:
     const r = pad(union([...head, ...rs]), p);
     let cur = head.length ? Math.max(...head.map((h) => h.y + h.h)) : rs[0].y;
     // red koji još nije stigao ne zauzima mesto (ranije je vrh njegovog mesta pomerao dno naniže: velik razmak do titla,
-    // Petar 22.11. v7 s04); red koji ulazi raste od dna prethodnog do svog dna
+    // CCC 22.11. v7 s04); red koji ulazi raste od dna prethodnog do svog dna
     let prevEnd = cur;
     rs.forEach((q, j) => {
       const x = list[j];
@@ -554,7 +554,7 @@ export const fitRect = (skin: any, st: any, a: Record<string, Rect>, d: any, FW:
   // Google samo pretraga: logo + polje + predlozi (bez ostatka prazne stranice), mesto za senku polja
   if (app === 'google' && sc === 'home') return whole(pad(union([a.logo, a.search, ...((d.suggest ?? []).length ? [a.suggest] : [])]), 30), 30);
   if (app === 'instagram') {
-    // red priča + oznaka; okvir ima mesta i za sjaj i uvećanje istaknute priče (Petar 22.11., dyn-meta v7 s07: ništa isečeno,
+    // red priča + oznaka; okvir ima mesta i za sjaj i uvećanje istaknute priče (CCC 22.11., test v7 s07: ništa isečeno,
     // ni glow). Zaglavlje i objava se u ovom kadru ne crtaju (st.comp), pa okvir sme preko njihovog mesta.
     if (sc === 'stories') {
       // dno raste kad se pojavi oznaka ispod istaknute priče (do tada nema praznog mesta između reda i titla, principles.md 65)
@@ -603,7 +603,7 @@ export const AppMoment: React.FC<P> = ({d, t, dur, acc, dark, height, safeTop = 
   const phone = skin.frame === 'phone';
   // Podrazumevano svetla tema aplikacije (najprepoznatljivija); `theme: "dark"` za tamnu varijantu.
   const useDark = d.theme === 'dark' && app !== 'sheets';
-  // bare (scena 4, Petar 22.11. v6): samo elementi UI-ja (kartice, baloni, redovi) na NAŠOJ pozadini, bez pozadine aplikacije
+  // bare (scena 4, CCC 22.11. v6): samo elementi UI-ja (kartice, baloni, redovi) na NAŠOJ pozadini, bez pozadine aplikacije
   const pal0 = (skin.pal ?? (PAL as any)[app])[bareUi ? 'dark' : useDark ? 'dark' : 'light'] as Pal;
   const pal = bareUi ? {...pal0, bg: 'transparent', rail: 'transparent'} : pal0;
   const typ = typedAt(d.input, t);
@@ -683,7 +683,7 @@ export const AppMoment: React.FC<P> = ({d, t, dur, acc, dark, height, safeTop = 
   if (card && !zooms.some((z) => z.to === 'card') && (card.center || !d.zoom)) zooms.push({to: 'card', T: T(card, 0) + 0.15});
   const b0 = skin.base ? skin.base(st, a) : {x: FW / 2, y: FH / 2, s: 0.9};
   // Svetao telefonski ekran (Instagram) ide od ivice do ivice: bela pozornica umesto crnog okvira, a kadar je centriran u
-  // delu ispod gornje UI zone (Petar 22.11., dyn-meta s10/s11; principles.md 60).
+  // delu ispod gornje UI zone (CCC 22.11., test s10/s11; principles.md 60).
   const edge = !fit && phone && !useDark && app === 'instagram' && !['story', 'reel'].includes(d.screen);  // priča/reel su crni ekrani u telefonu
   let view = {x: b0.x, y: b0.y, s: b0.s, cy: edge ? (safeTop + height) / 2 : phone ? height / 2 : Math.min(height / 2 + 50, 592)};
   const maxZ = skin.maxZoom ?? 2.3;
@@ -702,7 +702,7 @@ export const AppMoment: React.FC<P> = ({d, t, dur, acc, dark, height, safeTop = 
   let s = view.s * drift * (0.95 + 0.05 * pin);
   const CX = 540, CY = view.cy;
   let tx = CX - view.x * s, ty = CY - view.y * s;
-  // FIT (PLAN §28, Petar 22.11.): ceo element, nikad isečen levo/desno ni zamagljen, uz donju ivicu (blizu titla/linije);
+  // FIT (PLAN §28, CCC 22.11.): ceo element, nikad isečen levo/desno ni zamagljen, uz donju ivicu (blizu titla/linije);
   // kad sadržaj raste (poruke, redovi), kartica raste naviše.
   const mode = fit ? (d.frame === 'device' || d.frame === 'component' ? d.frame : fit) : null;
   // deo o kome se govori (zum desktop aplikacije u fit-u): sve oko njega se utapa u boju aplikacije dok se okvir sužava,
@@ -719,7 +719,7 @@ export const AppMoment: React.FC<P> = ({d, t, dur, acc, dark, height, safeTop = 
     const top = safeTop + 24, bottom = height - 36;
     // sredina površine (principles.md 103): ista kao za šablone gornjeg dela (sigurna zona do ~120 px iznad linije)
     const cy = (safeTop + Math.max(safeTop + 200, height - 120)) / 2;
-    // veće i u sredini (Petar 22.11. v6: "vizual da pokriva više prostora", "bliže centru"), uvek ceo
+    // veće i u sredini (CCC 22.11. v6: "vizual da pokriva više prostora", "bliže centru"), uvek ceo
     const capS = mode === 'device' ? 1.6 : 3.0;
     // group (Dynamic scena 4): element sam u sredini ekrana, bez titla ispod (principles.md 73)
     const room = fitAlign === 'group' ? 1540 - 240 : bottom - top;
@@ -733,7 +733,7 @@ export const AppMoment: React.FC<P> = ({d, t, dur, acc, dark, height, safeTop = 
     tx = 540 - (R.x + R.w / 2) * s;
     if (fitAlign === 'group') ty = elTop + Hf - curB * s;  // dno konačnog elementa fiksno; novi delovi guraju sadržaj naviše
     else {
-      // gornji deo splita (Petar 27.11., forbes 1:09): VIDLJIVI deo je uvek u sredini površine; kad stigne nov red
+      // gornji deo splita (CCC 27.11., forbes 1:09): VIDLJIVI deo je uvek u sredini površine; kad stigne nov red
       // (notifikacija, poruka), grupa glatko klizne za pola njegove visine; nikad iznad sigurne zone ni na titl
       const vis = (curB - R.y) * s;
       const vTop = Math.min(bottom - vis, Math.max(top - 24, cy - vis / 2));
@@ -742,12 +742,12 @@ export const AppMoment: React.FC<P> = ({d, t, dur, acc, dark, height, safeTop = 
     // tačno okvir komponente: šire bi otkrilo susedne delove UI-ja (proba 22.11.: odsečeni komadi menija i zaglavlja);
     // mesto za senke i sjaj daje sam okvir (pad u fitRect), principles.md 71
     // seamless: bez zaobljenja (okolina je iste boje, okvir kartice bi se video kao "placeholder")
-    // fokus na deo (zum desktop aplikacije, Petar 27.11., forbes 1:04; principles.md 96, 104): kamera ide na deo, ali
+    // fokus na deo (zum desktop aplikacije, CCC 27.11., forbes 1:04; principles.md 96, 104): kamera ide na deo, ali
     // ništa se ne seče okvirom: ceo prozor ostaje (okvir = prozor), ostatak se utiša na ~20%, sme preko ivica pozornice
     const Rc = focusFade && skin.frame !== 'phone' ? (a.window ?? {x: 0, y: 0, w: FW, h: FH}) : R;
     const cB = focusFade && skin.frame !== 'phone' ? Rc.y + Rc.h : curB;
     // iPhone obaveštenja u komponenti: van kartica se ništa ne crta (zaključan ekran je skriven), pa nema okvira koji bi
-    // sekao senke kartica dok red ulazi (Petar 27.11., forbes v2 1:07, principles.md 107)
+    // sekao senke kartica dok red ulazi (CCC 27.11., forbes v2 1:07, principles.md 107)
     if (mode === 'component' && (app === 'iphone' || st.solo)) clip = undefined;
     else if (mode === 'component') clip = `inset(${Rc.y}px ${FW - (Rc.x + Rc.w)}px ${FH - cB}px ${Rc.x}px${seamless ? '' : ` round ${phone ? 28 : 18}px`})`;
   }
@@ -811,7 +811,7 @@ export const AppMoment: React.FC<P> = ({d, t, dur, acc, dark, height, safeTop = 
           </div>
         )}
         {focusFade ? (
-          // rupa ima mesta za senku dela u fokusu i meku ivicu (Petar 27.11., forbes v2 1:03: tvrda ivica rupe je sekla senku
+          // rupa ima mesta za senku dela u fokusu i meku ivicu (CCC 27.11., forbes v2 1:03: tvrda ivica rupe je sekla senku
           // nacrta) — senka nikad ne sme biti isečena (principles.md 107)
           <div data-ccc-fade={DIM_REST * Math.min(1, focusFade.k * 5)} data-ccc-dim="1" data-ccc-cover={focusFade.cover ? '1' : undefined} style={{position: 'absolute',
             left: focusFade.r.x - FOCUS_PAD, top: focusFade.r.y - FOCUS_PAD, width: focusFade.r.w + 2 * FOCUS_PAD, height: focusFade.r.h + 2 * FOCUS_PAD, borderRadius: FOCUS_PAD,

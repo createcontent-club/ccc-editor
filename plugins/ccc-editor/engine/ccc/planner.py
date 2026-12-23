@@ -42,7 +42,7 @@ TRIGGERS: list[tuple[str, str, tuple[str, ...], str]] = [
     ("ai", r"\b(claude|chatgpt|gpt|gemini|cursor|perplexity|copilot|grok)\s+(can|could|just|now|built|wrote|made)\b",
      ("logo", "app", "pill", "scene", "screenshot", "video", "flow"),
      "logo alata preko pravog rezultata (`badge` na fotografiji/klipu) ili `app` tog alata koji radi ono što se kaže"),
-    # Petar 27.11. (forbes 0:55: "searching the website at Forbes" je dobio samo logo): pretraga se ODIGRA
+    # CCC 27.11. (forbes 0:55: "searching the website at Forbes" je dobio samo logo): pretraga se ODIGRA
     ("pretraga", r"\blook\s+(you|it|them|\w+)\s+up\b|\bgoogl(e|ed|ing)\b|\bsearch(ed|es|ing)?\b",
      ("search", "app"), "pretraga se odigra na rekreiranom Google-u: `app google` sa `screen: \"home\"` (polje, upit se "
      "kuca, predlozi; `suggest` [{text, pick, at}]) ili stranica sa rezultatima (principles.md 106)"),
@@ -147,6 +147,8 @@ def targets(p: dict, items: list[dict]) -> list[tuple[str, str]]:
     if talks:
         line += f" · govornik sam medijana {med:.1f} s (cilj ≤ {TALK_MEDIAN} s)"
     out = [("info", line)]
+    if sum(it["kind"] == "custom" for it in items) * 2 > len(items):
+        return []  # scene pisane za video nose taktove u kodu; pokret meri motion.py na gotovom videu
     if rate < EVENTS_5S[0]:
         out.append(("aim", f"promena na 5 s {rate:.1f} < {EVENTS_5S[0]:.0f}: video stoji; takt na svaku konkretnu imenicu "
                            "(vrednost, oznaka, sledeći deo) ili zamena u istom okviru (principles.md 37, 88)"))
@@ -215,7 +217,7 @@ def _asset_names(p: dict) -> dict[str, str]:
 
 
 def concrete(p: dict, items: list[dict]) -> list[tuple[str, str]]:
-    """Konkretno se pokazuje i u talk sceni (Petar 24.11., ramp-dyn 00:11, principles.md 98): firma/osoba/događaj koji
+    """Konkretno se pokazuje i u talk sceni (CCC 24.11., test 00:11, principles.md 98): firma/osoba/događaj koji
     se izgovori dok je na ekranu samo govornik → kartica scene 1 ispod titla (logo, foto). must kad za to ime već postoji
     preuzet fajl; aim za ostala imena (velikim slovom usred rečenice)."""
     kw = _kept(p)
@@ -246,12 +248,15 @@ def concrete(p: dict, items: list[dict]) -> list[tuple[str, str]]:
 
 
 def ctas(p: dict, items: list[dict]) -> list[tuple[str, str]]:
-    """Follow CTA = native animacija dugmeta Follow (Petar 24.11., ramp-dyn 1:23, principles.md 99)."""
+    """Follow CTA = native animacija dugmeta Follow (CCC 24.11., test 1:23, principles.md 99)."""
     kw = _kept(p)
     out = []
     for it in items:
         txt_ = " ".join(t.lower() for _, t, tm in kw if it["start"] - 0.01 <= tm < it["end"])
-        if _L().follow_cta.search(txt_) and it["kind"] != "follow":
+        if _L().follow_cta.search(txt_) and it["kind"] == "custom":  # scena pisana za video crta svoje dugme (Ramp, 22.12.)
+            out.append(("info", f"scena od {it['start']:.2f}s govori Follow: na stranici pregleda proveri da se dugme pritisne i "
+                                "pređe u Following (principles.md 99)"))
+        elif _L().follow_cta.search(txt_) and it["kind"] != "follow":
             out.append(("must", f"'{it['kind']}' od {it['start']:.2f}s: Follow CTA se uvek pokazuje kao native animacija dugmeta "
                                 "Follow (kind `follow`, bez profilne; tap → Following) (principles.md 99)"))
     return out
@@ -261,7 +266,7 @@ SEARCH_ACT = _lang.EN.search_act
 
 
 def searches(p: dict, items: list[dict]) -> list[tuple[str, str]]:
-    """Pretraga se odigra (Petar 27.11., forbes 0:55, principles.md 106): kad govornik opisuje da nešto traži (search the
+    """Pretraga se odigra (CCC 27.11., forbes 0:55, principles.md 106): kad govornik opisuje da nešto traži (search the
     website, google it, look it up), moment je rekreirana Google pretraga (upit se kuca), ne logo ili kartica."""
     kw = _kept(p)
     out = []
@@ -275,7 +280,7 @@ def searches(p: dict, items: list[dict]) -> list[tuple[str, str]]:
     return out
 
 
-# ------------------------------------------------------------------ hook (Petar 27.11., forbes v3 00:00, principles.md 110)
+# ------------------------------------------------------------------ hook (CCC 27.11., forbes v3 00:00, principles.md 110)
 HOOK_SPLIT = _lang.EN.hook_split
 HOOK_FILLER = _lang.EN.hook_filler
 NUM_WORDS = _lang.EN.num_words
@@ -344,6 +349,13 @@ def hook_analysis(p: dict, items: list[dict]) -> list[tuple[str, str]]:
         if it["start"] > 0.05:
             beats.append(it["start"])
 
+        if it["kind"] == "custom":  # scena pisana za video: takt je svaka reč na koju se poziva (cue('w10'))
+            try:
+                src = (HOME / "work" / str(p.get("name")) / "scenes" / f"{(it.get('data') or {}).get('scene')}.tsx").read_text(encoding="utf-8")
+                beats += [t for wid, _, t in _kept(p) if re.search(rf"\b{wid}\b", src)]
+            except OSError:
+                pass
+
         def walk(n):
             if isinstance(n, dict):
                 if isinstance(n.get("atT"), (int, float)):
@@ -371,7 +383,7 @@ def hook_analysis(p: dict, items: list[dict]) -> list[tuple[str, str]]:
     return out
 
 
-# ------------------------------------------------------------------ UI pre teksta (Petar 27.11., forbes v3 1:12, principles.md 111)
+# ------------------------------------------------------------------ UI pre teksta (CCC 27.11., forbes v3 1:12, principles.md 111)
 UI_NOUNS = [
     (r"\bapplications?\b|\bapplicants?\b|\bpitch(es)?\b|\bemails?\b|\binbox\b", "`app gmail`: sanduče u koje prijave/mejlovi stižu na reč, broj se vrti (`count` {start, to, at})"),
     (r"\bdms?\b|\bmessages?\b", "`app instagram` `screen: \"dm\"`/`\"inbox\"` ili `chat`"),
@@ -404,7 +416,7 @@ def ui_over_text(p: dict, items: list[dict]) -> list[tuple[str, str]]:
 
 
 def icon_links(items: list[dict]) -> list[tuple[str, str]]:
-    """Nikad samo ikonice koje se spajaju (Petar 24.11., ramp-dyn 1:20, principles.md 100)."""
+    """Nikad samo ikonice koje se spajaju (CCC 24.11., test 1:20, principles.md 100)."""
     out = []
     for it in items:
         if it["kind"] != "flow":
@@ -423,7 +435,9 @@ def report(p: dict, items: list[dict]) -> list[tuple[str, str]]:
     if not items:
         return []
     vt = video_type(p)
-    out = [("info", f"tip videa: {vt} → obrazac (principles.md 89): {PATTERNS[vt]}")]
+    # redosled scena po tipu videa važi samo za plan od šablona: scene pisane za video prate svoju ideju (principles.md 89)
+    own = sum(it["kind"] == "custom" for it in items) * 2 > len(items)
+    out = [] if own else [("info", f"tip videa: {vt} → obrazac (principles.md 89): {PATTERNS[vt]}")]
     out += targets(p, items)
     out += triggers(p, items)
     out += hook_analysis(p, items) + concrete(p, items) + ctas(p, items) + searches(p, items) + ui_over_text(p, items) + icon_links(items)
@@ -452,7 +466,7 @@ def remember_package(job, items: list[dict]) -> int:
     found: dict[str, dict] = {}
 
     def own(f: str, kind: str) -> bool:
-        # klijentov avatar: CTA (comment/follow) je uvek klijentov; igheader/profil može biti TUĐI profil (aazar-trial-2:
+        # klijentov avatar: CTA (comment/follow) je uvek klijentov; igheader/profil može biti TUĐI profil (test:
         # Kylie Jenner sa interneta je ušla u paket kao "klijentov avatar") → tu samo klijentovi fajlovi, ne web-*
         return kind in ("comment", "follow") or not f.startswith("web-")
 

@@ -31,6 +31,11 @@ STYLES = {
     # Stil 3 "Box Fill" — isti tekst na crnom boksu (85%); reči se pune 20% → 100% dok se izgovaraju; tvrd prelaz.
     # Boks je viši od reda teksta (padding 16/18 px) → veća polovina visine za hook/proveru.
     "box": {"max_words": 4, "max_chars": 16, "target": 13, "half_h": 56},
+    # Titlovi na podlozi (22.12., par sa hook karticama): papir, tamno staklo, bela kartica. Reč dobija punu boju kad se
+    # izgovori, podloga meko menja širinu (remotion/src/components/TextCard.tsx).
+    "paper": {"max_words": 4, "max_chars": 16, "target": 13, "half_h": 46},
+    "glass": {"max_words": 4, "max_chars": 16, "target": 13, "half_h": 48},
+    "card": {"max_words": 4, "max_chars": 16, "target": 13, "half_h": 47},
 }
 BREAK_AFTER = (",", ".", "?", "!", ":", ";", "—")
 BELOW_CHIN = 0.25   # × visina lica: centar titla ispod brade (referenca 0.095 → korekcija: dalje; 27.11. forbes 00:16: "za nijansu bliže", 0.30 → 0.25)
@@ -304,7 +309,7 @@ def _inliers(track: list[dict]) -> list[dict]:
 def caption_y(job, p: dict) -> tuple[int, dict]:
     """Brada kroz zadržane delove → y centra titla.
     Razmak od brade (BELOW_CHIN × visina lica) je NAJVEĆI dozvoljen: titl sme bliže kad mora (donja UI zona),
-    nikad dalje i nikad preko brade. Zum se prilagođava titlu (camera.py), ne obrnuto (Petar 18.11., PLAN §23)."""
+    nikad dalje i nikad preko brade. Zum se prilagođava titlu (camera.py), ne obrnuto (CCC 18.11., PLAN §23)."""
     track = face_track(job, p)
     if not track:
         return 1180, {"faces": 0}

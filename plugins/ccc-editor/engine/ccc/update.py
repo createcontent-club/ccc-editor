@@ -1,4 +1,4 @@
-"""Da li klijent ima najnoviji CCC Editor — i ako nema, ažuriraj ga (Petar 15.11.).
+"""Da li klijent ima najnoviji CCC Editor — i ako nema, ažuriraj ga (CCC 15.11.).
 
 Zašto: Claude desktop aplikacija postavlja DISABLE_AUTOUPDATER=1, a to po dokumentaciji (plugins/loading.md) gasi i
 automatsko ažuriranje pluginova; inače radi samo u interaktivnoj sesiji, posle prve poruke, sa čekanjem do 10 min.

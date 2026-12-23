@@ -25,16 +25,18 @@ STAGE3_TOP = LAYOUT["stage3Top"]  # scena 3: pozornica u sredini ekrana (480 izn
 CARD_GAP = 36          # scena 1: razmak dno titla → vrh kartice
 CARD_BOTTOM = 1520     # scena 1: dno kartice (donja IG/TikTok UI zona počinje na 1540)
 CARD_MIN = 300         # scena 1: najmanja visina kartice; manje i posle spuštanja u UI zonu → kartica ide u scenu 2
-CARD_BOTTOM_LOW = 1700 # scena 1, krupan/nizak kadar (Petar 21.11.): kartica sme niže, preko grudi u donju UI zonu
-SHADE = 0.7            # scena 1: tamnoća senke na dnu ekrana (Petar 20.11.)
+CARD_BOTTOM_LOW = 1700 # scena 1, krupan/nizak kadar (CCC 21.11.): kartica sme niže, preko grudi u donju UI zonu
+SHADE = 0.7            # scena 1: tamnoća senke na dnu ekrana (CCC 20.11.)
 # Šabloni koji su čitljivi u maloj kartici (faza 1: ostali imaju tekst ~25 px → samo scene 2/3).
 CARD_KINDS = ("stat", "key", "logo", "search", "notify", "headline",  # headline: najviše 2, preko govornika (principles.md 81)
               "reels", "igheader", "payments", "comment", "follow",  # kit dokaza ispod titla (principles.md 74, odluka d04)
-              "balance", "profiles", "pill", "hire")
+              "balance", "profiles", "pill", "hire", "custom")
+CUSTOM4_MAX = 7.0      # s: scena pisana za video u punom ekranu (design.md 3)
 SCENE3_MAX = 4.0       # s: najduži niz bez govornika (scene 3 i 4 zajedno; govornik je sidro videa)
-# Scena 3 = SAMO prave slike, snimci, b-roll (Petar 22.11., dyn-meta v5); UI, stranice, animacije → scena 4 (PLAN §28).
+# Scena 3 = SAMO prave slike, snimci, b-roll (CCC 22.11., test v5); UI, stranice, animacije → scena 4 (PLAN §28).
 MEDIA3 = ("video", "image", "photo", "spotlight", "lowerthird", "breaking", "compare", "mediatext", "montage")
 SPEAKER_MIN = 0.6      # deo videa sa govornikom na ekranu (scene 1 + 2)
+TALK_MIN = 0.8         # s: samo govornik na obrtu
 SCENE_MIN = 1.5        # s: kraća scena je samo treptaj (gledalac ne stigne da vidi šta je)
 TALK_MAX = 5.0         # s: govornik sam duže od ovoga → nešto novo (principles.md 74: cilj ~2.5 s, do 5 s na mišljenju; d21)
 HEADLINE_MAX = 2       # veliki tekst najviše 2 puta po videu, samo preko govornika (scena 1; principles.md 81, d13)
@@ -109,7 +111,7 @@ def card_room(p: dict) -> int:
 def scene_of(p: dict, it: dict) -> int:
     """Scena u kojoj moment stvarno ide: kartica bez mesta (lice nisko) → scena 2."""
     s = int(it.get("scene") or 1)
-    if s == 1 and it.get("kind") != "talk" and card_room(p) < CARD_MIN:
+    if s == 1 and it.get("kind") != "talk" and card_room(p) < (230 if it.get("kind") == "custom" else CARD_MIN):
         return 2
     return s
 
@@ -142,7 +144,7 @@ def opening_scene(p: dict) -> int:
 
 def hook_position(p: dict) -> str:
     """Hook prati otvaranje: scena 2 → na liniji (titlovi posle hooka); scena 1 sa karticom od prvog frejma (hook +
-    kartica, principles.md 82; Petar 22.11.) → iznad glave, a kartica u svojoj zoni ispod titla od frejma 0 (hook.build
+    kartica, principles.md 82; CCC 22.11.) → iznad glave, a kartica u svojoj zoni ispod titla od frejma 0 (hook.build
     sam vraća hook ispod titla kad iznad glave nema mesta); inače ispod titla."""
     if opening_scene(p) == 2:
         return "line"
@@ -167,7 +169,7 @@ def breaks(p: dict) -> set[str]:
     return {sp["from"] for sp in spans(p)[1:]}
 
 
-JUMP_SNAP = 0.4  # s: promena scene ovoliko blizu jump cut-a ide TAČNO na rez (Petar 22.11. v6, s05)
+JUMP_SNAP = 0.4  # s: promena scene ovoliko blizu jump cut-a ide TAČNO na rez (CCC 22.11. v6, s05)
 
 
 def cut_times(p: dict) -> list[float]:
@@ -186,11 +188,19 @@ def place_captions(p: dict) -> None:
     sw = scene_words(p)
     caps = p.get("captions") or []
     cuts = cut_times(p) if p.get("segments") else []
+    cust, on = set(), False
+    starts = {str(x.get("from")): x.get("kind") == "custom" for x in ((p.get("visuals") or {}).get("items") or [])}
+    for x in p.get("words") or []:
+        on = starts.get(str(x.get("id")), on)
+        if on:
+            cust.add(x.get("id"))
     prev = None
     for i, c in enumerate(caps):
         s = sw.get((c.get("words") or [""])[0], 1)
         c["scene"], c["y"] = s, (-1 if s == 4 else caption_y(p, s))
-        c["boxed"] = s in (3, 4)
+        # scene pisane za ovaj video (custom) imaju svoju podlogu, često svetlu: titl na liniji dobija istu mirnu podlogu
+        # umesto sive senke preko dna vizuala (22.12., stilovi).
+        c["boxed"] = s in (3, 4) or (s == 2 and (c.get("words") or [""])[0] in cust)
         # principles.md 73 (odluka d01): na punom ekranu sa UI-jem, stranicom ili grafikom titla nema; ekran govori sam.
         # Reči ostaju u podacima (provere glasa i titla rade isto), samo se ne crtaju.
         c["hide"] = s == 4
@@ -218,7 +228,7 @@ def problems(p: dict, items: list[dict]) -> list[tuple[str, str]]:
             out.append(("must", f"moment {i} ('{it['kind']}'): scena 3 je samo za prave slike, snimke i b-roll; "
                                 "UI, stranica ili animacija ide u scenu 4 (ceo ekran, ceo element, okolina u boji animacije)"))
         if planned == 3 and it["kind"] in ("image", "photo"):
-            # dyn-actor 22.11.: image/photo crtaju karticu kao u gornjoj polovini, pa u sceni 3 ostaje mala slika na praznom
+            # test 22.11.: image/photo crtaju karticu kao u gornjoj polovini, pa u sceni 3 ostaje mala slika na praznom
             # ekranu; spotlight puni pozornicu (pejzaž ivica do ivice, portret cele visine) i nosi naslov na reč
             out.append(("aim", f"moment {i} ('{it['kind']}'): u sceni 3 ova slika je mala kartica na praznom ekranu; "
                                "spotlight je puni (naslov ide u title sa at), ili prebaci moment u scenu 2"))
@@ -243,7 +253,7 @@ def problems(p: dict, items: list[dict]) -> list[tuple[str, str]]:
             continue
         dd = it.get("data") or {}
         if planned == 4 and it["kind"] == "screenshot" and len(dd.get("marks") or []) == 1 and not dd.get("crop"):
-            # Petar 22.11. (dyn-meta v7 s14): stranica čija je poenta jedna rečenica nema šta da traži u telefonu/prozoru
+            # CCC 22.11. (test v7 s14): stranica čija je poenta jedna rečenica nema šta da traži u telefonu/prozoru
             out.append(("aim", f"moment {i} (screenshot, oznaka \"{(dd['marks'][0] or {}).get('text', '')}\"): ako je poenta stranice "
                                "jedna rečenica, prikaži nju: news sa layout \"center\" (rečenica u sredini + čip izvora: favicon "
                                "iz ccc logo --domain, i domen) (principles.md 69). Telefon/prozor samo kad sama stranica nešto "
@@ -287,12 +297,16 @@ def problems(p: dict, items: list[dict]) -> list[tuple[str, str]]:
         if x["scene"] in (3, 4):
             run0 = x["start"] if run0 is None else run0
             continue
-        if run0 is not None and x["start"] - run0 > SCENE3_MAX + 1e-3:
-            out.append(("aim", f"bez govornika od {run0:.2f}s ({x['start'] - run0:.1f}s > {SCENE3_MAX}s, scene 3/4): "
+        # scena pisana za video drži 2.5 do 7 s (design.md 3), šablon u punom ekranu je kratak (principles.md 84)
+        most = CUSTOM4_MAX if run0 is not None and any(it["kind"] == "custom" and run0 - 1e-3 <= it["start"] < x["start"] - 1e-3 for it in items) else SCENE3_MAX
+        if run0 is not None and x["start"] - run0 > most + 1e-3:
+            out.append(("aim", f"bez govornika od {run0:.2f}s ({x['start'] - run0:.1f}s > {most}s, scene 3/4): "
                                "vrati govornika (scena 1/2) ili podeli"))
         run0 = None
     for k, x in enumerate(sp):
-        if 0 < k < len(sp) - 1 and x["end"] - x["start"] < SCENE_MIN - 1e-3:
+        # samo govornik na obrtu ("But", "However") sme kratko (principles.md 83)
+        turn = any(it["kind"] == "talk" and abs(it["start"] - x["start"]) < 1e-3 for it in items) and x["scene"] == 1
+        if 0 < k < len(sp) - 1 and x["end"] - x["start"] < (TALK_MIN if turn else SCENE_MIN) - 1e-3:
             out.append(("aim", f"scena {x['scene']} od {x['start']:.2f}s traje {x['end'] - x['start']:.1f}s (< {SCENE_MIN}s): "
                                "samo treptaj: spoji je sa susednom"))
     run0 = None
@@ -343,7 +357,7 @@ def _phase3(p: dict, items: list[dict]) -> list[tuple[str, str]]:
     for i, it in enumerate(items, 1):
         dur = it["end"] - it["start"]
         sc = it.get("scene")
-        if sc == 4 and dur > S4_MAX + 0.05 and it["kind"] not in ("app", "scene", "video", "montage"):
+        if sc == 4 and dur > S4_MAX + 0.05 and it["kind"] not in ("app", "scene", "video", "montage", "custom"):
             out.append(("aim", f"moment {i} ('{it['kind']}', scena 4) traje {dur:.1f}s: pun ekran bez govornika je u referencama "
                                f"1 do {S4_MAX}s (kamera završi na izgovorenom delu, pa nazad na govornika); duže samo dok se sam kreće"))
         if sc == 1 and it["kind"] not in ("talk", "headline", "comment", "follow") and dur > CARD1_MAX + 0.05 \
@@ -375,6 +389,37 @@ def _phase3(p: dict, items: list[dict]) -> list[tuple[str, str]]:
     return out
 
 
+def shift_beats(it: dict, d: float) -> None:
+    """Početak scene se pomera na rez za `d` s ranije: taktovi (atT, od početka scene) ostaju na SVOJIM rečima. Do 22.12. su
+    išli sa scenom, pa su animacije padale do 0.4 s pre reči. Takt 0 šablona ostaje 0 (pun ekran od prvog frejma)."""
+    keep0 = it.get("kind") != "custom"
+
+    def walk(n):
+        if isinstance(n, dict):
+            if isinstance(n.get("atT"), (int, float)) and not (keep0 and n["atT"] <= 0):
+                n["atT"] = round(max(0.0, n["atT"] + d), 3)
+            for v in n.values():
+                walk(v)
+        elif isinstance(n, list):
+            for v in n:
+                walk(v)
+    if abs(d) > 1e-6:
+        walk(it.get("data") or {})
+
+
+def safe_zone(p: dict, it: dict, scene: int) -> dict:
+    """Okvir u kome stoji sav sadržaj scene pisane za video (CCC 22.12.: "sve je preveliko i ide van zona"). Jednake margine
+    levo i desno (desno su dugmad IG/TikTok-a), gore ispod trake, dole iznad titla / hooka / opisa. Podloga ide do ivice."""
+    z = LAYOUT["safe"]
+    if scene == 4:
+        return {"l": z["l"], "r": z["r"], "t": z["fullTop"], "b": z["fullBottom"]}
+    gap, line = LAYOUT.get("splitGap", 46), (p.get("layout") or {}).get("line", LINE)
+    b, h = line - 50 - gap, p.get("hook") or {}
+    if h.get("y") and it["start"] < float(h.get("end") or 0) and h["y"] < line:
+        b = min(b, int(h["y"]) - gap)
+    return {"l": z["l"], "r": z["r"], "t": z["splitTop"], "b": b}
+
+
 def render_spec(p: dict, items: list[dict]) -> dict:
     """Dodatak za Remotion (faza 3): scene, kartica, pozornice. Kartica scene 1 kreće kad hook nestane."""
     hook_end = float((p.get("hook") or {}).get("end") or 0.0) if p.get("hook") else 0.0
@@ -385,6 +430,7 @@ def render_spec(p: dict, items: list[dict]) -> dict:
     hook_zone = None
     for i, it in enumerate(items):
         if i and it["from"] in cuts and it["from"] in cap_at and abs(cap_at[it["from"]] - it["start"]) <= JUMP_SNAP + 0.1:
+            shift_beats(it, it["start"] - cap_at[it["from"]])
             it["start"] = items[i - 1]["end"] = cap_at[it["from"]]
     shown = []
     for it in items:
@@ -393,7 +439,7 @@ def render_spec(p: dict, items: list[dict]) -> dict:
         if it["kind"] == "talk":
             continue
         if s == 1 and it["kind"] == "key":
-            it["data"].setdefault("layout", "row")  # kartica: ikonica levo, tekst levo poravnat (Petar 22.11.)
+            it["data"].setdefault("layout", "row")  # kartica: ikonica levo, tekst levo poravnat (CCC 22.11.)
         if s == 1 and it["start"] < hook_end and not card_place(p)["above"] and _hook_below(p.get("hook") or {}):
             hz = hook_card_box(p, _need_kind(it))
             if hz:  # kartica ispod hooka od frejma 0 (reference B1.4/B1.5), posle hooka reflow ispod titla
@@ -413,6 +459,6 @@ def render_spec(p: dict, items: list[dict]) -> dict:
             "card": {"top": top, "bottom": bottom, "shade": SHADE, "above": cp["above"],
                      **({"hook": {"top": hook_zone[0], "bottom": hook_zone[1], "until": round(hook_end, 3)}} if hook_zone else {})},
             "line": (p.get("layout") or {}).get("line", LINE), "stage3": STAGE3_TOP, "cap34": STAGE3_TOP + STAGE,
-            # vrh hooka na liniji podele: Scena 2 spušta vizual do `splitGap` iznad njega (Petar 27.11., aazar-trial-2 00:03)
+            # vrh hooka na liniji podele: Scena 2 spušta vizual do `splitGap` iznad njega (CCC 27.11., test 00:03)
             **({"hookTop": int((p.get("hook") or {})["y"]), "hookEnd": round(hook_end, 3)}
                if (p.get("hook") or {}).get("placement") == "line" and isinstance((p.get("hook") or {}).get("y"), (int, float)) else {})}

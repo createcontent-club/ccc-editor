@@ -226,7 +226,7 @@ def chin_touches(p: dict, cap_top: float) -> tuple[list[dict], list[dict]]:
     """(kadrovi gde brada dodiruje titl, kadrovi gde bi titl prekrio usta) — po kadru, pri najvećem zumu."""
     face = p["face"]
     touch, mouth = {}, {}
-    s1 = None  # Dynamic: titl ispod brade postoji samo u sceni 1 (u sceni 2 je na liniji): humanoid-dyn 24.11.
+    s1 = None  # Dynamic: titl ispod brade postoji samo u sceni 1 (u sceni 2 je na liniji): test 24.11.
     if (p.get("layout") or {}).get("type") == "dynamic":
         from .dynamic import spans
         s1 = [(x["start"], x["end"]) for x in spans(p) if x["scene"] == 1]

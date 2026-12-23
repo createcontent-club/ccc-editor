@@ -45,6 +45,8 @@ def _t(x) -> str:
 
 
 def summary(k: str, d: dict) -> str:
+    if k == "custom":  # scena pisana za ovaj video: opis je u „why", a ne sirovi podaci
+        return str((d or {}).get("scene", "scena"))
     if k == "flow":
         return " → ".join(n.get("label") or "" for n in d.get("nodes", [])) + f"  [{d.get('layout', 'row')}]"
     if k == "mediatext":
@@ -85,7 +87,7 @@ def mmss(x: float) -> str:
     return f"{int(x // 60)}:{x % 60:04.1f}"
 
 
-def _scenes(p: dict) -> list[dict]:
+def _scenes(p: dict, job=None) -> list[dict]:
     """Scene sa izlaznim vremenom: momenti gornje polovine (Split) ili zadržane rečenice (ostali formati)."""
     from .visuals import _out_time, timeline
     removed = {w for r in p.get("removed", []) for w in r["words"]}
@@ -94,6 +96,9 @@ def _scenes(p: dict) -> list[dict]:
     total = sum(s["vFrames"] for s in p["segments"]) / p["fps"]
     if (p.get("layout") or {}).get("type") in ("split", "dynamic") and p.get("visuals"):
         items, _ = timeline(p)
+        if job is not None:  # vremena iz rendera (scena ide na jump cut), da kadrovi ne pokažu susednu scenu
+            from .motion import rendered_items
+            items = rendered_items(job, p, items)
         raw = [{"kind": it["kind"], "start": it["start"], "end": it["end"], "data": it.get("data") or {},
                 "why": it.get("why") or "", "from": it.get("from"),
                 **({"scene": it.get("scene")} if "scene" in it else {})} for it in items]
@@ -121,6 +126,26 @@ def _scenes(p: dict) -> list[dict]:
     return out
 
 
+def single_file(page: str, fr: Path) -> str:
+    """Ista stranica u jednom fajlu (kadrovi unutra, širina 640): objavljuje se samo index.html, bez spiska od 50 slika."""
+    import base64
+    from io import BytesIO
+
+    from PIL import Image
+    pics = {}
+    for f in sorted(fr.glob("s*.jpg")):
+        im = Image.open(f).convert("RGB")
+        im = im.resize((640, round(im.height * 640 / im.width)), Image.LANCZOS)
+        buf = BytesIO()
+        im.save(buf, "JPEG", quality=80)
+        pics[f.stem] = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+    page = page.replace('src="fr/s${s.n}${k}.jpg"', 'src="${FR[`s${s.n}${k}`]}"')
+    i = page.index("<script")
+    page = page[:i] + "<script>window.FR=" + json.dumps(pics) + "</script>\n" + page[i:]
+    return ('<!DOCTYPE html><html lang="sr"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">' + page)
+
+
 def make(job, p: dict, label: str | None = None) -> dict:
     """Nova verzija storyboard-a iz gotovog videa (final.mp4) → {version, dir, html, scenes}."""
     if not available():
@@ -134,14 +159,14 @@ def make(job, p: dict, label: str | None = None) -> dict:
     v = max(nums, default=0) + 1
     out = base / f"v{v}"
     (out / "fr").mkdir(parents=True, exist_ok=True)
-    scenes = _scenes(p)
+    scenes = _scenes(p, job)
     rows = []
     for s in scenes:
         s0, s1 = s["start"], s["end"]
         dd = s1 - s0
         for k, tt in (("a", s0 + min(0.45, dd * 0.2)), ("b", s0 + dd * 0.55), ("c", max(s0 + 0.1, s1 - 0.12))):
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{tt:.2f}", "-i", str(video), "-frames:v", "1",
-                            "-vf", "scale=270:480", "-q:v", "5", str(out / "fr" / f"s{s['n']}{k}.jpg")], check=True)
+                            "-vf", "scale=540:960", "-q:v", "4", str(out / "fr" / f"s{s['n']}{k}.jpg")], check=True)
         sc = {1: "S1 govornik", 2: "S2 split", 3: "S3 ceo ekran"}.get(s.get("dscene"))  # Dynamic Edit: scena
         rows.append({"id": s["id"], "n": s["n"], "kind": (f"{sc} · " if sc else "") + ("samo govornik" if s["kind"] == "talk"
                                                                                      else KIND.get(s["kind"], s["kind"])),
@@ -166,6 +191,7 @@ def make(job, p: dict, label: str | None = None) -> dict:
                 .replace("__H1__", f"{html.escape(title)} · <b>{html.escape(label)}</b>")
                 .replace("__CHIPS__", "".join(f'<span class="chip">{html.escape(c)}</span>' for c in chips if c)))
     (out / "storyboard.html").write_text(page)
+    (out / "index.html").write_text(single_file(page, out / "fr"))
     return {"version": v, "dir": out, "html": out / "storyboard.html", "scenes": len(rows)}
 
 

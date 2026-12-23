@@ -33,14 +33,15 @@ const gmail: Skin = {
       : {to: 'toast', T: T(st.d.send, 1e9) + 0.3, scale: 2.2});
     return z;
   },
-  // Petar 27.11. (forbes v3 1:03): slanje mejla u splitu = SAMO prozor nacrta, ništa okolo (clean); posle slanja kadar
+  // CCC 27.11. (forbes v3 1:03): slanje mejla u splitu = SAMO prozor nacrta, ništa okolo (clean); posle slanja kadar
   // klizne na potvrdu "Message sent" (isto sama)
   soloRect: (st, a) => {
     if (!st.comp) return null;
     const em = (st.d.emails ?? []).slice(0, 8);
     if (em.length && !st.d.compose) {
       // sanduče (prijave stižu): samo kartica liste sa zaglavljem, raste kako redovi stižu (forbes v3 1:12, 109)
-      const P = 60, shown = arrivals(em, st.t).reduce((s, x) => s + x.k, 0);
+      // uzak odmak sa strane: na telefonu lista ide skoro celom širinom (~900 px), inače je sitna (forbes 1:09)
+      const P = 24, shown = arrivals(em, st.t).reduce((s, x) => s + x.k, 0);
       return {x: 200 - P, y: 110 - P, w: 690 + 2 * P, h: GM_TOP - 110 + em.length * GM_ROW + 2 * P,
         bottom: GM_TOP + shown * GM_ROW + P} as Rect & {bottom: number};
     }
@@ -374,7 +375,7 @@ const webSkin = (phone: boolean): Skin => ({
               const k = ease(t, T(m, 0.4), 0.45);
               if (k <= 0) return null;
               return <div key={i} style={{position: 'absolute', left: r.x - 4, top: r.y - 2, width: (r.w + 8) * k, height: r.h + 4, borderRadius: 6,
-                background: rgba(st.acc, 0.42), mixBlendMode: 'multiply'}} />;
+                background: `color-mix(in srgb, ${st.acc} 42%, white)`, mixBlendMode: 'darken'}} />;
             })}
           </div>
         </div>

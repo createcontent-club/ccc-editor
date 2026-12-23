@@ -22,6 +22,7 @@ from pathlib import Path
 # Vrste momenata. Delovi unutar momenta mogu imati "at": "<id reči>" — pojavljuju se TAČNO kad se ta reč izgovori
 # (engine pretvara u "atT" = sekunde od početka momenta). Bez "at" delovi se ravnomerno pojavljuju.
 KINDS = {
+    "custom": {"required": ["scene"], "optional": ["set", "cues", "sfx"]},  # scena pisana za ovaj video: work/<ime>/scenes/<Scene>.tsx (scenes.py)
     "talk": {"required": [], "optional": []},  # Dynamic Edit: scena 1 bez kartice (samo govornik); nema ga u Split-u
     "stat": {"required": ["value"], "optional": ["label", "sub", "at", "ring", "of", "tone", "source", "file"]},  # file = lice/logo kome broj pripada
     "week": {"required": ["value"], "optional": ["label", "per", "days", "sub", "at"]},
@@ -40,7 +41,7 @@ KINDS = {
     "comment": {"required": ["text"], "optional": ["user", "reply", "at", "platform", "author", "typing", "look", "avatar"]},  # look: field (CTA polje, podrazumevano) | card  # typing: CTA — ključna reč se kuca u Instagram polje
     # KIT DOKAZA (faza 2, principles.md 74, 80): mali pravi dokazi, staju i ispod titla (Dynamic scena 1). Brojevi istiniti.
     "reels": {"required": ["items"], "optional": ["layout"]},   # items [{file, views ("190K" ili [{value, at}, {value, at}]), label, at}] 1–6; layout row|grid
-    "igheader": {"required": ["handle"], "optional": ["avatar", "followers", "posts", "following", "verified", "at"]},  # avatar {"file"}; followers "438K" ili {value, at}
+    "igheader": {"required": ["handle"], "optional": ["avatar", "followers", "posts", "following", "verified", "at"]},  # avatar {"file"}; followers "438K" ili {value, at, from}: `from` = izgovoreni početak ("from 2K to 50K")
     "payments": {"required": ["items"], "optional": []},       # items [{amount: "$15,470", status, at}] 1–4 (Stripe, detalji zamućeni)
     "follow": {"required": [], "optional": ["name", "avatar", "avatars", "domain", "handle", "verified", "at", "platform", "sub"]},  # avatar(s) {"file"}; at = reč "follow"; BEZ name = native dugme Follow (CTA, principles.md 99), platform instagram|tiktok
     # drugi talas kita (PLAN §29.9)
@@ -61,7 +62,7 @@ KINDS = {
                                                              "views", "highlight", "file", "at"]},
     "image": {"required": ["file"], "optional": ["note", "caption"]},   # caption: tekst ili {"text","at"}
     "mediatext": {"required": ["file", "lines"], "optional": ["title", "side", "start", "more"]},
-    # Dve strane koje se porede, OBE u kadru od početka (recenzija aazar-trial-1 v1, s01–s03):
+    # Dve strane koje se porede, OBE u kadru od početka (recenzija test v1, s01–s03):
     # sides: [{file, name, logo: {file}, values: [{text, at, tone, label}]}] × 2 — vrednosti ulaze na reč i smenjuju se.
     "faceoff": {"required": ["sides"], "optional": []},
     # PRIČA I LJUDI faza 1 (14. nov 2026): sve činjenice iz izvora; slike lica centrirane automatski
@@ -78,7 +79,7 @@ KINDS = {
     "ranking": {"required": ["items"], "optional": ["title", "countdown", "source"]},  # items [{file, name, value, at, tone}] 3–5
     # faza 3: datum kao prelaz (kalendar se okreće), zacrnjenje i pečat na screenshotu (marks.redact, stamp)
     "date": {"required": ["dates"], "optional": ["sub"]},  # dates [{text, at, tone}] 1–3 ("March 2024"), sub {text, at}
-    # Stubići sa licem/logom na vrhu svakog (recenzija aazar-trial-1 v3, s02/s27): bars: [{file, name, logo}] × 2–3,
+    # Stubići sa licem/logom na vrhu svakog (recenzija test v3, s02/s27): bars: [{file, name, logo}] × 2–3,
     # sets: [{label, at, values: [n…], display: ["$4.2M"…], tones: [...], note: {text, at, tone}}] — skup se smenjuje na reč.
     "pillars": {"required": ["bars", "sets"], "optional": []},
     # Full-screen custom animacija (principles.md 36): actors [{id, file|icon|text, x, y, size, aspect, at}] + beats [{at, do, target…}].
@@ -246,7 +247,7 @@ FILLER = _lang.EN.visual_filler  # aktivni jezik: _lang.cur().visual_filler
 BEAT_LABEL_KINDS = {"steps", "checklist", "headline", "flow", "versus", "climb"}  # natpisi koji ponavljaju izgovoreno (ne poruke/obaveštenja)
 
 
-LIST_GAP = 0.55   # s: najmanji razmak između otvaranja dva reda liste (Petar 27.11., forbes 00:50)
+LIST_GAP = 0.55   # s: najmanji razmak između otvaranja dva reda liste (CCC 27.11., forbes 00:50)
 EVEN_KINDS = {"checklist", "steps", "flow", "climb", "ranking", "pillars"}
 
 
@@ -302,9 +303,11 @@ def _beat_mismatch(node: dict, w: str, order: list, words: dict) -> tuple[str, s
 
 
 def warnings(items: list[dict]) -> list[str]:
-    """Montažna pravila koja engine može da proveri (skill: formats/split-screen.md)."""
+    """Montažna pravila koja engine može da proveri (skill: templates.md)."""
     out = list(items[0].get("notes", [])) if items else []
     for it in items:
+        if it.get("kind") == "custom":
+            continue  # taktove scene pisane za video piše scena sama (cue), ovde se ne vide; pokret meri motion.py posle rendera
         dur = it["end"] - it["start"]
         beats = []
 
@@ -392,9 +395,9 @@ def warnings(items: list[dict]) -> list[str]:
             if seen + 0.05 < need:
                 out.append(f"'{tx}' (od {it['start'] + bt:.2f}s) je na ekranu {seen:.1f}s, a treba bar {need:.1f}s da se "
                            f"pročita — neka uđe na početku fraze ili produži moment")
-    # Nikad prazan kadar (recenzija ai-actor-0 v1, s15): u šablonima čiji se SVI delovi pojavljuju na reč, prvi deo
+    # Nikad prazan kadar (recenzija test v1, s15): u šablonima čiji se SVI delovi pojavljuju na reč, prvi deo
     # mora doći odmah — inače gornja polovina stoji prazna dok se ne izgovori.
-    # Naslov NE puni kadar (Petar 24.11., humanoid-dyn 00:32 i 00:40, principles.md 97): sam natpis "Brands outside
+    # Naslov NE puni kadar (CCC 24.11., test 00:32 i 00:40, principles.md 97): sam natpis "Brands outside
     # China" 4 s je poluprazna scena — i sa naslovom, prvi pravi deo (strana, stavka, korak) mora doći odmah.
     TIMED = ("flow", "notify", "headline", "comment", "chat", "versus", "steps", "pillars", "faceoff", "checklist")  # p6-split 24.11.: versus je stajao prazan 2 s  # filter: natpis i mreža ulaze odmah
     for it in items:
@@ -449,7 +452,7 @@ def warnings(items: list[dict]) -> list[str]:
         if worst > EMPTY_MAX:
             out.append(f"'scene' od {it['start']:.2f}s: prazan kadar {worst:.1f}s (od {it['start'] + at_:.2f}s) — nijedan glumac na ekranu; "
                        "prvi glumac na prvu reč momenta, sledeći ulazi pre nego što prethodni ode (nikad prazan kadar > 0.5 s)")
-    # Duža scena sa jednom slikom (recenzija ai-actor-0 v1, s21): smeni 2–3 slike u istom okviru.
+    # Duža scena sa jednom slikom (recenzija test v1, s21): smeni 2–3 slike u istom okviru.
     for it in items:
         d = it["data"]
         if it["kind"] == "mediatext" and not d.get("more") and it["end"] - it["start"] > 5.0 and \
@@ -496,6 +499,16 @@ def validate_plan(plan: dict, job) -> list[str]:
         unknown = set(d) - set(KINDS[k]["required"]) - set(KINDS[k]["optional"])
         if unknown:
             errs.append(f"moment {i} ({k}): nepoznata polja {sorted(unknown)}")
+        if k == "custom":
+            from .scenes import NAME
+            if not NAME.fullmatch(str(d.get("scene") or "X")):
+                errs.append(f"moment {i} (custom): scene '{d.get('scene')}' mora biti ime fajla kao OpenMagazine (veliko početno slovo, slova i brojevi)")
+            fb = it.get("fallback")
+            if fb is not None and (not isinstance(fb, dict) or fb.get("kind") in (None, "custom")):
+                errs.append(f"moment {i} (custom): fallback je šablon {{\"kind\", \"data\"}} (ne custom)")
+            elif fb:  # rezerva se proverava odmah: kad zatreba, mora da radi
+                sub = validate_plan({"items": [{**{x: it[x] for x in ("from", "why", "scene") if x in it}, **fb}]}, job)
+                errs += [e.replace("moment 1", f"moment {i} (custom, fallback)", 1) for e in sub]
         if k == "key" and d.get("icon") and d["icon"] not in ICONS:
             errs.append(f"moment {i}: nepoznata ikonica '{d['icon']}' (postoje: {', '.join(ICONS)})")
         if k == "steps" and not (2 <= len(d.get("items") or []) <= 5):
@@ -516,6 +529,8 @@ def validate_plan(plan: dict, job) -> list[str]:
             errs.append(f"moment {i}: quad raspored traži 3–4 čvora")
         if "—" in json.dumps(d, ensure_ascii=False):  # pravilo vlasnika: "—" nikad u tekstu na ekranu
             errs.append(f"moment {i} ({k}): tekst na ekranu sadrži '—' — zameni tačkom, zarezom ili dvotačkom")
+        if k == "talk" and not str(it.get("why") or "").strip():
+            it["why"] = "the speaker alone, the video breathes"  # govornik sam nije vizual: razlog se ne traži (23.12.)
         if not str(it.get("why") or "").strip():
             errs.append(f"moment {i} ({k}): nedostaje \"why\" — jedna rečenica zašto baš taj vizual za tu rečenicu")
         for key in ("nodes", "items"):
@@ -660,7 +675,7 @@ def validate_plan(plan: dict, job) -> list[str]:
                 errs.append(f"moment {i} (mediatext): 1–4 rečenice u lines")
             if d.get("side") not in (None, "left", "right"):
                 errs.append(f"moment {i} (mediatext): side je left | right")
-            # Slika se NIKAD ne seče (recenzija ai-actor-0 v1, s16): okvir medija je 430×560 (uspravan). Široka slika bez
+            # Slika se NIKAD ne seče (recenzija test v1, s16): okvir medija je 430×560 (uspravan). Široka slika bez
             # lica ili sa 2+ lica (kolaž, dva kadra) bi bila presečena → oblik se bira prema slici (pun prikaz, photo, image).
             man = prepare(job)
             for x in [d] + [y for y in (d.get("more") or []) if isinstance(y, dict)]:
@@ -811,6 +826,23 @@ def mark_sweeps(items: list[dict]) -> None:
             last = it["start"]
 
 
+FIRST_NOW = {"notify": ("items",), "posts": ("items",), "payments": ("items",), "app": ("notifications", "emails")}
+
+
+def first_now(items: list[dict]) -> None:
+    """Prvi deo je na ekranu od prvog frejma momenta (22.12.2026: posle tvrdog reza je gornja polovina bila prazna dok
+    prva notifikacija, mejl ili objava ne stigne na svoju reč). Menja se podatak, ne šablon, pa i zvuk (sfx.py) ide
+    zajedno sa slikom. Ako nešto već stoji (deo bez takta), ne menja se ništa."""
+    for it in items:
+        d = it.get("data") or {}
+        if it["start"] < 0.01 or (it["kind"] == "app" and d.get("app") not in ("iphone", "gmail")) or "compose" in d:
+            continue
+        for key in FIRST_NOW.get(it["kind"], ()):
+            rows = [x for x in d.get(key) or [] if isinstance(x, dict)]
+            if rows and all(isinstance(x.get("atT"), (int, float)) for x in rows):
+                min(rows, key=lambda x: x["atT"])["atT"] = 0.0
+
+
 def render_spec(job, p: dict) -> dict | None:
     """Prop za Remotion (Split Screen; Dynamic Edit dobija i scene, karticu i pozornice — dynamic.py)."""
     kind = (p.get("layout") or {}).get("type")
@@ -827,6 +859,7 @@ def render_spec(job, p: dict) -> dict | None:
             it["data"]["look"] = "field"
         if it.get("swap"):  # zamena u istom okviru (principles.md 78): šablon bez izlaza/ulaza, bljesak
             it["data"]["swap"] = True
+    first_now(items)
     publish_assets(job, items)
     from .captions import DEFAULT_ACCENT
     accent = (p.get("choices") or {}).get("color") or p.get("caption_accent") or DEFAULT_ACCENT
@@ -834,7 +867,11 @@ def render_spec(job, p: dict) -> dict | None:
     if items and items[0]["start"] < 0.5:
         items[0]["data"]["hero"] = True  # otvaranje: veći, bogatiji vizual (TopHalf.tsx)
     mark_sweeps(items)
-    return {"style": style, "accent": accent, "items": items, **extra}
+    from .scenes import dress
+    dress(job, p, items)
+    from .ideas import BLEND, style_of
+    blend = BLEND.get(style_of(job, p))
+    return {"style": style, "accent": accent, "items": items, **({"blend": blend} if blend else {}), **extra}
 
 
 def describe(p: dict, job=None) -> str:
@@ -1576,7 +1613,7 @@ def expand_callbacks(plan: dict) -> None:
 
 def save_plan(job, p: dict, path: Path, fallback: bool = False) -> None:
     """Proveri oblik plana i sačuvaj ga; vremenske probleme (prekratko, izbačena reč) prikazuje `describe`.
-    fallback (Petar 28.11.: montaža se nikad ne zaustavlja): momenti koje provera odbija postaju govornik sam (Dynamic
+    fallback (CCC 28.11.: montaža se nikad ne zaustavlja): momenti koje provera odbija postaju govornik sam (Dynamic
     `talk`) ili ih nosi prethodni moment (Split), pa se plan uvek sačuva."""
     try:
         plan = json.loads(Path(path).read_text())
@@ -1618,4 +1655,4 @@ def save_plan(job, p: dict, path: Path, fallback: bool = False) -> None:
         raise SystemExit("Plan nije sačuvan:\n" + "\n".join(f"  ✗ {x}" for x in errs)
                          + ("" if fallback else "\n  (posle 2 odbijena pokušaja: isti plan sa --fallback; moment koji ne prolazi "
                                                  "postaje govornik sam i montaža ide dalje)"))
-    p["visuals"] = {"items": plan["items"]}
+    p["visuals"] = {"items": plan["items"], **({"idea": plan["idea"]} if isinstance(plan.get("idea"), dict) else {})}

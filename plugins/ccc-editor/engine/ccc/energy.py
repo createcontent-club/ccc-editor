@@ -26,7 +26,7 @@ class Energy:
         self.db = 20 * np.log10(np.sqrt((frames ** 2).mean(axis=1)) + 1e-9)
         # Prag se meri na ORIGINALU; za isečen zvuk prosleđujemo floor originala.
         # Mikrofon sa noise gate-om daje DIGITALNU tišinu (~ −180 dB) između rečenica: ona nije šum sobe i ne sme da
-        # spusti floor (aazar-trial-1: floor −148 dB → sav šum sobe je ispao "glas", ~70 s mrtvog vazduha u rezu).
+        # spusti floor (test: floor −148 dB → sav šum sobe je ispao "glas", ~70 s mrtvog vazduha u rezu).
         if floor is None:
             live = self.db[self.db > DIGITAL_SILENCE]
             ref = live if len(live) >= 0.2 * len(self.db) else self.db

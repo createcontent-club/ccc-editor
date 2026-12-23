@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import unicodedata
 from pathlib import Path
 
@@ -18,6 +19,15 @@ REMOTION = HOME / "remotion"
 PUBLIC_JOBS = REMOTION / "public" / "jobs"
 MODELS = HOME / "tools" / "models"
 FONTS = HOME / "tools" / "fonts"
+
+# DESK: folder u koji CLAUDE piše svoje fajlove (research.json, plan.json, critic.json, scenes/*.tsx). Podaci plugina su u
+# ~/.claude, a Claude Code taj folder smatra zaštićenim: Write/Edit tamo traži "Allow?" i kad ga naš hook odobri (proba
+# pravog klijenta 23.12.: montaža je stala na research.json). Zato Claude piše u ~/.ccc-editor/<ime>/, a engine odatle
+# preuzima (Job.sync) pre svake komande. Razvoj i CI (podaci van ~/.claude): bez posebnog foldera.
+_CFG = os.environ.get("CLAUDE_CONFIG_DIR")
+_PROTECTED = ".claude" in HOME.parts or bool(_CFG and Path(_CFG).expanduser().resolve() in HOME.resolve().parents)
+DESK = Path.home() / ".ccc-editor" if _PROTECTED else None
+OWN = ("research.json", "plan.json", "critic.json")
 
 
 def remotion_cli(*args: str) -> list[str]:
@@ -37,7 +47,7 @@ DEFAULT_CUT = {
     "post": 0.07,           # …i 70 ms posle glasa → između rečenica ~0.12 s
     "lead": 0.01,           # video kreće 10 ms pre prvog sloga (provera: glas ≤ 1 frejm od početka)
     "tail": 0.03,           # i završava 30 ms posle poslednjeg (≤ 1 frejm, bez pauze na kraju)
-    "fade": 0.012,          # mikro-fade zvuka na svakom rezu (s) — 5 ms je ostavljao čujne klikove (test ai-actor-0)
+    "fade": 0.012,          # mikro-fade zvuka na svakom rezu (s) — 5 ms je ostavljao čujne klikove (test test)
 }
 
 SPLIT_LINE = 960  # Split Screen: linija podele (px na 1920) — sadržaj gore, govornik dole
@@ -63,7 +73,51 @@ class Job:
         self.dir = WORK / name
         self.public = PUBLIC_JOBS / name
         self.file = self.dir / "project.json"
+        self.desk = DESK / name if DESK else self.dir  # ovde piše Claude
         self._lock = None
+        self.sync()
+
+    def sync(self) -> None:
+        """Preuzmi ono što je Claude napisao (DESK → projekat). Desk je izvor istine; stariji projekat (scene u work/) ga prvo
+        napuni. Greška ovde nikad ne ruši komandu: ostaje poslednja preuzeta verzija."""
+        if self.desk == self.dir:
+            return
+        def put(src: Path, dst: Path) -> None:
+            data = src.read_bytes()
+            if not dst.exists() or dst.read_bytes() != data:
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                tmp = dst.with_name(f"_{os.getpid()}-{dst.name}.tmp")
+                tmp.write_bytes(data)
+                os.replace(tmp, dst)
+        def scenes(d: Path) -> list[Path]:
+            return [f for f in (d / "scenes").glob("*.tsx") if not f.name.startswith((".", "_"))]
+        try:
+            if not self.desk.exists():
+                (self.desk / "scenes").mkdir(parents=True, exist_ok=True)
+                for f in [self.dir / n for n in OWN if (self.dir / n).exists()] + scenes(self.dir):
+                    put(f, self.desk / f.relative_to(self.dir))
+                return
+            for n in OWN:
+                if (self.desk / n).exists():
+                    put(self.desk / n, self.dir / n)
+            mine = scenes(self.desk)
+            for f in mine:
+                put(f, self.dir / "scenes" / f.name)
+            for f in scenes(self.dir) if mine else []:  # obrisana ili preimenovana scena ne ostaje u projektu
+                if not (self.desk / "scenes" / f.name).exists():
+                    f.unlink(missing_ok=True)
+        except OSError as e:
+            print(f"! radni folder {self.desk}: {e}", flush=True)
+
+    def wipe_desk(self) -> None:
+        if self.desk != self.dir:
+            shutil.rmtree(self.desk, ignore_errors=True)
+            (self.desk / "scenes").mkdir(parents=True, exist_ok=True)
+
+    def own(self, path: str) -> Path:
+        """Putanja fajla koji je Claude napisao: kako je data, ili samo ime (`plan.json`) iz radnog foldera."""
+        f = Path(path).expanduser()
+        return f if f.exists() or not (self.desk / f.name).exists() else self.desk / f.name
 
     def lock(self, wait_s: float = 1800.0) -> None:
         """Ekskluzivna brava projekta do kraja procesa (OS je otpušta i kad proces pukne).

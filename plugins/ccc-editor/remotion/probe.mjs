@@ -12,7 +12,8 @@ import {fileURLToPath} from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const [propsPath, outPath, ...frames] = process.argv.slice(2);
-const inputProps = {...JSON.parse(fs.readFileSync(propsPath, 'utf8')), probe: true};
+const inputProps = {...JSON.parse(fs.readFileSync(propsPath, 'utf8')), probe: true, probeClips: Boolean(process.env.CCC_PROBE_IMAGES),
+  probeSpeaker: Boolean(process.env.CCC_PROBE_SPEAKER)};
 const win = process.platform === 'win32';
 
 // public/ se NE kopira (sadrži snimke svih projekata, ~10 GB): privremeni folder sa linkovima na njegove delove
@@ -46,22 +47,39 @@ for (const e of fs.readdirSync(path.join(here, 'public'))) {
 }
 
 try {
-  serveUrl = await bundle({entryPoint: path.join(here, 'src', 'index.ts'), publicDir: pub, onSymlinkDetected: () => {}});
+  serveUrl = await bundle({entryPoint: path.join(here, 'src', 'index.ts'), publicDir: pub, onSymlinkDetected: () => {},
+    webpackOverride: (c) => ({...c, resolve: {...c.resolve, alias: {...c.resolve?.alias,
+      'ccc-kit': path.join(here, 'src', 'custom', 'all.tsx'),
+      'ccc-job-scenes': process.env.CCC_SCENES || path.join(here, 'src', 'custom', 'none.tsx')}}})});
   const composition = await selectComposition({serveUrl, id: 'CccEdit', inputProps});
   browser = await openBrowser('chrome');
-  const out = [];
-  for (const f of frames.map(Number)) {
+  // CCC_PROBE_IMAGES=<folder>: isti kadrovi i kao slike (ccc scenes --check), u većoj razmeri
+  const keep = process.env.CCC_PROBE_IMAGES || null;
+  if (keep) fs.mkdirSync(keep, {recursive: true});
+  const out = new Array(frames.length);
+  const one = async (i) => {
+    const f = Number(frames[i]);
     let got = null;
-    await renderStill({
-      serveUrl, composition, inputProps, frame: Math.min(f, composition.durationInFrames - 1), scale: 0.25,
-      output: path.join(tmp, `f${f}.png`), timeoutInMilliseconds: 90000, puppeteerInstance: browser,
-      onBrowserLog: (log) => {
-        if (log.text.startsWith('CCC_GEOM ')) got = JSON.parse(log.text.slice(9));
-      },
-    });
-    out.push(got ?? {frame: f, error: 'proba nije poslala mere'});
-    process.stdout.write(`.`);
-  }
+    try {
+      await renderStill({
+        serveUrl, composition, inputProps, frame: Math.min(f, composition.durationInFrames - 1), scale: keep ? Number(process.env.CCC_PROBE_SCALE || 0.4) : 0.25,
+        ...(keep ? {imageFormat: 'jpeg', jpegQuality: 88} : {}),
+        output: path.join(keep || tmp, `f${f}.${keep ? 'jpg' : 'png'}`), timeoutInMilliseconds: 90000, puppeteerInstance: browser,
+        onBrowserLog: (log) => {
+          if (log.text.startsWith('CCC_GEOM ')) got = JSON.parse(log.text.slice(9));
+        },
+      });
+      out[i] = got ?? {frame: f, error: 'proba nije poslala mere'};
+    } catch (err) {
+      // jedan kadar koji pukne (greška u sceni pisanoj za video) ne ruši merenje ostalih
+      out[i] = {frame: f, error: String(err?.message ?? err).slice(0, 600)};
+    }
+    process.stdout.write('.');
+  };
+  let next = 0;
+  await Promise.all(Array.from({length: Math.min(4, frames.length)}, async () => {
+    while (next < frames.length) await one(next++);
+  }));
   fs.writeFileSync(outPath, JSON.stringify({fps: composition.fps, frames: out}));
   console.log(`\nCCC_PROBE_DONE ${out.length}`);
 } finally {

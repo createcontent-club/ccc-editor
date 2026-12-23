@@ -1,8 +1,10 @@
+import {CustomPair} from './custom';
 import React from 'react';
 import {AbsoluteFill, Audio, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {Vid} from './components/Vid';
 import type {CameraCue, EditProps, Segment} from './types';
 import {Captions} from './components/Captions';
+import {isCardCaption, isCardHook, joinOf} from './components/TextCard';
 import {Hook} from './components/Hook';
 import {DynamicBody, SplitTop} from './Dynamic';
 import type {DynSpec} from './Dynamic';
@@ -58,14 +60,23 @@ export const Footage: React.FC<{video: string; segments: Segment[]; muted: boole
 const SplitTopNow: React.FC<{spec: any; line: number}> = ({spec, line}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
-  return <SplitTop spec={spec} line={line} t={frame / fps} shade="env" />;
+  const t = frame / fps, items = (spec?.items ?? []) as any[];
+  // scena pisana za ovaj video (src/custom) crta celu gornju polovinu; na samom rezu važi najbliža, do dva kadra
+  const at = (m: number) => items.find((x) => t >= x.start - m / fps && t < x.end - 0.5 / fps + (m > 0.5 ? m / fps : 0));
+  const cur = at(0.5) ?? at(2);
+  if (cur?.kind === 'custom') {
+    return <div style={{position: 'absolute', left: 0, top: 0, width: 1080, height: line, overflow: 'hidden'}}><CustomPair it={cur} items={items} blend={spec.blend} t={t} W={1080} H={line} acc={spec.accent} /></div>;
+  }
+  return <SplitTop spec={items.some((x) => x.kind === 'custom') ? {...spec, items: items.filter((x) => x.kind !== 'custom')} : spec} line={line} t={t} shade="env" />;
 };
 
 /** Slojevi (dole → gore): snimak (sa zumom) → hook → titlovi; tekst se ne zumira. */
 export const CccEdit: React.FC<EditProps> = ({video, audio, segments, captions, hook, captionY, captionStyle, captionAccent, camera, font, layout, captionsFrom, top, fps, probe, lang}) => {
   setLang(lang); // pre dece: šabloni čitaju jezik dok se crtaju (i18n.ts)
   const spec = font ?? DEFAULT_FONT;
-  const fontsReady = useCccFonts(spec);
+  const fontsReady = useCccFonts(spec, isCardHook(hook?.style) || isCardCaption(captionStyle));
+  const join = joinOf(hook, captions, captionY, captionStyle, captionsFrom ?? 0); // hook prelazi u prvi titl
+  const hookEl = hook ? <Tag k="hook"><Hook hook={hook} fontsReady={fontsReady} srcFps={fps} join={join} captionStyle={captionStyle} /></Tag> : null;
   return (
     <FontCtx.Provider value={spec}>
     <AbsoluteFill style={{background: '#000'}} data-ccc-root="">
@@ -73,7 +84,7 @@ export const CccEdit: React.FC<EditProps> = ({video, audio, segments, captions, 
         // Dynamic Edit: tri scene, hard cut; zum samo u sceni 1 (Dynamic.tsx)
         <DynamicBody spec={top as DynSpec} cropY={layout.cropY ?? 0}
           caps={fontsReady ? {captions: captions.filter((c) => c.y != null && c.y < 0), y: captionY, style: captionStyle ?? 'clean', accent: captionAccent,
-            from: captionsFrom ?? 0, srcFps: fps} : undefined}
+            from: captionsFrom ?? 0, srcFps: fps, hook} : undefined}
           footage={(zoom, split) => <Footage video={split && layout.splitVideo ? layout.splitVideo : video} segments={segments} muted={Boolean(audio)}
             camera={zoom ? camera : undefined} srcFps={fps} />} />
       ) : layout?.type === 'split' ? (
@@ -93,9 +104,11 @@ export const CccEdit: React.FC<EditProps> = ({video, audio, segments, captions, 
       )}
       {/* Zvuk je već isečen u engine-u, sa mikro-fade-om na rezovima (bez klikova). */}
       {audio ? <Audio src={staticFile(audio)} /> : null}
-      {hook ? <Tag k="hook"><Hook hook={hook} fontsReady={fontsReady} srcFps={fps} /></Tag> : null}
+      {hook && !join ? hookEl : null}
       {/* Hook i titlovi su na ekranu istovremeno; engine postavlja hook ispod titla ili iznad glave. */}
-      {fontsReady ? <Tag k="caption"><Captions captions={captions} y={captionY} style={captionStyle ?? 'clean'} accent={captionAccent} from={captionsFrom ?? 0} srcFps={fps} /></Tag> : null}
+      {fontsReady ? <Tag k="caption"><Captions captions={captions} y={captionY} style={captionStyle ?? 'clean'} accent={captionAccent} from={captionsFrom ?? 0} srcFps={fps} hook={hook} /></Tag> : null}
+      {/* kartica koja prelazi u titl: njen tekst nestaje IZNAD podloge titla */}
+      {hook && join ? hookEl : null}
       {/* geometrijska proba (engine/ccc/geometry.py): samo u probnom renderu */}
       {probe && fontsReady ? <GeomProbe /> : null}
     </AbsoluteFill>

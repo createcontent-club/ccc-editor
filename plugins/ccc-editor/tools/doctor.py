@@ -59,10 +59,10 @@ def _():
 def _():
     have = sorted(p.name for p in FONTS.glob("*.[ot]tf"))
     from ccc.fonts import files as font_files  # svi setovi fontova koje klijent može da izabere
-    for req in sorted({"InstrumentSerif-Regular.ttf", "Montserrat-Variable.ttf", *font_files()}):
+    for req in sorted({"InstrumentSerif-Regular.ttf", "InstrumentSerif-Italic.ttf", "InterUI-Variable.ttf", "Montserrat-Variable.ttf", *font_files()}):
         if req not in have:
             raise RuntimeError(f"nema {req} — pokreni: bash setup.sh")
-    return f"{len(have)} fontova (setovi: CCC, Poppins, Plus Jakarta Sans, Bricolage — svi OFL)"
+    return f"{len(have)} fontova (setovi: CCC, Poppins, Plus Jakarta Sans, Bricolage, Geist, Instrument Sans; svi OFL)"
 
 
 @check("Titl render (Pillow, CCC stil)")

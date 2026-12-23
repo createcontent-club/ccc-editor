@@ -155,6 +155,26 @@ def icon_hero(it: dict) -> bool:
     return k == "filter"
 
 
+_NUM = (r"(?:\d[\d.,]*\s*[km]?|zero|one|two|three|four|five|six|seven|eight|nine|ten|\w*(?:hundred|thousand|million)|"
+        r"\w*(?:cento|mila|mille|milion[ei])|uno|due|tre|quattro|cinque|sei|sette|otto|nove|dieci)")
+_FROM_TO = re.compile(rf"\b(?:from|da)\s+(?:\w+\s+)?{_NUM}\b.{{0,40}}?\b(?:to|a|ad)\s+(?:\w+\s+)?{_NUM}\b", re.I)
+
+
+def counter_from(p: dict, items: list[dict]) -> list[str]:
+    """Izgovoreno "from 2K to 50K" / "da duemila a cinquantamila", a brojač kreće od nule (it-synth 0:22, 22.12.2026)."""
+    out = []
+    for it in items:
+        fo = (it.get("data") or {}).get("followers")
+        if it["kind"] != "igheader" or not isinstance(fo, dict) or fo.get("from"):
+            continue
+        said = " ".join(c.get("text", "") for c in p.get("captions") or []
+                        if c["start"] < it["end"] + 1.5 and c["end"] > it["start"] - 0.5)
+        if _FROM_TO.search(said):
+            out.append(f"moment 'igheader' od {it['start']:.2f}s: govori se od jednog broja do drugog, a brojač kreće od 0; "
+                       'dodaj početak: `followers: {"from": "2K", "value": "50K", "at": …}`')
+    return out
+
+
 def story_warnings(job, p: dict, items: list[dict], first: dict | None = None) -> list[str]:
     """`first` = moment otvaranja kad nije items[0] (Dynamic: video počinje govornikom, `talk`, a items su samo vizuali)."""
     from .visuals import _out_time
@@ -169,6 +189,7 @@ def story_warnings(job, p: dict, items: list[dict], first: dict | None = None) -
         t = _out_time(p, w["start"])
         if t is not None:
             t_of[w["id"]] = t
+    out += counter_from(p, items)
     r = research(job)
     try:  # screenshot-ovi po zapisu porekla (`ccc shot` ih sada zove "web-<sajt>-…", ne samo "web-shot-…")
         from .web import sources as _s0
@@ -221,7 +242,7 @@ def story_warnings(job, p: dict, items: list[dict], first: dict | None = None) -
         out.append(f"glavna tema '{subj['name']}' nema pravi materijal — nađi snimak/fotografiju; ako postoji samo na "
                    "Instagramu/TikToku i ne može da se preuzme, zamoli klijenta da ga ubaci (status: \"asked client\")")
 
-    # 1b) hook (principles.md 30–34, recenzija aazar-trial-1 v1): otvaranje = KO/ŠTA je tema, prepoznatljivo od prvog
+    # 1b) hook (principles.md 30–34, recenzija test v1): otvaranje = KO/ŠTA je tema, prepoznatljivo od prvog
     # frejma; poređenje ("X vs Y", dve strane sa slikama) = obe strane u kadru istovremeno (faceoff).
     HOOK_S = 12.0
     open_given = first is not None
@@ -425,13 +446,13 @@ def story_warnings(job, p: dict, items: list[dict], first: dict | None = None) -
     for i, it in enumerate(items[:-1]):
         ln = it["end"] - it["start"]
         d = it.get("data") or {}
-        # hook (prvih 12 s) je namerno brz, a preokret (`fx`) je udarac, ne prelaz (ai-actor-0-r2: "she doesn't exist")
+        # hook (prvih 12 s) je namerno brz, a preokret (`fx`) je udarac, ne prelaz (test-r2: "she doesn't exist")
         if ln < 2.0 and it["kind"] != "comment" and not (it["kind"] in ("app", "payments", "igheader", "reels", "follow", "balance", "profiles", "outliers", "calendar") and d.get("cont")) \
                 and it["start"] >= HOOK_S and not d.get("fx"):
             out.append(f"moment {i + 1} ({it['kind']}, {it['start']:.1f}s) traje {ln:.1f}s — kratka prelazna rečenica nema "
                        "svoj vizual: spoji je sa prethodnim momentom ili je nastavi (`cont`) (principles.md 50)")
 
-    # 3b2) PLAN §27, V1 (Petar 22.11.: "videi liče jedni na druge"): konkretizuj pre šablona (principles.md 64).
+    # 3b2) PLAN §27, V1 (CCC 22.11.: "videi liče jedni na druge"): konkretizuj pre šablona (principles.md 64).
     #  (f) ikonica sme da bude detalj, ne glavni vizual scene: najviše ICON_HERO_MAX takvih momenata po videu
     #      (kartica uz lice u Dynamic sceni 1 se ne broji: tamo je govornik glavni vizual);
     #  (g) i savetodavni video ("tips", framework) ima bar 60% pravog materijala ili pravog UI-ja.
@@ -471,7 +492,7 @@ def story_warnings(job, p: dict, items: list[dict], first: dict | None = None) -
                        f"{SPLIT_TEMPLATE_MAX}) — reference (R19, R20) gore drže pravi ekran alata ili pravi materijal, a jedan "
                        "sistem vizual (kalendar, dashboard, profil, framework) se vraća sa novim stanjem (principles.md 86)")
 
-    # 3c) recenzija ai-actor-0 v1 → pravila za svaki video (skills/ccc-edit/principles.md 15–21)
+    # 3c) recenzija test v1 → pravila za svaki video (skills/ccc-edit/principles.md 15–21)
     # (e) video o konkretnoj osobi/proizvodu/događaju: gornja polovina je PRVENSTVENO pravi materijal
     concrete = bool(subj.get("name")) or any(e.get("type") in ("person", "character", "product", "event") for e in ents)
     if concrete and len(items) >= 6:
@@ -526,6 +547,10 @@ def story_warnings(job, p: dict, items: list[dict], first: dict | None = None) -
                            "CTA ulazi tačno na reč; ponuda pre nje dobija svoj dinamičan vizual")
             break
 
+    # Scene pisane za video: saveti iznad važe za šablone (koji šablon, koliko materijala, isti redosled vrsta)
+    if sum(1 for it in items if it.get("kind") == "custom") * 2 > len(items):
+        out = []
+
     # 4) svaki moment ima razlog
     no_why = [str(i + 1) for i, it in enumerate(items) if not str(it.get("why") or "").strip()]
     if no_why:
@@ -537,7 +562,7 @@ def story_warnings(job, p: dict, items: list[dict], first: dict | None = None) -
         if h.get("name") == job.name or len(sig) < 6:
             continue
         ratio = difflib.SequenceMatcher(None, sig, h.get("seq") or []).ratio()
-        if ratio >= SIMILAR or sig[:4] == (h.get("seq") or [])[:4]:
+        if set(sig) != {"custom"} and (ratio >= SIMILAR or sig[:4] == (h.get("seq") or [])[:4]):
             out.append(f"struktura liči na raniji video '{h['name']}' ({ratio:.0%} isti redosled vizuala"
                        + (", isti početak" if sig[:4] == (h.get('seq') or [])[:4] else "")
                        + ") — svaki video ima svoju priču: promeni raspored i oblike")

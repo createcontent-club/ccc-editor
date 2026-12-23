@@ -13,10 +13,10 @@ export type CaptionWord = {text: string; start: number};
 export type CaptionChunk = {text: string; start: number; end: number; wt?: CaptionWord[]; key?: number; emphasis?: string[]; y?: number; scene?: number};
 /** clean = Stil 1 (blur-in) · karaoke = Stil 2 (pop + aktivna reč u boji) · box = Stil 3 (crn boks, reči se pune)
  *  · minimal = Stil 4 (glavna reč Inter Bold, ostalo Inter Light). */
-export type CaptionStyle = 'clean' | 'karaoke' | 'box' | 'minimal';
+export type CaptionStyle = 'clean' | 'karaoke' | 'box' | 'minimal' | 'paper' | 'glass' | 'card';
 
 /** box = Stil 1 (TikTok boks) · serif = Stil 2 (Editorial Serif) · color = Stil 3 (Color Block) · stack = Stil 4 (Stacked). */
-export type HookStyle = 'box' | 'serif' | 'color' | 'stack';
+export type HookStyle = 'box' | 'serif' | 'color' | 'stack' | 'paper' | 'noir' | 'glass' | 'card';
 
 export type HookSpec = {
   style?: HookStyle;
@@ -27,12 +27,21 @@ export type HookSpec = {
   sizes?: number[];
   heights?: number[];
   overlap?: number;
+  /** Hook na kartici (TextCard.tsx): prva i poslednja reč glavne fraze, kad koja reč dobija punu boju, boje fraze. */
+  key?: [number, number] | null;
+  wt?: number[];
+  padY?: number;
+  marker?: string;
+  markerAlpha?: number;
+  keyInk?: string;
   /** Tekst koji je uneo klijent, već prelomljen u redove (engine). */
   lines: string[];
   /** Razmak redova (px) — engine ga računa po stilu. */
   pitch?: number;
   /** y vrha prvog boksa (px na 1080×1920) — ispod brade. */
   y: number;
+  /** Hook ode na rezu scene, bez izlazne animacije (engine: render.hook_cut). */
+  cut?: boolean;
   /** Smanjen hook (iznad glave bez mesta u punoj veličini): 0.85; podrazumevano 1. */
   scale?: number;
   start: number;

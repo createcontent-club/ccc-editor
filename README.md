@@ -11,7 +11,7 @@
 Three formats so far:
 
 - **Basic Edit**: your talking-head video, edited the CCC way.
-- **Split Screen**: you in the bottom half, and above you what you're talking about. Animated visuals that explain your points, real logos, headlines, screenshots and posts, or your own screenshots and screen recordings.
+- **Split Screen**: you in the bottom half, and above you what you're talking about. Visuals designed for your video, real logos, headlines, screenshots and posts, or your own screenshots and screen recordings.
 - **Dynamic Edit**: your video keeps moving. You on camera with real proof under your captions, split scenes and short full-screen visuals, with subtle sound effects on the changes.
 
 You pick a format and style on a simple page, and the rest happens automatically.
@@ -80,24 +80,24 @@ Then **close and reopen Claude Code** (desktop app or terminal) so it picks up t
 
    Don't see `/ccc-edit` when you type `/`? Close Claude Code completely, open it again and start a new chat.
 3. **First time only:** Claude sets up the editor on your computer. This takes about **5–10 minutes** and you don't need to do anything. If your computer asks for permission to let a command run, allow it.
-4. The **CCC Editing Style Menu** opens in your browser:
-   - pick a **format**: **Basic Edit**, **Split Screen** or **Dynamic Edit** (formats marked *Coming soon* arrive with updates)
-   - on the format's page, choose your details. For Basic Edit:
-     - choose **Yes** or **No** for a text hook. With Yes, type your hook text
-     - choose a **hook style** and where it sits (**below the captions** or **above your head**)
-     - choose a **caption style**
-     - choose a **font** for your captions and hook (CCC Signature, Poppins, Plus Jakarta Sans or Bricolage Grotesque)
-     - pick your **brand color** (if your styles use one): from the palette or type your hex code, e.g. `#FF5A1F`
-     - choose the **pacing**: **Fast-paced** (tight, classic reel) or **Chill** (a touch more breathing room)
-     - choose **Zoom** or **Static** camera
-   - **Split Screen** has the same hook, caption, font, color and pacing options (the hook sits on the split line and the camera is always static), plus:
-     - **Top half style**: **Dark** or **Light**
-     - **Your files** *(optional)*: drag in screenshots, screen recordings or clips you want on screen, and write when they should show (e.g. "when I talk about the audit"). Everything else gets animated visuals.
-     - **Real visuals**: **Find real visuals online** (real logos, headlines, screenshots, posts and photos of what you mention) or **Animated visuals only**
-     - **Links you mention** *(optional)*: paste links to articles, products or posts you talk about, one per line; they're used first
-   - **Dynamic Edit** has the same options as Split Screen (the hook is placed by the opening scene, the camera zoom works on your full-screen scenes), plus **Sound effects**: **On** or **Off**
+4. The **CCC Editing Style Menu** opens in your browser. Pick a **format** (formats marked *Coming soon* arrive with updates), then go through a few short steps. A phone next to your choices shows how they look, and everything already starts on our recommendation:
+   - **Look**: your **brand color** and **font**. For Split Screen and Dynamic Edit, first the **visual style**:
+     - **Editorial**: like a printed magazine, with paper, serif headlines and cut-out photos
+     - **Interface**: like a product film, with real app screens, messages and taps
+     - **Classic**: simple and calm, only real photos, clips and pages of what you talk about
+     - plus **Light** or **Dark**, and **Punchy** or **Calm** motion
+   - **Hook**: type your text hook (or tap an idea from your own video), pick its style and the words to highlight. Or choose captions only.
+   - **Captions**: pick a caption style. The one that matches your hook is already selected.
+   - **Material** (Split Screen and Dynamic Edit, all optional):
+     - **Your files**: screenshots, screen recordings or clips, with a note when each should show (e.g. "when I talk about the audit")
+     - **Real visuals**: find real logos, headlines, screenshots, posts and photos online, or animated visuals only
+     - **Links you mention**: articles, products or posts you talk about, one per line. They're used first
+   - **Finish**: **pacing**, **camera** and **sound effects** where the format has them, and a summary of everything you picked
    - click **Start editing**
-5. A few minutes later your finished video is saved **next to your original**, named `<your file>-CCC-edit.mp4`. Claude tells you what was cut and how long the video is now.
+
+   Next time, the menu remembers your look, so you only write a new hook.
+5. Claude edits your video and tells you in the chat how it's going. **Basic Edit** takes about 10 to 20 minutes. **Split Screen** and **Dynamic Edit** take about 30 to 65 minutes, because the visuals are designed from scratch for your video. Keep your computer on and awake.
+6. The finished video is saved **next to your original**, named `<your file>-CCC-edit.mp4`, and its folder opens by itself.
 
 > **Stacked hook tip:** use `|` to split it into a main line and a smaller second line, e.g.
 > `how to go viral | start growing, stop guessing`
@@ -114,7 +114,7 @@ Just say it in plain words in the same chat, for example:
 - "no zoom please"
 - "use the Poppins font"
 - "the word at 0:15 should be **Notion**, not *notion*"
-- Split Screen: "show my screenshot when I talk about the audit" (drop the file in the chat), "make the top light", "no internet stuff, only animations", "use a different photo of him", "use my logo instead", "here's the link to the article I mention: …"
+- Split Screen and Dynamic Edit: "make the visuals Classic", "show my screenshot when I talk about the audit" (drop the file in the chat), "make the visuals dark", "no internet stuff, only animations", "use a different photo of him", "use my logo instead", "here's the link to the article I mention: …"
 
 Claude updates the video and saves it again in the same place.
 
@@ -138,15 +138,15 @@ After an update, the first edit may take a minute longer while the editor refres
 - Don't worry about mistakes. Just repeat the sentence. The editor keeps your **last complete take**.
 - Leave a second of silence before you start and after you finish.
 
-## Real visuals from the internet (Split Screen)
+## Real visuals from the internet (Split Screen and Dynamic Edit)
 
-When you talk about something real (a company, an app, a website, a news story, a post, a public person), the editor looks it up and uses the real logo, headline, screenshot, post, photo or a short clip instead of a generic animation. Sources are never shown on screen; your report at the end lists every real visual with its source, so you can check it before posting. Don't want any of this? Choose **Animated visuals only** on the Split Screen page (or just tell Claude "only animations").
+When you talk about something real (a company, an app, a website, a news story, a post, a public person), the editor looks it up and uses the real logo, headline, screenshot, post, photo or a short clip instead of a generic animation. Sources are never shown on screen; a small text file next to your finished video lists every real visual with its source, so you can check and credit them before posting. Don't want any of this? Choose **Animated only** in the Material step (or just tell Claude "only animations").
 
 You are responsible for what you publish: make sure you're comfortable using third-party logos, headlines, screenshots, photos and clips in your content.
 
 ## Privacy
 
-Your video files never leave your computer. All editing and rendering happens locally. To decide what to cut, Claude reads the **text transcript** of what you said, as part of your normal Claude Code conversation. Files you add on the Split Screen page stay on your computer too. With **Find real visuals online** on, Claude searches the web for the things you mention and downloads their logos, pages and clips.
+Your video files never leave your computer. All editing and rendering happens locally. To decide what to cut, Claude reads the **text transcript** of what you said, as part of your normal Claude Code conversation. Files you add in the menu stay on your computer too. With **Find real visuals** on, Claude searches the web for the things you mention and downloads their logos, pages and clips.
 
 ## Removing the editor
 

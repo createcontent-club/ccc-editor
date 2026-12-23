@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SessionStart (async): the editor sets itself up as soon as Claude opens, without asking and without waiting for the
-# first video (Petar 16.11.). Runs only when something is missing or the plugin was updated; otherwise exits at once.
+# first video (CCC 16.11.). Runs only when something is missing or the plugin was updated; otherwise exits at once.
 # setup/bootstrap.sh holds a lock, so a setup started by the skill (Step 0) waits for this one instead of clashing.
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DATA="${1:-}"; case "$DATA" in "" | *'${'*) DATA="${CLAUDE_PLUGIN_DATA:-}" ;; esac

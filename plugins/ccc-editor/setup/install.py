@@ -39,6 +39,15 @@ FONTS = {  # all OFL / freely redistributable (Google Fonts, rsms/inter): name â
                                     "498efd461f6ddfcb7a111bf9a565709d2085d48201d501ead960d93e84ffbb88"),
     "Montserrat-Variable.ttf": (f"{GF}/montserrat/Montserrat%5Bwght%5D.ttf",  # Style Menu
                                 "0f7b311b2f3279e4eef9b2f968bcdbab6e28f4daeb1f049f4f278a902bcd82f7"),
+    "InterUI-Variable.ttf": (f"{GF}/inter/Inter%5Bopsz%2Cwght%5D.ttf",  # Interface style (custom/kit-ui.tsx): all weights
+                             "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031"),
+    # Card styles for hook + captions (Paper, Glass Serif, Glass, Card), also font choices
+    "InstrumentSerif-Italic.ttf": (f"{GF}/instrumentserif/InstrumentSerif-Italic.ttf",
+                                   "08939b8bdf534afec24ae0ef5e03f948940cd9a8fe08e7fecbad040e62327385"),
+    "InstrumentSans-Variable.ttf": (f"{GF}/instrumentsans/InstrumentSans%5Bwdth%2Cwght%5D.ttf",
+                                    "b24f1812584816958afcf22e22d08e44318c5e51651e25d2438efdde389b33b1"),
+    "Geist-Variable.ttf": (f"{GF}/geist/Geist%5Bwght%5D.ttf",
+                           "73894e0448cae90a92b6c2f8732b7bb9acb7b94c418bff559dad4a18e1de9659"),
     # Font choices for captions + hook (engine/ccc/fonts.py)
     "Poppins-Light.ttf": (f"{GF}/poppins/Poppins-Light.ttf", "650ba57fa99d12ec40c31ccfb680be656be4497fbe14164617d67e32ffe9cd46"),
     "Poppins-SemiBold.ttf": (f"{GF}/poppins/Poppins-SemiBold.ttf", "d3bf1bdaf0550e83da9ac0b1d1d9fe6db086835a83aa28578e609a394b9a0286"),
@@ -249,6 +258,8 @@ def install_remotion(home: Path, node: Path) -> None:
     if (rem / "src").exists():
         shutil.rmtree(rem / "src")
     shutil.copytree(src / "src", rem / "src")
+    if (src / "public" / "kit").exists():  # profile photos for the Interface style (kit-ui.tsx Face)
+        shutil.copytree(src / "public" / "kit", rem / "public" / "kit", dirs_exist_ok=True)
     _, npm_cli = node_paths(home)
     env = {**os.environ, "PATH": str(node.parent) + os.pathsep + os.environ.get("PATH", "")}
     lock = rem / "package-lock.json"
@@ -317,7 +328,7 @@ def install_fonts(home: Path) -> None:
     for f in fonts.glob("*.ttf"):  # render copy follows the verified font (updated font â†’ updated copy)
         if not (pub / f.name).exists() or (pub / f.name).stat().st_size != f.stat().st_size:
             shutil.copy2(f, pub / f.name)
-    ok("fonts (Inter, TikTok Sans, Instrument Serif, Montserrat, Poppins, Plus Jakarta Sans, Bricolage Grotesque)")
+    ok("fonts (Inter, TikTok Sans, Instrument Serif, Montserrat, Poppins, Plus Jakarta Sans, Bricolage Grotesque, Geist, Instrument Sans)")
 
 
 def whisper_ok(target: Path) -> bool:

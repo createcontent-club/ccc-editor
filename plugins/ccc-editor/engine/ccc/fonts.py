@@ -51,6 +51,18 @@ SETS: dict[str, dict] = {
         "hook": None,
         "tracking": {"caption": -0.03, "hook": -0.015, "stack": -0.03},
     },
+    "geist": {
+        "name": "Geist", "desc": "Clean & technical",
+        "caption": {"variable": "Geist-Variable.ttf", "range": "100 900"},
+        "hook": None,
+        "tracking": {"caption": -0.04, "hook": -0.04, "stack": -0.04},
+    },
+    "instrument": {
+        "name": "Instrument Sans", "desc": "Calm & editorial",
+        "caption": {"variable": "InstrumentSans-Variable.ttf", "range": "400 700", "stretch": "75% 100%"},
+        "hook": None,
+        "tracking": {"caption": -0.03, "hook": -0.03, "stack": -0.03},
+    },
 }
 IDS = list(SETS)
 DEFAULT = "ccc"
@@ -72,11 +84,20 @@ def load(font_id: str, role: str, weight: int, px: int) -> ImageFont.FreeTypeFon
     """PIL font za merenje: role 'caption' (titl i Stacked) ili 'hook' (TikTok Box / Color Block)."""
     s = get(font_id)
     src = (s["hook"] or s["caption"]) if role == "hook" else s["caption"]
-    f = ImageFont.truetype(str(FONT_DIR / _file_for(src, weight)), px)
-    if "variable" in src:
+    return _open(_file_for(src, weight), "variable" in src, weight, px, s.get("hook_axes", {}) if role == "hook" else {})
+
+
+@lru_cache(maxsize=64)
+def load_file(file: str, weight: int, px: int) -> ImageFont.FreeTypeFont:
+    """Font stila koji nosi svoj font (kartice Paper, Glass Serif, Glass, Card): direktno iz fajla."""
+    return _open(file, "Variable" in file, weight, px, {})
+
+
+def _open(file: str, variable: bool, weight: int, px: int, fixed: dict) -> ImageFont.FreeTypeFont:
+    f = ImageFont.truetype(str(FONT_DIR / file), px)
+    if variable:
         # Iste ose kao u Chrome-u: wght = font-weight, opsz = veličina u px (font-optical-sizing: auto),
         # ostale na podrazumevanim; CCC hook ima svoje (TikTok Sans wdth 95, opsz 36).
-        fixed = s.get("hook_axes", {}) if role == "hook" else {}
         vals = []
         for ax in f.get_variation_axes():
             name = ax["name"].decode() if isinstance(ax["name"], bytes) else ax["name"]

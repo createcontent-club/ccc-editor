@@ -40,7 +40,7 @@ def _retakes(words: list[dict], utterances: list[dict], ahead: int = 2, pairs: d
         a = content(a)
         if not a:
             continue
-        # prekinut pokušaj: "…" pre završnog ćaskanja ("…if you want to see this... Okay.") — revizija humanoid-dyn
+        # prekinut pokušaj: "…" pre završnog ćaskanja ("…if you want to see this... Okay.") — revizija test
         tail = "|".join(sorted(map(re.escape, L().chatter_tail)))
         text = re.sub(rf"(\s+({tail})[.!?,]*)+$", "", utterances[i]["text"].rstrip(), flags=re.I)
         cut_off = text.endswith(("...", "…", "-", "—"))
@@ -74,7 +74,7 @@ def _retakes(words: list[dict], utterances: list[dict], ahead: int = 2, pairs: d
             # isto kao slova (Whisper ume da spoji ili razdvoji reči: "lead gen" / "LeadGen", test-24-10)
             chars = (difflib.SequenceMatcher(None, " ".join(a), " ".join(b)[: len(" ".join(a)) + 12]).ratio()
                      if len(a) >= 6 and a[0] == b[0] else 0.0)
-            # 5+ istih reči na početku = isti početak rečenice ponovo (preformulisan pokušaj, aazar-trial-1 "First
+            # 5+ istih reči na početku = isti početak rečenice ponovo (preformulisan pokušaj, test "First
             # problem, Kylie statics are just glossy product…" ×3) — retake i kad se nastavak razlikuje.
             # kratak započet pa napušten početak ("But no." → "But one thing is certain…", actor-dyn 24.11.): 1–2 reči,
             # ista prva reč, a sledeća rečenica je duža
@@ -107,7 +107,7 @@ def _sentences(words: list[dict]) -> list[list[int]]:
 
 
 def _sentence_retakes(words: list[dict]) -> set[str]:
-    """Pokušaji po REČENICAMA (revizija ramp-dyn 24.11.: Whisper deo često sadrži dva pokušaja, a ponovljen je blok od
+    """Pokušaji po REČENICAMA (revizija test 24.11.: Whisper deo često sadrži dva pokušaja, a ponovljen je blok od
     2–3 rečenice — "This is what genius marketing looks like. A fintech company…" ×2; "…company drives the creative. So
     the most successful … talent drives the creative." u istom delu; "And it worked! Ramp rebooked it. And it worked! In
     fact…"). Vraća id-jeve reči za izbacivanje:
@@ -122,12 +122,12 @@ def _sentence_retakes(words: list[dict]) -> set[str]:
     rt = _retakes(sw, su, ahead=4, pairs=pairs)
     drop = set(rt)
     # rečenica koja PONAVLJA neki raniji pokušaj je početak novog pokušaja: nikad se ne briše kao "između"
-    # (ramp-dyn: "This is what genius marketing looks like." stoji između "A fintech company…" i njegovog ponavljanja)
+    # (test: "This is what genius marketing looks like." stoji između "A fintech company…" i njegovog ponavljanja)
     starts = {j for j, _ in pairs.values()}
     toks = [[norm(words[k]["text"]) for k in ks] for ks in sents]
     for i, (j, strong) in pairs.items():
         a = [t for t in toks[i] if t and t not in L().fillers]
-        # samo prava rečenica (3+ reči, ne "Thank you." ×2 — aazar-trial-1: obrisalo bi "Kylie? She just dropped…" između)
+        # samo prava rečenica (3+ reči, ne "Thank you." ×2 — test: obrisalo bi "Kylie? She just dropped…" između)
         if strong and j - i <= 6 and len(a) >= 3 and not _chatter(a) and not set(a) <= L().thanks:
             def restarts(x):  # liči na rečenicu iz odbačenog bloka (do 4 pre) = početak novog pokušaja, ostaje
                 bx = [t for t in toks[x] if t and t not in L().fillers]
@@ -330,7 +330,7 @@ def _quiet_edge(voice: Voice, t: float, pad: float, limit: float, plateau: bool 
         if r > QUIET_DB and r > low + RISE_DB:
             break
         # Pre reči (unazad): čujan zvuk ostaje samo dok RASTE ka reči (suglasnik na početku); ravan čujan deo je
-        # udah pred reč (PLAN §29.34, aazar-trial-2 376.06–376.15 pred "Fourth": −73 → −51 dB, ravno 90 ms)
+        # udah pred reč (PLAN §29.34, test 376.06–376.15 pred "Fourth": −73 → −51 dB, ravno 90 ms)
         if plateau and sign < 0 and r > QUIET_DB and r >= prev - 0.5:
             # …ali samo kad je to čujan deo od bar 40 ms (udah); kratak prasak (1–3 frejma) je zatvoreni suglasnik
             # na početku reči ('t' u "talked", actor-dyn 2.20 s) i ostaje
@@ -378,7 +378,7 @@ def compute(words: list[dict], utterances: list[dict], removed: dict[str, str], 
             holes.append((s, e, "+".join(dict.fromkeys(removed[w["id"]] for w in uw[k:j + 1]))))
             k = j + 1
 
-    # Glas posle izbačenog dela koji ne pripada NIJEDNOJ zadržanoj reči (Petar 27.11., aazar-trial-2 0:51: "Kylie leads,
+    # Glas posle izbačenog dela koji ne pripada NIJEDNOJ zadržanoj reči (CCC 27.11., test 0:51: "Kylie leads,
     # Kylie leads with": Whisper je dao "Kylie" iz prvog pokušaja i "leads" iz drugog, a prvo "leads" je ostalo u rupi
     # između njih i ušlo u rez → u videu "Kylie leads Kylie leads"). Od kraja izbačenog dela do početka sledeće
     # zadržane reči: ako tu ima čujnog glasa (≥ 30 ms), sve do neprekidnog glasa te reči ide napolje (početak reči ostaje).
@@ -405,7 +405,7 @@ def compute(words: list[dict], utterances: list[dict], removed: dict[str, str], 
                 print(f'  [rupa posle pokušaja] {he:.2f}–{onset:.2f} ({why}, glas {voiced:.2f} s, pre {nxt["id"]})')
             holes.append((he, round(onset, 3), why))
 
-    # Granice rupe izbačene REČI su Whisper-ove, a on početak reči stavlja kasnije od glasa (aazar-trial-2 402.92–403.06:
+    # Granice rupe izbačene REČI su Whisper-ove, a on početak reči stavlja kasnije od glasa (test 402.92–403.06:
     # "again, | just" govoreno u jednom dahu, a izbačeno "just" je počinjalo tek na 403.06 → 'j' je ostalo u rezu).
     # Rupa se širi do najdublje tačke glasa između nje i susedne zadržane reči (pauza, ili bar najtiši deo spoja).
     def deepest(a: float, b: float) -> float | None:
@@ -440,13 +440,13 @@ def compute(words: list[dict], utterances: list[dict], removed: dict[str, str], 
     word_spans = [(w["start"] - tol, w["end"] + tol) for w in words if w["id"] not in removed]
     inner = [(w["start"], w["end"]) for w in words if w["id"] not in removed]
     # Kratko "ostrvo" glasa (< MIN_PIECE) je obično klik usana — ali UNUTAR zadržane reči je suglasnik ('Ch' u
-    # "China", 'x' u "exist"): ostaje i spaja se sa susedima (test ai-actor-0: 16 isečenih reči na "fast" tempu).
+    # "China", 'x' u "exist"): ostaje i spaja se sa susedima (test test: 16 isečenih reči na "fast" tempu).
     pieces = [(s, e) for s, e in pieces
               if (e - s >= MIN_PIECE or any(ws < e and s < we for ws, we in inner))
               and any(ws < e and we > s for ws, we in word_spans)]
     # Komad BEZ ijedne zadržane reči (dah pred rečju, rep izbačenog ponavljanja posle rupe) ulazi u toleranciju
     # reči, ali je zaseban zvuk: ostaje samo kad se naslanja (≤ tol) na komad koji ima reč — tad je to početak
-    # ili rep reči koji Whisper nije pokrio (aazar-trial-1: tri samostalna komada daha od 0.2–0.4 s u rezu).
+    # ili rep reči koji Whisper nije pokrio (test: tri samostalna komada daha od 0.2–0.4 s u rezu).
     def has_word(s: float, e: float) -> bool:
         return any(ws < e and s < we for ws, we in inner)
     anchored = [(s, e) for s, e in pieces if has_word(s, e)]
@@ -454,8 +454,8 @@ def compute(words: list[dict], utterances: list[dict], removed: dict[str, str], 
     def new_wave(s: float, e: float) -> bool:
         # od kraja reči (pad do tišine može da bude u razmaku pre komada)
         s = max([b for a, b in anchored if 0 <= s - b <= tol], default=s)
-        """Komad POSLE reči: rep reči samo opada; kad posle pada ponovo poraste ≥ 4 dB, to je zaseban zvuk (udah)
-        (sobczak-ccc-10 27.11.: udasi 0.16 i 0.25 s odmah posle "up" i "sales." su ostajali kao "rep reči")."""
+        # Komad POSLE reči: rep reči samo opada; kad posle pada ponovo poraste ≥ 4 dB, to je zaseban zvuk (udah)
+        # (test 27.11.: udasi 0.16 i 0.25 s odmah posle "up" i "sales." su ostajali kao "rep reči").
         r = voice.rel[int(s / HOP):max(int(s / HOP) + 1, int(e / HOP))]
         m = float("inf")
         for v in r:
@@ -473,7 +473,7 @@ def compute(words: list[dict], utterances: list[dict], removed: dict[str, str], 
               and not (any(0 <= s - b <= tol for a, b in anchored) and after_phrase(s) and new_wave(s, e))]
     if not pieces:
         raise SystemExit("Ništa ne ostaje posle sečenja.")
-    # Tih početak reči koji VAD ne vidi (ai-actor-0-r2: "…most | talked-about", 't' na 2.00 s, a VAD kreće od
+    # Tih početak reči koji VAD ne vidi (test-r2: "…most | talked-about", 't' na 2.00 s, a VAD kreće od
     # 2.22 → rez od 1.98 do 2.22 je pojeo početak reči, verify: "ne čuje se"). Zadržana reč čiji početak pada u rupu
     # između komada vuče sledeći komad do sebe (samo početak: Whisper krajeve reči često razvuče u tišinu) — najviše EDGE_REACH, nikad preko izbačenog dela.
     EDGE_REACH = 0.25
@@ -490,7 +490,7 @@ def compute(words: list[dict], utterances: list[dict], removed: dict[str, str], 
             if nxt is not None and nxt > 0 and pieces[nxt][0] - ws <= EDGE_REACH and \
                     not any(hs < pieces[nxt][0] and he > ws for hs, he in hole_spans):
                 # Samo zvuk koji NEPREKIDNO ulazi u komad (suglasnik na početku reči). Dah pred rečju ima tišinu između
-                # sebe i reči → ne vraća se (ai-actor-0-r2: dva daha u gotovom zvuku posle prve verzije ove popravke).
+                # sebe i reči → ne vraća se (test-r2: dva daha u gotovom zvuku posle prve verzije ove popravke).
                 a = pieces[nxt][0]
                 k = int(round(a / HOP)) - 1
                 lo_k = max(0, int(round(ws / HOP)))
@@ -498,7 +498,7 @@ def compute(words: list[dict], utterances: list[dict], removed: dict[str, str], 
                     k -= 1
                 start = (k + 1) * HOP
                 # i nikad toliko da rupa do prethodnog komada padne ispod max_gap: to bi spojilo komade PREKO daha
-                # između njih (ai-actor-0-r2: jedan segment je tako narastao 0.69 s i vratio dah)
+                # između njih (test-r2: jedan segment je tako narastao 0.69 s i vratio dah)
                 if nxt > 0 and a - pieces[nxt - 1][1] > cfg["max_gap"]:
                     start = max(start, pieces[nxt - 1][1] + cfg["max_gap"] + 0.01)
                 # najviše 50 ms: dovoljno za zatvoreni suglasnik ("talked": VAD 2.22 → 2.18), premalo za dah

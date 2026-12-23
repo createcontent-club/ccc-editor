@@ -44,7 +44,7 @@ export const bloomStyle = (k: number): {opacity: number; transform: string; filt
   };
 };
 
-/** Brojač (Petar 27.11., aazar-trial-2 00:16 i 00:18): cifre se menjaju od PRVOG frejma i staju tačno posle
+/** Brojač (CCC 27.11., test 00:16 i 00:18): cifre se menjaju od PRVOG frejma i staju tačno posle
  *  `counter` s (src/layout.json); zvuk brojača (engine/ccc/sfx.py) traje isto toliko, od istog trenutka. Jedan izvor
  *  istine za sliku i zvuk: nema zvuka bez vidljivog vrćenja, ni vrćenja koje počne posle zvuka. */
 export const COUNTER_LEN: number = (LAYOUT as any).counter ?? 1.0;

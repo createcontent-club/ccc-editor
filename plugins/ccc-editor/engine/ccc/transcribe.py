@@ -75,7 +75,7 @@ def transcribe(audio_path, utterance_gap: float, language: str | None = None) ->
     segs = list(segs)
 
     # Paket (BatchedInferencePipeline) transkribuje SAMO prvih 30 s svakog dela, a reči posle toga nestanu ili dobiju
-    # "slepljena" vremena; deo segmenta može i da "ispadne" u susedni kratak deo (aazar-trial-1: u41 od 0.35 s sa 58
+    # "slepljena" vremena; deo segmenta može i da "ispadne" u susedni kratak deo (test: u41 od 0.35 s sa 58
     # reči). Takve delove ponovo transkribujemo pojedinačno (bez paketa, Whisper sam ide kroz ceo deo).
     redo: dict[int, list] = {}
     for ui, (us, ue) in enumerate(utts):
@@ -269,7 +269,7 @@ def retime_numbers(audio_path, words: list[dict], utterances: list[dict], model=
 
 def listen(audio_path, start: float, end: float, language: str | None = None) -> list[tuple[float, float, str, float]]:
     """Ponovo preslušaj deo snimka (izvorno vreme, s) — za nesigurne reči: ime koje Whisper nije čuo, pogrešna reč
-    u hook-u (test ai-actor-0: "The first…" je bilo "The most…", a ime "Fang Taozi" je bilo progutano u "And")."""
+    u hook-u (test test: "The first…" je bilo "The most…", a ime "Fang Taozi" je bilo progutano u "And")."""
     from faster_whisper import WhisperModel
     audio = decode_mono(audio_path)
     clip = audio[int(max(0.0, start) * 16000):int(end * 16000)]

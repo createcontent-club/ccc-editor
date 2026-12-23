@@ -495,7 +495,7 @@ const google: Skin = {
   base: () => ({x: 430, y: 300, s: 1.35}),
   anchors: (st) => {
     if (st.d.screen === 'home') {
-      // samo pretraga (Petar 27.11., forbes 0:55): početna strana — logo, polje, upit se kuca, predlozi ispod polja
+      // samo pretraga (CCC 27.11., forbes 0:55): početna strana — logo, polje, upit se kuca, predlozi ispod polja
       const n = Math.min(5, (st.d.suggest ?? []).length);
       const a: Record<string, Rect> = {window: {x: 0, y: 0, w: W, h: H}, logo: {x: 300, y: 96, w: 300, h: 96},
         search: {x: 130, y: 226, w: 640, h: 64}, input: {x: 130, y: 226, w: 640, h: 64}, suggest: {x: 130, y: 290, w: 640, h: n * 54 + 12}};
@@ -510,7 +510,7 @@ const google: Skin = {
   },
   Body: ({st, a}) => {
     const p = st.pal, d = st.d, t = st.t;
-    // upit se ne vidi pre nego što se otkuca (Petar 27.11., forbes v2 00:53): do početka kucanja polje je prazno
+    // upit se ne vidi pre nego što se otkuca (CCC 27.11., forbes v2 00:53): do početka kucanja polje je prazno
     const T0 = d.input ? T(d.input, 0.4) : 0;
     const q = !d.input ? txt(d.query) : t < T0 ? '' : st.typed || (st.typing ? '' : txt(d.input));
     if (d.screen === 'home') {

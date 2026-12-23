@@ -13,6 +13,10 @@ Stilovi (izgled je u remotion/src/components/Hook.tsx):
   stack — Stil 4 "Stacked" (po slici klijenta): dva oblika jedan na drugom — gornji beli boks sa krupnim
           crnim tekstom, donji manji boks u boji brenda odmah ispod, priljubljen (bez razmaka i bez preklapanja); isti font i debljina
           (Inter Bold) u oba; tekst se deli crtom "|" ili automatski; svaki deo u jednom redu.
+  paper, noir, glass, card — hook na kartici (22.12.): papir + marker (Instrument Serif), tamno staklo + kurziv
+          (Instrument Serif), tamno staklo (Inter), bela kartica + fraza u boji brenda (Geist). Ceo hook je na ekranu od
+          prvog kadra, reči dobijaju punu boju redom (`wt`), glavna fraza je istaknuta (`key`); na liniji podele se
+          kartica skupi u podlogu prvog titla (TextCard.tsx). Klijentov font (nije CCC) menja font glass/card hooka.
 """
 from __future__ import annotations
 
@@ -32,7 +36,19 @@ STYLES = {
     "stack": {"weight": 700, "px": 96, "max_w": 900, "line_h": 131, "pitch": 0, "pad_x": 34, "balanced": False},
     "serif": {"font": "InstrumentSerif-Regular.ttf", "axes": None, "px": 96, "tracking": -0.02,
               "max_w": 900, "line_h": 104, "pitch": 100, "pad_x": 0, "balanced": True},
+    # kartice: line_h = red + 2 × unutrašnji razmak, pa je visina kartice (n-1)·pitch + line_h (iste mere u TextCard.tsx)
+    "paper": {"font": "InstrumentSerif-Regular.ttf", "axes": None, "px": 104, "tracking": -0.022,
+              "max_w": 860, "line_h": 122, "pitch": 98, "pad_x": 38, "balanced": True},
+    "noir": {"font": "InstrumentSerif-Regular.ttf", "axes": None, "px": 104, "tracking": -0.022,
+             "max_w": 860, "line_h": 124, "pitch": 96, "pad_x": 42, "balanced": True},
+    "glass": {"own": "InterUI-Variable.ttf", "own_tracking": -0.035, "weight": 650, "px": 80,
+              "max_w": 850, "line_h": 128, "pitch": 88, "pad_x": 42, "balanced": True},
+    "card": {"own": "Geist-Variable.ttf", "own_tracking": -0.045, "weight": 640, "px": 80,
+             "max_w": 850, "line_h": 128, "pitch": 88, "pad_x": 42, "balanced": True},
 }
+CARDS = ("paper", "noir", "glass", "card")
+GLUE = "\x01"  # privremeni znak: reči glavne fraze se ne razdvajaju pri prelomu
+BRAND = ("color", "stack", "paper", "card")  # stilovi hooka koji koriste boju brenda
 GAP = 36                         # razmak hook ↔ titl / hook ↔ teme
 HOOK_SMALL = 0.85                # hook iznad glave bez mesta u punoj veličini se smanjuje (Remotion: hook.scale)
 SAFE_TOP, SAFE_BOTTOM = 220, 1540  # IG/TikTok UI zone (px na 1920)
@@ -105,11 +121,14 @@ def _font(st: dict, fid: str | None = None) -> tuple[ImageFont.FreeTypeFont, flo
     """(font, tracking u em) za stil hooka u izabranom setu fontova."""
     if "font" in st:  # Editorial Serif — uvek svoj font
         return ImageFont.truetype(str(FONTS / st["font"]), st["px"]), st["tracking"]
+    if "own" in st and (fid or F.DEFAULT) == F.DEFAULT:  # kartica nosi svoj font dok klijent ne izabere drugi
+        return F.load_file(st["own"], st["weight"], st["px"]), st["own_tracking"]
     return F.load(fid or F.DEFAULT, "hook", st["weight"], st["px"]), F.tracking(fid, "hook")
 
 
 def _width(font: tuple, st: dict, text: str) -> float:
     f, tr = font
+    text = text.replace(GLUE, " ")
     return f.getlength(text) + tr * st["px"] * max(0, len(text) - 1)
 
 
@@ -172,6 +191,81 @@ def contrast(a: str, b: str) -> float:
 LARGE_TEXT_CONTRAST = 3.0  # WCAG AA za krupan/debeo tekst (hook je uvek krupan)
 
 
+def key_phrase(words: list[str], stop, key: str | None = None) -> list[int] | None:
+    """[prva, poslednja] reč glavne fraze hooka (marker, kurziv ili boja). `key` = tekst koji je zadao Claude ili klijent;
+    inače najviše dve susedne sadržajne reči, uz prednost broju ili iznosu. None = nema šta da se istakne."""
+    from .lang import words_of
+    norm = [" ".join(words_of(w)) for w in words]
+    if key:
+        k = [" ".join(words_of(w)) for w in key.split()]
+        for i in range(len(norm) - len(k) + 1):
+            if k and norm[i:i + len(k)] == k:
+                return [i, i + len(k) - 1]
+    good = [bool(n) and (n not in stop) and (len(n) > 2 or any(c.isdigit() for c in w)) for n, w in zip(norm, words)]
+    best, score = None, 0.0
+    for i in range(len(words)):
+        for j in (i, i + 1):
+            if j >= len(words) or not all(good[i:j + 1]) or (j > i and words[i][-1] in ",.?!:;"):
+                continue
+            part = words[i:j + 1]
+            s = 4 * len(part) + 0.5 * sum(map(len, part)) + 6 * any(c.isdigit() for w in part for c in w)
+            if i and norm[i - 1] in ("to", "come", "per"):
+                s -= 3  # "how to write …": glagol nije poenta, poenta je ishod (22.12.)
+            if s > score or (s == score and i > best[0]):  # nerešeno → kasnija reč: obećanje stoji na kraju
+                best, score = [i, j], s
+    return best if best and best[1] - best[0] + 1 < len(words) else None
+
+
+def reveal(p: dict, words: list[str], end: float) -> list[float]:
+    """Kad koja reč hooka dobija punu boju: hook koji ponavlja govor prati izgovorene reči, a hook drugim rečima se puni
+    ravnomerno, tako da je ceo pun najkasnije na polovini trajanja (ima vremena da se pročita)."""
+    from .lang import words_of
+    said = [(" ".join(words_of(w.get("text", ""))), float(w["start"])) for c in p.get("captions") or []
+            for w in c.get("wt") or [] if float(w["start"]) < end - 0.05]
+    at: list[float | None] = []
+    j = 0
+    for w in words:
+        n = " ".join(words_of(w))
+        hit = next((k for k in range(j, min(len(said), j + 4)) if said[k][0] == n and n), None)
+        at.append(said[hit][1] if hit is not None else None)
+        j = hit + 1 if hit is not None else j
+    n = len(words)
+    if n and sum(a is not None for a in at) >= 0.7 * n:
+        prev = 0.0
+        for i in range(n):
+            nxt = next((a for a in at[i:] if a is not None), min(end - 0.2, prev + 0.2))
+            at[i] = prev = max(prev, at[i] if at[i] is not None else min(nxt, prev + 0.15))
+        return [round(float(a), 3) for a in at]
+    step = min(0.17, max(0.05, (min(end, 4.0) * 0.5 - 0.1) / max(1, n)))
+    return [round(0.08 + i * step, 3) for i in range(n)]
+
+
+def _mix(hex_: str, k: float) -> str:
+    return "#" + "".join(f"{round(int(hex_[i:i + 2], 16) * k):02X}" for i in (1, 3, 5))
+
+
+def card_colors(style: str, brand: str) -> dict:
+    """Boja brenda na kartici: papir = marker ispod fraze, bela kartica = fraza u boji. Svetla boja (žuta) se kao slovo
+    na belom ne čita, pa i tada postaje marker; srednja se malo potamni (nijansa ostaje)."""
+    from .captions import luminance
+    if style == "paper":
+        return {"brand": brand, "marker": brand, "markerAlpha": 0.8 if luminance(brand) > 0.55 else 0.42}
+    if style == "card":
+        for i in range(9):
+            c = _mix(brand, 0.96 ** i)
+            if contrast(c, "#FFFFFF") >= LARGE_TEXT_CONTRAST:
+                return {"brand": brand, "keyInk": c}
+        return {"brand": brand, "marker": brand, "markerAlpha": 0.8}
+    return {}
+
+
+def rebuild(p: dict, placement: str | None = None) -> dict:
+    """Hook ponovo posle promene titlova, lica ili kamere: isti tekst, stil, boja, trajanje i glavna fraza."""
+    h = p["hook"]
+    return build(p, h["text"], h.get("style", "box"), h.get("brand") or h.get("bg"), placement or h.get("placement", "below"),
+                 h.get("duration", "start"), h.get("keyText"))
+
+
 def text_on(bg: str) -> str:
     """Beo tekst kad god ima bar 3:1 sa bojom (crvena, narandžasta, tamne boje — kao u praksi),
     inače crn (žuta, zelena, svetloplava)."""
@@ -215,7 +309,7 @@ def _fit_px(part: str, spec: dict, fid: str | None = None) -> tuple[int, float]:
 
 def _fit_split(text: str, fid: str | None) -> str:
     """Bez klijentove crte '|': od prirodnih mesta za prelom bira prvo na kom OBA dela staju u jedan red
-    (test ai-actor-0: prelom posle "fortune" je bio predugačak, a "charges | a fortune…" staje)."""
+    (test test: prelom posle "fortune" je bio predugačak, a "charges | a fortune…" staje)."""
     if "|" in text:
         return text
     words = text.split()
@@ -253,8 +347,20 @@ def _stack_layout(text: str, fid: str | None = None) -> dict:
             "height": height, "too_wide": any(w > STACK["max_w"] for w in widths)}
 
 
+def make_room(p: dict, bottom: float) -> None:
+    """Hook na liniji podele sa tri reda silazi niže od uobičajenog razmaka iznad glave: govornik se spusti u svojoj polovini,
+    dok brada ostaje u kadru (AI glumica, 22.12.: hook do 1119, teme 1070)."""
+    lay, face = p.get("layout") or {}, p.get("face") or {}
+    if lay.get("splitVideo") or "cropY" not in lay or face.get("head_top") is None or face.get("chin") is None:
+        return
+    line = lay.get("line", 960)
+    want = face["head_top"] + line - (bottom + 10)      # isečak pri kome je teme 10 px ispod hooka
+    low = face["chin"] + line - 1798                    # brada najniže 1798 na ekranu
+    lay["cropY"] = int(max(0, low, min(lay["cropY"], round(want)))) if low <= lay["cropY"] else lay["cropY"]
+
+
 def build(p: dict, text: str, style: str = "box", color: str | None = None, placement: str = "below",
-          duration: str = "start") -> dict:
+          duration: str = "start", key: str | None = None) -> dict:
     st = STYLES[style]
     fid = p.get("font") if p.get("font") in F.SETS else F.DEFAULT
     fps = p["fps"]
@@ -270,13 +376,22 @@ def build(p: dict, text: str, style: str = "box", color: str | None = None, plac
     else:
         in_window = [c for c in cuts if END_WINDOW[0] <= c <= END_WINDOW[1]]
         end = min(in_window, key=lambda c: abs(c - END_DEFAULT)) if in_window else round(END_DEFAULT * fps) / fps
-    hook = _build(p, text, style, color, placement, st, fid, end)
+    hook = _build(p, text, style, color, placement, st, fid, end, key)
     if duration == "full":
-        # Hook kroz ceo video (Petar 30.11.): mesto se računa kao i do sada, po kadrovima dok bi standardni hook
+        # Hook kroz ceo video (CCC 30.11.): mesto se računa kao i do sada, po kadrovima dok bi standardni hook
         # trajao (`place_until`); kasnije glava na zumu sme da zakači hook. Remotion ga drži do poslednjeg kadra.
         hook["place_until"] = hook["end"]
         hook["end"] = round(sum(g["vFrames"] for g in p["segments"]) / fps, 4)
     hook["duration"] = "full" if duration == "full" else "start"
+    if style in CARDS:
+        from .captions import DEFAULT_ACCENT
+        from .lang import pack
+        words = " ".join(hook["lines"]).split()
+        hook.update(key=key_phrase(words, pack(p.get("language")).hook_stop, key), padY=(st["line_h"] - st["pitch"]) // 2,
+                    wt=reveal(p, words, place_until(hook)),
+                    **card_colors(style, color or p.get("caption_accent") or DEFAULT_ACCENT))
+        if key:
+            hook["keyText"] = key
     return hook
 
 
@@ -285,7 +400,54 @@ def place_until(hook: dict) -> float:
     return float(hook.get("place_until", hook.get("end") or 0.0))
 
 
-def _build(p, text, style, color, placement, st, fid, end) -> dict:
+def break_lines(text: str, style: str, fid: str | None, lang: str | None, key: str | None = None) -> list[str]:
+    """Redovi hooka; na kartici glavna fraza ostaje u jednom redu kad to ne traži red više."""
+    st = STYLES[style]
+    lines = wrap(text, st, fid)
+    if style in CARDS:
+        from .lang import pack
+        ws = text.split()
+        k = key_phrase(ws, pack(lang).hook_stop, key)
+        if k and k[1] > k[0]:
+            glued = " ".join(ws[:k[0]] + [GLUE.join(ws[k[0]:k[1] + 1])] + ws[k[1] + 1:])
+            alt = wrap(glued, st, fid)
+            if len(alt) == len(lines) and all(_width(_font(st, fid), st, x) <= st["max_w"] for x in alt):
+                lines = [x.replace(GLUE, " ") for x in alt]
+    return lines
+
+
+def looks(text: str, fid: str | None = None, color: str | None = None, lang: str | None = None, key: str | None = None) -> dict:
+    """Isti hook u svim stilovima za živi pregled u Style Menu-ju (picker.py): redovi, veličine, boje i glavna fraza iz
+    istog koda kojim se pravi video, pa pregled ne može da pokaže drugačiji prelom. Mesto na ekranu računa stranica."""
+    from .captions import DEFAULT_ACCENT
+    from .lang import pack
+    fid = fid if fid in F.SETS else F.DEFAULT
+    brand = color or DEFAULT_ACCENT
+    raw = sentence_case(re.sub(r"\s+", " ", text).strip())
+    flat = re.sub(r"\s+", " ", re.sub(r"\s*\|\s*", " ", raw)).strip()
+    out: dict = {}
+    if not flat:
+        return out
+    for style, st in STYLES.items():
+        if style == "stack":
+            lay = _stack_layout(raw, fid)
+            o = {"lines": lay["lines"], "sizes": lay["sizes"], "heights": lay["heights"], "height": lay["height"],
+                 "long": lay["too_wide"], "bg": brand, "fg": text_on(brand)}
+        else:
+            lines = break_lines(flat, style, fid, lang, key)
+            wide = max(_width(_font(st, fid), st, x) for x in lines) > st["max_w"] + 1
+            o = {"lines": lines, "pitch": st["pitch"], "height": (len(lines) - 1) * st["pitch"] + st["line_h"], "long": wide or len(lines) > 4}
+            if style == "color":
+                o.update(bg=brand, fg=text_on(brand))
+            if style in CARDS:
+                words = " ".join(lines).split()
+                o.update(key=key_phrase(words, pack(lang).hook_stop, key), padY=(st["line_h"] - st["pitch"]) // 2,
+                         wt=reveal({}, words, END_DEFAULT), **card_colors(style, brand))
+        out[style] = o
+    return out
+
+
+def _build(p, text, style, color, placement, st, fid, end, key=None) -> dict:
     from .camera import head_limits, keep_head_clear
 
     text = sentence_case(text.strip())
@@ -300,7 +462,7 @@ def _build(p, text, style, color, placement, st, fid, end) -> dict:
         lines, height = lay["lines"], lay["height"]
         extra = {"sizes": lay["sizes"], "heights": lay["heights"], "overlap": STACK["overlap"]}
     else:
-        lines = wrap(text, st, fid)
+        lines = break_lines(text, style, fid, p.get("language"), key)
         height = (len(lines) - 1) * st["pitch"] + st["line_h"]
     # Hook i titlovi su na ekranu ISTOVREMENO. Pozicija 1 (podrazumevana): ispod titla, ako staje
     # iznad donje UI zone. Pozicija 2: iznad glave (ispod gornje UI zone). Inače: ispod titla.
@@ -308,8 +470,9 @@ def _build(p, text, style, color, placement, st, fid, end) -> dict:
         line = (p.get("layout") or {}).get("line", 960)
         y = line - height / 2
         if style == "stack" and len(lines) == 2:
-            # Stacked: spoj gornjeg i donjeg reda tačno na liniji podele (Petar 22.11., dyn-meta s01), ne centar bloka
+            # Stacked: spoj gornjeg i donjeg reda tačno na liniji podele (CCC 22.11., test s01), ne centar bloka
             y = line - (extra["heights"][0] - extra["overlap"] / 2)
+        make_room(p, y + height)
         where = "na liniji podele"
         if y < SAFE_TOP or y + height > SAFE_BOTTOM:
             where = "NEMA MESTA — hook je predugačak"

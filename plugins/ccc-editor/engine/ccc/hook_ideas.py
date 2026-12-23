@@ -1,4 +1,4 @@
-"""Ideje za text hook iz klijentovog videa ("Need ideas?" u Style Menu-u, Petar 15.11.).
+"""Ideje za text hook iz klijentovog videa ("Need ideas?" u Style Menu-u, CCC 15.11.).
 
 Ranije su to bili isti primeri za svakog klijenta. Sada: rečenice iz transkripta (project.json → utterances,
 bez izbačenih delova) koje najviše liče na hook, skraćene na dužinu koja se čita u prvim sekundama:

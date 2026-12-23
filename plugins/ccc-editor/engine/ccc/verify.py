@@ -1,4 +1,4 @@
-"""Slušanje gotovog reza (aazar-trial-1, 13. nov 2026).
+"""Slušanje gotovog reza (test, 13. nov 2026).
 
 Transkript sirovog snimka nije isto što i gotov zvuk: Whisper zna da "proguta" ponovljeni pokušaj (u transkriptu
 jedan "Same format", a u zvuku ih je dva), da da pogrešna vremena (reč "počne" 4 s pre nego što je izgovorena), a
@@ -100,7 +100,7 @@ def listen(job, p: dict, retime: bool = True) -> list[str]:
         heard, t = [], 0.0 if offset == 0 else offset - step
         while t < total:
             a = max(0.0, t)
-            # poslednji prozor nikad kraći od celog prozora (sobczak 27.11.: kratak isečak od ~2 s na kraju snimka →
+            # poslednji prozor nikad kraći od celog prozora (test 27.11.: kratak isečak od ~2 s na kraju snimka →
             # Whisper "čuje" "in my" dvaput, lažno ponavljanje): isečak počinje ranije, a broje se samo reči iz [lo, hi)
             ca = min(a, max(0.0, total - win))
             clip = audio[int(ca * SR):int(min(total, t + win) * SR)]
@@ -117,7 +117,7 @@ def listen(job, p: dict, retime: bool = True) -> list[str]:
         return heard
 
     # Tri slušanja: ceo zvuk (stabilna vremena) + dva niza kratkih prozora pomerena za pola koraka (Whisper u kratkom
-    # prozoru čuje ponovljenu frazu koju preko dužeg zvuka "spoji" — aazar-trial-1). Ponavljanje važi ako ga čuje
+    # prozoru čuje ponovljenu frazu koju preko dužeg zvuka "spoji" — test). Ponavljanje važi ako ga čuje
     # BILO KOJE slušanje; reč "se ne čuje" samo ako je ne čuje NIJEDNO (granice prozora ne prave lažne uzbune).
     def fill(heard):
         """Delovi od 6 s u kojima je slušanje čulo manje od pola očekivanih reči → taj deo (±1 s) ponovo, bez
@@ -293,7 +293,7 @@ def lost_retakes(p: dict) -> list[str]:
 
 
 def unheard_speech(job, p: dict) -> list[str]:
-    """Glas između dve susedne zadržane reči koji nije nijedna reč (Petar 27.11., aazar-trial-2 0:51: "Kylie leads, Kylie
+    """Glas između dve susedne zadržane reči koji nije nijedna reč (CCC 27.11., test 0:51: "Kylie leads, Kylie
     leads with": Whisper je čuo jedno "Kylie leads", a u razmaku od 0.5 s između "Kylie" i "leads" je stajalo prvo
     "leads" pa drugo "Kylie" → u videu "Kylie leads Kylie leads"). Razmak ≥ 0.3 s u istom segmentu sa ≥ 0.25 s glasa
     (≥ 25 dB iznad najtiše tačke razmaka) = verovatno ponovljen pokušaj koji transkript nema → `ccc listen`."""
@@ -319,8 +319,8 @@ def unheard_speech(job, p: dict) -> list[str]:
         if len(seg) < 5:
             continue
         voiced = float((seg > seg.min() + 25).sum()) * HOP
-        # prag 0.28 s: razvučena reč sa lošim vremenom ("Learn…" 0.25 s, sobczak 85.5) nije pokušaj; ponovljene reči
-        # jesu ("leads, Kylie" 0.32 s, "more" 0.39 s, aazar-trial-2). Glas se nastavlja na reč, pa pad ne pomaže.
+        # prag 0.28 s: razvučena reč sa lošim vremenom ("Learn…" 0.25 s, test 85.5) nije pokušaj; ponovljene reči
+        # jesu ("leads, Kylie" 0.32 s, "more" 0.39 s, test). Glas se nastavlja na reč, pa pad ne pomaže.
         if voiced >= 0.28:
             out.append(f"između {a['id']} \"{a['text']}\" i {b['id']} \"{b['text']}\" ({g0:.2f}–{g1:.2f} s izvora) je {voiced:.2f} s "
                        f"glasa koji nije nijedna reč, a ostaje u rezu: verovatno ponovljen pokušaj koji transkript nema. "

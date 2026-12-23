@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# PreToolUse: the editor's OWN commands run without an "Allow?" prompt (Petar 16.11.). Approved only:
+# PreToolUse: the editor's OWN commands run without an "Allow?" prompt (CCC 16.11.). Approved only:
 #   CCC_HOME="<editor data>" bash "<editor code>/ccc" <args>        (every editor command, as SKILL.md writes it)
 #   bash "<editor code>/setup/bootstrap.sh" "<editor data>" [--check]
 #   Read of a file inside the editor's data folder (review sheets, candidate sheets, frames) or its code folder
 #   (formats/*.md, principles.md: the skill reads them in every Split/Dynamic edit)
-#   Write/Edit of a file inside <editor data>/work/ (research.json, the visual plan, critic answers; 29.11.: without
-#   this a client not in Auto mode got 3 to 6 "Allow?" prompts mid-edit, and an edit left alone stopped there)
+#   Read/Write/Edit of a file inside ~/.ccc-editor/<project>/ (research.json, the visual plan, scenes, critic answers).
+#   That folder is outside ~/.claude on purpose: Claude Code treats ~/.claude as protected and asks "Allow?" there even
+#   when this hook approves (23.12., engine/ccc/project.py DESK). <editor data>/work/ stays approved for other setups.
+# The scene-designer agent works while the client is away: any other shell command of ITS is refused with a reason instead
+# of asking (23.12., trial client: `ls` and a python one-liner would have stopped the edit on "Allow?").
 # Anything chained, piped, redirected or substituted (; & | ` < > $( newline) is NOT approved and asks as usual.
 # Deny/ask rules the client set still win (Claude Code evaluates them regardless of this hook).
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -16,6 +19,12 @@ input="$(cat | tr '\n' ' ')"
 field() { printf '%s' "$input" | sed -nE "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"(([^\"\\\\]|\\\\.)*)\".*/\\1/p" | head -1; }
 allow() {
   printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"%s"}}\n' "$1"
+  exit 0
+}
+refuse_agent() {  # only the designer agent; the main session asks the client as usual
+  case "$(field agent_type)" in *scene-designer) ;; *) return 0 ;; esac
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' \
+    "Only the ccc commands from design.md run here, one per call, without pipes, redirects or cd. To look at a file use Read with the full path a ccc command printed (ccc scene-assets lists the material, ccc idea the files folder). To change plan.json or a scene use Read, then Edit or Write."
   exit 0
 }
 unesc() {  # only \" and \\ are expected; any other escape (\n, \t, \u…) → not approved
@@ -56,27 +65,43 @@ net_ok() {
   return 0
 }
 
+# Path inside the folder Claude writes in; Windows paths (C:\Users\x) and Git Bash paths (/c/Users/x) both match.
+is_desk() {
+  local f="${1//\\//}" h
+  for h in "$HOME" "${USERPROFILE:-}"; do
+    [ -n "$h" ] || continue
+    h="${h//\\//}"
+    case "$f" in "$h"/.ccc-editor/?*/?*) return 0 ;; esac
+  done
+  return 1
+}
+
 tool="$(field tool_name)"
 if [ "$tool" = "Bash" ]; then
-  cmd="$(unesc "$(field command)")" || exit 0
-  [ -n "$cmd" ] || exit 0
+  cmd="$(unesc "$(field command)")" || { refuse_agent; exit 0; }
+  [ -n "$cmd" ] || { refuse_agent; exit 0; }
   re_ccc='^CCC_HOME="([^"]+)" bash "([^"]+)/ccc"( (.*))?$'
   re_setup='^bash "([^"]+)/setup/bootstrap\.sh" "([^"]+)"( --check)?$'
   if [[ "$cmd" =~ $re_ccc ]]; then
     data="${BASH_REMATCH[1]}"; root="${BASH_REMATCH[2]}"; rest="${BASH_REMATCH[4]}"
-    case "$rest" in *';'* | *'&'* | *'|'* | *'`'* | *'<'* | *'>'* | *'$('*) exit 0 ;; esac
+    case "$rest" in *';'* | *'&'* | *'|'* | *'`'* | *'<'* | *'>'* | *'$('*) refuse_agent; exit 0 ;; esac
     net_ok "$rest" || exit 0  # neobična adresa u komandi za preuzimanje → klijent odobrava sam ("Allow?")
     is_data "$data" && is_root "$root" && allow "CCC Editor command"
   elif [[ "$cmd" =~ $re_setup ]]; then
     is_root "${BASH_REMATCH[1]}" && is_data "${BASH_REMATCH[2]}" && allow "CCC Editor setup"
   fi
+  refuse_agent
 elif [ "$tool" = "Read" ]; then
   f="$(unesc "$(field file_path)")" || exit 0
-  case "$f" in *..*) exit 0 ;; "$DATA"/*) allow "CCC Editor file" ;; "$ROOT"/*) allow "CCC Editor guide" ;; esac
+  case "$f" in *..*) exit 0 ;; esac
+  is_desk "$f" && allow "CCC Editor file"
+  case "$f" in "$DATA"/*) allow "CCC Editor file" ;; "$ROOT"/*) allow "CCC Editor guide" ;; esac
   case "$f" in "$CACHE"*) v="${f#"$CACHE"}"; v="${v%%/*}"; [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && allow "CCC Editor guide" ;; esac
 elif [ "$tool" = "Write" ] || [ "$tool" = "Edit" ]; then
   f="$(unesc "$(field file_path)")" || exit 0
   # project.json/choices.json menja samo engine (ručna izmena = bag alata, CLAUDE.md): one i dalje pitaju
-  case "$f" in *..* | */project.json | */choices.json) exit 0 ;; "$DATA"/work/?*/?*) allow "CCC Editor project file" ;; esac
+  case "$f" in *..* | */project.json | */choices.json) exit 0 ;; esac
+  is_desk "$f" && allow "CCC Editor project file"
+  case "$f" in "$DATA"/work/?*/?*) allow "CCC Editor project file" ;; esac
 fi
 exit 0

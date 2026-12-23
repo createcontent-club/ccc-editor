@@ -89,8 +89,10 @@ def cut_review(p: dict) -> str:
 
 
 # ------------------------------------------------------------------ izveštaj za klijenta (engleski)
-HOOK_NAMES = {"box": "TikTok Box", "serif": "Editorial Serif", "color": "Color Block", "stack": "Stacked"}
-CAPTION_NAMES = {"clean": "Clean", "karaoke": "Karaoke", "box": "Box Fill", "minimal": "Minimal"}
+HOOK_NAMES = {"box": "TikTok Box", "serif": "Editorial Serif", "color": "Color Block", "stack": "Stacked", "paper": "Paper",
+              "noir": "Glass Serif", "glass": "Glass", "card": "Card"}
+CAPTION_NAMES = {"clean": "Clean", "karaoke": "Karaoke", "box": "Box Fill", "minimal": "Minimal",
+                 "paper": "Paper", "glass": "Glass", "card": "Card"}
 CLIENT_REASON = {"retake": "repeated take", "false-start": "false start", "off-script": "off-script talk",
                  "filler": "filler word", "stutter": "stutter"}
 

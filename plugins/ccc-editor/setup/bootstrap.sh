@@ -26,11 +26,14 @@ py_path() {
 plugin_version() { sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$CODE/.claude-plugin/plugin.json" 2>/dev/null | head -1; }
 
 LOCK_DIR="$HOME_DIR/.setup-lock"
+lock_alive() {  # pid živi I brava je mlađa od 60 min (setup nikad ne traje toliko; do 0.26 je brava ostajala i posle setupa)
+  local pid start; pid="$(cat "$LOCK_DIR/pid" 2>/dev/null)"; start="$(cat "$LOCK_DIR/start" 2>/dev/null)"
+  [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && [ $(( $(date +%s) - ${start:-0} )) -lt 3600 ]
+}
 if [ "$MODE" = "--check" ]; then
   # setup koji već radi (pokrenut kad se Claude otvorio): koliko otprilike još traje, da Claude kaže klijentu pre
   # čekanja (29.11.: "One moment" uz do 10 min čekanja obećava kraće nego što jeste)
-  other="$(cat "$LOCK_DIR/pid" 2>/dev/null)"
-  if [ -n "$other" ] && kill -0 "$other" 2>/dev/null; then
+  if lock_alive; then
     start="$(cat "$LOCK_DIR/start" 2>/dev/null)"; now="$(date +%s)"
     if [ -f "$HOME_DIR/installed.json" ]; then total=2; else total=9; fi  # dopuna posle ažuriranja / prvi put
     left=$total; [ -n "$start" ] && left=$(( total - (now - start) / 60 ))
@@ -50,8 +53,7 @@ mkdir -p "$HOME_DIR" || die "can't create $HOME_DIR" permission
 # ga pokreće u Step 0 — drugi čeka prvi, pa samo proveri (sve je već tu, traje sekunde) i završi sa SETUP_OK.
 take_lock() { mkdir "$LOCK_DIR" 2>/dev/null || return 1; echo $$ > "$LOCK_DIR/pid"; date +%s > "$LOCK_DIR/start"; trap 'rm -rf "$LOCK_DIR"' EXIT; }
 if ! take_lock; then
-  other="$(cat "$LOCK_DIR/pid" 2>/dev/null)"
-  if [ -n "$other" ] && kill -0 "$other" 2>/dev/null; then
+  if lock_alive; then
     echo "SETUP_RUNNING: the editor is already setting itself up in the background (started when Claude opened). Waiting for it to finish…"
     i=0; while [ -d "$LOCK_DIR" ] && [ $i -lt 1500 ]; do sleep 2; i=$((i + 1)); done
   fi
@@ -117,4 +119,7 @@ fi
 echo "  ✓ Python + packages ($LOCK)"
 
 # 3) the rest (cross-platform, in Python)
-exec "$PY" "$CODE/setup/install.py" --home "$HOME_DIR" $MODE
+# bez `exec`: sa njim se EXIT trap iz take_lock nikad ne izvrši, .setup-lock ostane zauvek, a kad njegov pid posle dobije
+# neki drugi program, --check javlja SETUP_RUNNING i setup čeka u prazno (23.12.)
+"$PY" "$CODE/setup/install.py" --home "$HOME_DIR" $MODE
+exit $?

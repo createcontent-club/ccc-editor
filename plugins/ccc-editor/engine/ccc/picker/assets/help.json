@@ -1,17 +1,36 @@
 {
  "_note": "Interactive helpers on the format page (PLAN.md §14). One entry per section id. Client-facing English, short, never the em dash character. 'recommended' marks one option with a chip; 'options' explains when to pick each choice.",
  "sections": {
+  "s-style": {
+   "title": "Which visual style?",
+   "what": "The look of the visuals we design for your video. The examples show the same video in every look.",
+   "options": [
+    {
+     "name": "Editorial",
+     "when": "Stories, education, business, money. It feels printed, confident and premium."
+    },
+    {
+     "name": "Interface",
+     "when": "Apps, AI, marketing, step by step tips. It feels like a real product on screen."
+    },
+    {
+     "name": "Classic",
+     "when": "News, products, people and places. The simplest look: real pictures, soft highlights, no fast animation."
+    }
+   ],
+   "tip": "Your hook and captions follow the style you pick here. You can change them in the next steps."
+  },
   "s-text": {
    "title": "What is a text hook?",
    "what": "The big text on screen in the first 3 seconds. It tells people why they should keep watching.",
    "options": [
     {
-     "name": "Yes",
+     "name": "Add a text hook",
      "when": "Most videos. A clear promise in the first second stops the scroll."
     },
     {
-     "name": "No",
-     "when": "Your first sentence is already the hook, or you want a cleaner look with captions only."
+     "name": "Captions only",
+     "when": "Your first sentence is already the hook, or you want a cleaner look."
     }
    ],
    "tip": "Write it like a headline: one idea, under 10 words. Example: How I got 10k followers in 30 days.",
@@ -23,8 +42,24 @@
   },
   "s-hook": {
    "title": "Which hook style?",
-   "what": "How your hook text looks on screen. All four are easy to read on a phone.",
+   "what": "How your hook text looks on screen. Every style is easy to read on a phone.",
    "options": [
+    {
+     "name": "Card",
+     "when": "Clean and modern. The key words take your brand color."
+    },
+    {
+     "name": "Paper",
+     "when": "Stories, money, business or education. Looks like a magazine headline."
+    },
+    {
+     "name": "Glass Serif",
+     "when": "Premium topics. Elegant on dark footage."
+    },
+    {
+     "name": "Glass",
+     "when": "Tech and apps. Calm, with nothing extra."
+    },
     {
      "name": "TikTok Box",
      "when": "Bold and familiar. Works on any video."
@@ -44,9 +79,10 @@
    ],
    "recommended": {
     "box": "hookGrid",
-    "id": "box",
-    "why": "The easiest to read on any video."
-   }
+    "id": "card",
+    "why": "Clean and easy to read on any video."
+   },
+   "tip": "Pick Card, Paper or Glass and we suggest matching captions for you."
   },
   "s-pos": {
    "title": "Where should the hook sit?",
@@ -57,7 +93,7 @@
      "when": "Most videos. It sits right where people are already reading."
     },
     {
-     "name": "Above the head",
+     "name": "Above your head",
      "when": "You have empty space above you in the shot."
     }
    ],
@@ -93,6 +129,18 @@
    "what": "How the subtitles appear while you talk. Most people watch without sound, so captions matter.",
    "options": [
     {
+     "name": "Card",
+     "when": "Works on any background. Pairs with the Card hook."
+    },
+    {
+     "name": "Paper",
+     "when": "A warm, editorial feel. Pairs with the Paper hook."
+    },
+    {
+     "name": "Glass",
+     "when": "Bright footage. Pairs with both Glass hooks."
+    },
+    {
      "name": "Clean",
      "when": "Calm and easy to read. Fits any video."
     },
@@ -111,8 +159,8 @@
    ],
    "recommended": {
     "box": "capGrid",
-    "id": "clean",
-    "why": "Calm and readable on any video."
+    "id": "card",
+    "why": "Readable on any background."
    }
   },
   "s-font": {
@@ -134,6 +182,14 @@
     {
      "name": "Bricolage Grotesque",
      "when": "Bold, with more character."
+    },
+    {
+     "name": "Geist",
+     "when": "Clean and technical. Great for tech and AI."
+    },
+    {
+     "name": "Instrument Sans",
+     "when": "Calm and editorial."
     }
    ],
    "recommended": {
@@ -143,22 +199,22 @@
    }
   },
   "s-top": {
-   "title": "Dark or Light top half?",
-   "what": "The background behind the visuals above you. Your brand color is the accent in both.",
+   "title": "Light or dark?",
+   "what": "The overall mood of the visuals. Your brand color is the accent in both.",
    "options": [
     {
-     "name": "Dark",
-     "when": "Most videos. Logos, photos and screenshots pop on it."
+     "name": "Light",
+     "when": "Most videos. Bright, clean and easy to read on a phone."
     },
     {
-     "name": "Light",
-     "when": "Your brand is light and airy, or you film in a bright room."
+     "name": "Dark",
+     "when": "Night shots, tech or a moodier brand."
     }
    ],
    "recommended": {
     "box": "topOpts",
-    "id": "dark",
-    "why": "Logos, photos and screenshots pop on it."
+    "id": "light",
+    "why": "It is the easiest to read on a phone."
    }
   },
   "s-files": {
@@ -181,16 +237,12 @@
    "what": "When you mention a brand, app, website, news story or public person, we find the real thing online and show it.",
    "options": [
     {
-     "name": "Find real visuals online",
+     "name": "Find real visuals",
      "when": "Most videos. Real logos, headlines and screenshots make what you say believable."
     },
     {
-     "name": "Animated visuals only",
+     "name": "Animated only",
      "when": "You don't want anything from the internet in your video."
-    },
-    {
-     "name": "Links you mention",
-     "when": "Paste the exact article or post you talk about. We use it first."
     }
    ],
    "tip": "Every real visual and where it came from is listed in your report, so you can check it before you post.",
@@ -202,8 +254,8 @@
   },
   "s-color": {
    "title": "Where is my brand color used?",
-   "what": "The line above the color picker shows exactly where. The preview on the right updates as you pick.",
-   "tip": "Pick a bright, saturated color. Very dark colors are hard to read on video."
+   "what": "The line above the colors shows exactly where. The preview updates as you pick.",
+   "tip": "Pick a bright, saturated color. Very dark colors are hard to read on video. Any color works: open the color picker or paste your hex code."
   },
   "s-pace": {
    "title": "Fast or Chill?",
@@ -262,15 +314,35 @@
     "id": "on",
     "why": "Sound makes the visuals feel real and keeps attention at every scene change."
    }
+  },
+  "s-motion": {
+   "title": "Punchy or calm?",
+   "what": "How fast things move on screen.",
+   "options": [
+    {
+     "name": "Punchy",
+     "when": "Most reels. Things land right on your words."
+    },
+    {
+     "name": "Calm",
+     "when": "Slow talkers, premium brands and serious topics."
+    }
+   ],
+   "recommended": {
+    "box": "motionOpts",
+    "id": "punchy",
+    "why": "It keeps people watching."
+   }
+  },
+  "s-links": {
+   "title": "Why add links?",
+   "what": "If you mention a specific article, post or product, paste its link and we show exactly that one. No links? We find what we need ourselves."
+  },
+  "s-key": {
+   "title": "Which words should stand out?",
+   "what": "The highlighted words catch the eye first. Pick the result or the surprise, not the filler words.",
+   "tip": "Tap a word to start again from it, or tap the word next to the highlight to make it longer."
   }
- },
- "missing": {
-  "text hook yes or no": "s-text",
-  "hook text": "s-text",
-  "hook style": "s-hook",
-  "caption style": "s-cap",
-  "files still uploading": "s-files",
-  "fix the links": "s-web"
  },
  "examples": {
   "hooks": [
@@ -325,7 +397,7 @@
  "faq": [
   {
    "q": "How long does it take?",
-   "a": "Usually 10 to 20 minutes for Basic Edit and 20 to 45 minutes for Split Screen and Dynamic Edit, depending on how long your video is (a long video with visuals can take over an hour). Claude tells you in the chat when it's ready."
+   "a": "Usually 10 to 20 minutes for Basic Edit and 30 to 65 minutes for Split Screen and Dynamic Edit, because every scene is designed for your video (a long one can take over an hour and a half). Claude tells you in the chat when it's ready."
   },
   {
    "q": "Does my video leave my computer?",
@@ -336,12 +408,16 @@
    "a": "Yes. Just tell Claude in the same chat, in plain words. For example: bring back the part at 0:22, make the hook shorter, or switch the captions to Clean."
   },
   {
+   "q": "Do I have to pick everything again next time?",
+   "a": "No. The menu remembers the look of your last video: style, color, font, hook and captions. You only write a new hook. Click Start fresh to go back to our recommended picks."
+  },
+  {
    "q": "I filmed horizontally. Can I still use it?",
    "a": "Yes, in every format. The editor turns it into a vertical video and the frame follows your face. Vertical (9:16) still looks best."
   },
   {
    "q": "Where do the real visuals come from?",
-   "a": "From official websites, news sites and public image libraries. Every real visual and its source is listed in a file next to your video, so you can check it before you post. Prefer none? Choose Animated visuals only."
+   "a": "From official websites, news sites and public image libraries. Every real visual and its source is listed in a file next to your video, so you can check it before you post. Prefer none? Choose Animated only."
   },
   {
    "q": "Which languages work?",

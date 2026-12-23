@@ -353,7 +353,7 @@ const media = (m: any, i: number, style: React.CSSProperties = {}) => {
     : <div style={{position: 'absolute', inset: 0, background: TILE_BG[i % TILE_BG.length], ...style}} />;
 };
 const TRAY_Y = 112;
-/** Širina mesta u redu priča: svi staju u ekran (ništa isečeno na ivici, Petar 22.11.). */
+/** Širina mesta u redu priča: svi staju u ekran (ništa isečeno na ivici, CCC 22.11.). */
 const trayW = (n: number) => Math.min(96, (PW - 16) / (n + 1));
 
 const igStoriesAnchors = (st: St): Record<string, Rect> => {
@@ -663,7 +663,7 @@ const iphone: Skin = {
   maxZoom: 2.6,
   anchors: (st) => {
     const a: Record<string, Rect> = {clock: {x: 0, y: 80, w: PW, h: 190}, list: {x: 10, y: N_TOP, w: PW - 20, h: 470}};
-    // stvarne visine kartica (noteH), redom čitanja: prva gore, svaka sledeća ispod (Petar 22.11., dyn-meta v7 s04)
+    // stvarne visine kartica (noteH), redom čitanja: prva gore, svaka sledeća ispod (CCC 22.11., test v7 s04)
     let ny = N_TOP;
     (st.d.notifications ?? []).slice(0, 5).forEach((n: any, i: number) => { a[`n${i}`] = {x: 10, y: ny, w: PW - 20, h: noteH(n)}; ny += noteH(n) + N_GAP; });
     a.top = {x: 0, y: 60, w: PW, h: 520};
@@ -673,7 +673,7 @@ const iphone: Skin = {
   Body: ({st}) => {
     const d = st.d, t = st.t;
     // komponenta (fit) na tamnoj okolini: tamna obaveštenja; pozadinu daje okolina (bez gradijenta u pravougaoniku)
-    // u splitu (komponenta na NAŠOJ pozadini, bez plave podloge zaključanog ekrana, Petar 27.11. forbes 1:09):
+    // u splitu (komponenta na NAŠOJ pozadini, bez plave podloge zaključanog ekrana, CCC 27.11. forbes 1:09):
     // obaveštenja prate temu pozornice (svetla pozadina → svetle iOS kartice)
     const glass = st.comp ? (st.stageDark ? LOCK_PAL.dark : LOCK_PAL.light) : st.dark ? LOCK_PAL.dark : LOCK_PAL.light;
     const list = arrivals(d.notifications ?? [], t).slice(0, 6);

@@ -14,7 +14,7 @@ import {enterK} from '../motion';
 export type P = {d: any; t: number; dur: number; acc: string; dark: boolean; height: number; safeTop?: number; fit?: 'component' | 'device';
   /** center = sredina slobodnog prostora (split); group = element + titl kao grupa u sredini ekrana (scena 4) */
   fitAlign?: 'center' | 'group'; bare?: boolean;
-  /** okolina u boji UI-ja: bez zaobljenja i senke okvira, UI i okolina su jedna celina (Petar 22.11. v8 s12) */
+  /** okolina u boji UI-ja: bez zaobljenja i senke okvira, UI i okolina su jedna celina (CCC 22.11. v8 s12) */
   seamless?: string};
 /** Scena 4: gde je dno elementa u ovom frejmu (titl ga prati); postavlja AppMoment, čita titl scene 4 u istom renderu. */
 export const fitReport = {bottom: -1, stageTop: -1};
@@ -70,7 +70,7 @@ export const fmtNum = (n: number, like: any): string => {
   const pre = /^\s*([$€£])/.exec(s)?.[1] ?? '';
   const dec = /\.(\d+)/.exec(s.replace(/[kKmM].*$/, ''))?.[1]?.length ?? 0;
   if (/[kKmM]\s*$/.test(s)) return pre + fmtIG(n);
-  const post = /%\s*$/.test(s) ? '%' : '';  // "2.1%" ostaje procenat (dyn-meta: uvidi o konkurenciji su gubili %)
+  const post = /%\s*$/.test(s) ? '%' : '';  // "2.1%" ostaje procenat (test: uvidi o konkurenciji su gubili %)
   return pre + n.toLocaleString('en-US', {minimumFractionDigits: dec, maximumFractionDigits: dec}) + post;
 };
 
@@ -120,7 +120,7 @@ export const typedAt = (inp: any, t: number) => {
 export const arrivals = (rows: any[], t: number) => {
   const withT = rows.map((r, i) => ({r, i, T: typeof r?.atT === 'number' ? r.atT : -1}));
   const visible = withT.filter((x) => x.T < 0 || t >= x.T - 0.05);
-  // Redosled čitanja (Petar 22.11., dyn-meta v7 s04; sistem pokreta, motion.ts): ono što je već bilo gore, a svaki novi red
+  // Redosled čitanja (CCC 22.11., test v7 s04; sistem pokreta, motion.ts): ono što je već bilo gore, a svaki novi red
   // ulazi ISPOD prethodnog, redom kojim stižu. (Ranije: najnoviji na vrh, kao iOS — gledalac je čitao naopako.)
   const fresh = visible.filter((x) => x.T >= 0).sort((a, b) => a.T - b.T);
   const old = visible.filter((x) => x.T < 0);

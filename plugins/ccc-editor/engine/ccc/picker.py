@@ -26,7 +26,33 @@ from .project import FONTS, HOME
 # Šta je klijent već video na stranicama (vodič) — port je svaki put drugi, pa pregledač ne može da zapamti;
 # pamti editor na računaru klijenta (PLAN §14, faza 3).
 UI_STATE = HOME / "ui-state.json"
-UI_KEYS = {"tour_menu", "tour_format"}
+UI_KEYS = {"tour_menu", "tour_format", "tour_studio"}
+# Izgled iz klijentovog poslednjeg videa, po formatu (PLAN §30.17): meni ga ponudi popunjenog, pa klijent menja samo hook.
+# Tekst hooka, fajlovi i linkovi se NE pamte, oni pripadaju jednom videu.
+LAST_LOOK = HOME / "last-look.json"
+LOOK_KEYS = ("hook_style", "hook_position", "hook_duration", "caption_style", "font", "color", "camera", "pacing",
+             "visual_style", "visual_motion", "top_style", "web", "sfx")
+
+
+def last_look() -> dict:
+    try:
+        d = json.loads(LAST_LOOK.read_text())
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def remember_look(choices: dict) -> None:
+    """Posle „Start editing”. Greška pri pisanju nikad ne zaustavlja izbor."""
+    try:
+        d = last_look()
+        fid = choices.get("format") or "basic"
+        d[fid] = {**{k: choices[k] for k in LOOK_KEYS if choices.get(k) is not None}, "hook": bool(choices.get("hook_text"))}
+        d["_last"] = fid
+        LAST_LOOK.parent.mkdir(parents=True, exist_ok=True)
+        LAST_LOOK.write_text(json.dumps(d, ensure_ascii=False, indent=1))
+    except (OSError, TypeError, ValueError):
+        pass
 
 
 
@@ -52,7 +78,7 @@ def _ui_state() -> dict:
 class _Server(ThreadingHTTPServer):
     """Red čekanja za konekcije: podrazumevanih 5 je premalo. Stranica odjednom traži ~25 fajlova (fontovi, slike,
     8 primera); Chrome otvara mnogo konekcija, višak je dobijao "connection reset" i deo fontova/primera ostajao prazan
-    (Petar 19.11.: crni primeri titlova i Stacked hooka, fontovi u Times-u). Test: 24 istovremena zahteva → 9 odbijenih."""
+    (CCC 19.11.: crni primeri titlova i Stacked hooka, fontovi u Times-u). Test: 24 istovremena zahteva → 9 odbijenih."""
     request_queue_size = 256
     daemon_threads = True
 
@@ -121,6 +147,12 @@ def run(job, p: dict, timeout: float = 1800, open_browser: bool = True,
         def _page(self, name: str):
             self._send(200, (PAGE_DIR / name).read_bytes(), "text/html; charset=utf-8")
 
+        def _language(self):
+            try:
+                return json.loads((job.dir / "project.json").read_text()).get("language")
+            except (OSError, ValueError, AttributeError):
+                return p.get("language")
+
         def _duration(self):
             """Dužina snimka: project.json sa diska (prepare ga upiše posle otvaranja stranice), pa snimak pri startu."""
             try:
@@ -181,7 +213,12 @@ def run(job, p: dict, timeout: float = 1800, open_browser: bool = True,
                 from .hook_ideas import for_job
                 return self._json(for_job(job.dir))
             if path == "/api/menu":
-                return self._json({"formats": formats.menu(), "video": p["name"]})
+                return self._json({"formats": formats.menu(), "video": p["name"], "last": last_look().get("_last"), "duration": self._duration()})
+            if path == "/api/hook-looks":  # živi pregled: isti hook u svim stilovima, prelom iz hook.py
+                from .hook import looks
+                q = {k: v[0] for k, v in urllib.parse.parse_qs(self.path.partition("?")[2]).items()}
+                color = q.get("color") if re.fullmatch(r"#[0-9A-Fa-f]{6}", q.get("color") or "") else None
+                return self._json(looks((q.get("text") or "")[:160], q.get("font"), color, self._language(), (q.get("key") or "")[:80] or None))
             if path.startswith("/api/format/"):
                 fid = path[len("/api/format/"):]
                 f = formats.BY_ID.get(fid)
@@ -189,7 +226,7 @@ def run(job, p: dict, timeout: float = 1800, open_browser: bool = True,
                     return self._json({"error": "unknown format"}, 404)
                 return self._json({**f, "fixed": formats.fixed(f), "palette": ACCENT_PALETTE,
                                    "default_color": p.get("caption_accent") or DEFAULT_ACCENT, "video": p["name"],
-                                   "duration": self._duration(),
+                                   "duration": self._duration(), "last": last_look().get(fid),
                                    "fonts": {k: {"name": v["name"], "desc": v["desc"], "spec": font_spec(k)}
                                              for k, v in FONT_SETS.items()}})
             for prefix, base in (("/assets/", PAGE_DIR / "assets"), ("/fonts/", FONT_DIR)):
@@ -268,6 +305,7 @@ def run(job, p: dict, timeout: float = 1800, open_browser: bool = True,
                                         for x in data.get("assets") or [] if (d / Path(str(x.get("file", ""))).name).is_file()]
             except (ValueError, json.JSONDecodeError) as err:
                 return self._json({"ok": False, "error": str(err)})
+            remember_look(result)
             self._json({"ok": True, "duration": self._duration()})  # za vreme izrade na poslednjoj strani
             done.set()
 

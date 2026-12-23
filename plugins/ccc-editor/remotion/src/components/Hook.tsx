@@ -1,6 +1,7 @@
 import React from 'react';
 import {AbsoluteFill, spring, useCurrentFrame, useVideoConfig} from 'remotion';
-import type {HookSpec} from '../types';
+import type {CaptionChunk, CaptionStyle, HookSpec} from '../types';
+import {CardHook, isCardHook} from './TextCard';
 import {CAPTION_FONT, HOOK_FONT, SERIF_FONT, useFontSpec} from '../style';
 
 /**
@@ -87,7 +88,7 @@ const StackHook: React.FC<{hook: HookSpec; frame: number; fps: number; mult?: nu
               display: 'flex',
               justifyContent: 'center',
               zIndex: 10 + i, // donji oblik preko gornjeg (zalazi preko njegove ivice)
-              // Hook je na ekranu od PRVOG frejma (Petar 22.11., dyn-meta s01; principles.md 55): pokret sme, nevidljiv ne
+              // Hook je na ekranu od PRVOG frejma (CCC 22.11., test s01; principles.md 55): pokret sme, nevidljiv ne
               opacity: 1,
               transform: `translateY(${(1 - s) * 18}px) scale(${0.86 + 0.14 * s})`,
             }}
@@ -99,6 +100,7 @@ const StackHook: React.FC<{hook: HookSpec; frame: number; fps: number; mult?: nu
                 padding: `0 ${sh.padX}px`,
                 borderRadius: sh.radius,
                 background: sh.bg,
+                boxShadow: '0 8px 22px rgba(0,0,0,0.20)',  // bela kutija se vidi i na beloj podlozi
                 color: sh.fg,
                 fontFamily: CAPTION_FONT,
                 fontWeight: 700,
@@ -157,15 +159,25 @@ const HookBody: React.FC<{hook: HookSpec; fontsReady: boolean; srcFps?: number}>
 
   // Dva sloja, kao u TikTok-u: prvo SVI beli boksovi, pa SAV tekst preko njih — boksovi se
   // preklapaju, pa bi inače boks jednog reda prekrio vrhove/repove slova susednog reda.
+  // Ulaz: na prvom frejmu je već ceo na ekranu, pa se redovi samo smire na mesto (3 frejma razmaka).
+  const settle = (i: number): React.CSSProperties => {
+    const p = spring({frame: frame - Math.round(hook.start * fps) - i * 3 * Math.max(1, Math.round(fps / (srcFps ?? fps))), fps, config: {damping: 16, stiffness: 190, mass: 0.6}});
+    return {transform: `translateY(${((1 - p) * 16).toFixed(2)}px) scale(${(0.93 + 0.07 * p).toFixed(4)})`};
+  };
   return (
     <AbsoluteFill>
+      {/* Boksovi se stapaju u jedan oblik sa mekim unutrašnjim uglovima (zamućenje + prag providnosti) */}
+      <svg width={0} height={0} style={{position: 'absolute'}}><defs><filter id="hookJoin" x="-5%" y="-5%" width="110%" height="110%" colorInterpolationFilters="sRGB">
+        <feGaussianBlur in="SourceGraphic" stdDeviation={7} /><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -9" /></filter></defs></svg>
+      <div style={{position: 'absolute', inset: 0, filter: 'url(#hookJoin) drop-shadow(0 8px 20px rgba(0,0,0,0.20))'}}>
       {hook.lines.map((line, i) => (
-        <div key={`b${i}`} style={row(i)}>
+        <div key={`b${i}`} style={row(i, settle(i))}>
           <div style={{...box, background: bg, color: 'transparent'}}>{line}</div>
         </div>
       ))}
+      </div>
       {hook.lines.map((line, i) => (
-        <div key={`t${i}`} style={row(i)}>
+        <div key={`t${i}`} style={row(i, settle(i))}>
           <div style={{...box, color: fg}}>{line}</div>
         </div>
       ))}
@@ -175,8 +187,15 @@ const HookBody: React.FC<{hook: HookSpec; fontsReady: boolean; srcFps?: number}>
 
 /** Hook iznad glave kad nema mesta u punoj veličini: engine ga smanji (scale < 1, PLAN §23.2). Vrh ostaje na hook.y,
  *  sredina na sredini ekrana, pa se svi stilovi smanjuju isto (boksovi, prelom i razmaci ostaju u razmeri). */
-export const Hook: React.FC<{hook: HookSpec; fontsReady: boolean; srcFps?: number}> = (props) => {
+export const Hook: React.FC<{hook: HookSpec; fontsReady: boolean; srcFps?: number; join?: CaptionChunk | null; captionStyle?: CaptionStyle}> = (props) => {
+  const {fps, durationInFrames} = useVideoConfig();
   const k = props.hook.scale ?? 1;
+  if (isCardHook(props.hook.style)) {
+    if (!props.fontsReady) return null;
+    const last = props.hook.end >= (durationInFrames - 1.5) / fps; // hook kroz ceo video ostaje do poslednjeg kadra
+    const el = <CardHook hook={props.hook} join={props.join ?? null} style={props.captionStyle} last={last} />;
+    return k === 1 ? el : <div style={{position: 'absolute', inset: 0, transform: `scale(${k})`, transformOrigin: `540px ${props.hook.y}px`}}>{el}</div>;
+  }
   if (k === 1) return <HookBody {...props} />;
   return (
     <div style={{position: 'absolute', inset: 0, transform: `scale(${k})`, transformOrigin: `540px ${props.hook.y}px`}}>

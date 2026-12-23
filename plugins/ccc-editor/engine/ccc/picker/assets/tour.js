@@ -9,14 +9,14 @@
     box-shadow: 0 0 0 3px #3D8BFF, 0 0 30px rgba(0,102,255,.55), 0 0 0 200vmax rgba(0,0,0,.68); will-change: left, top, width, height; }
   .tour-tip { position: fixed; z-index: 1002; width: min(360px, calc(100vw - 32px)); background: #0B0F18; border: 1px solid rgba(0,102,255,.45);
     border-radius: 16px; padding: 18px 20px 16px; color: #fff; box-shadow: 0 20px 60px rgba(0,0,0,.6); opacity: 0; transform: translateY(6px); transition: opacity .2s ease, transform .2s ease;
-    font: 400 14.5px/1.5 "Inter", system-ui, sans-serif; }
+    font: 400 14.5px/1.5 "InterUI", system-ui, sans-serif; }
   .tour-tip.on { opacity: 1; transform: none; }
-  .tour-tip .step { color: #3D8BFF; font: 800 11.5px/1 "Montserrat", "Inter", sans-serif; letter-spacing: .14em; text-transform: uppercase; }
-  .tour-tip h3 { margin: 8px 0 6px; font: 800 18px/1.25 "Montserrat", "Inter", sans-serif; }
+  .tour-tip .step { color: #3D8BFF; font: 800 11.5px/1 "Montserrat", "InterUI", sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+  .tour-tip h3 { margin: 8px 0 6px; font: 800 18px/1.25 "Montserrat", "InterUI", sans-serif; }
   .tour-tip p { margin: 0 0 14px; color: #C9D2E4; }
   .tour-tip .row { display: flex; align-items: center; gap: 10px; }
   .tour-tip .sp { flex: 1; }
-  .tour-tip button { border-radius: 10px; padding: 9px 16px; font: 700 14px/1 "Montserrat", "Inter", sans-serif; cursor: pointer; transform: none; }
+  .tour-tip button { border-radius: 10px; padding: 9px 16px; font: 700 14px/1 "Montserrat", "InterUI", sans-serif; cursor: pointer; transform: none; }
   .tour-tip .skip { background: none; border: 0; color: #8C95A8; padding: 9px 4px; box-shadow: none; text-decoration: underline; text-underline-offset: 3px; }
   .tour-tip .back { background: transparent; border: 1px solid rgba(255,255,255,.18); color: #DCE6FA; box-shadow: none; }
   .tour-tip .next { background: #0066FF; border: 0; color: #fff; box-shadow: 0 0 18px rgba(0,102,255,.5); }
@@ -29,7 +29,7 @@
 
   function el(step) { const e = typeof step.el === "function" ? step.el() : document.querySelector(step.el); return e && e.getClientRects().length ? e : null; }
 
-  /* Kretanje (Petar 15.11.: okvir je skakao po ekranu): ranije CSS tranzicija + ponovno postavljanje na svaki scroll
+  /* Kretanje (CCC 15.11.: okvir je skakao po ekranu): ranije CSS tranzicija + ponovno postavljanje na svaki scroll
      dogadjaj tokom glatkog skrola + dvostruko postavljanje -> okvir je jurio metu u cik-cak. Sada jedna rAF petlja:
      okvir ide JEDNOM glatkom putanjom od starog mesta do mete (meta se cita uzivo, pa skrol ne pravi trzaje),
      posle toga se drzi mete; objasnjenje se sakrije dok se okvir krece i pojavi tek kad se sve smiri. */
@@ -48,12 +48,12 @@
   function placeTip(r, keepSide) {
     const vw = innerWidth, vh = innerHeight, tw = st.tip.offsetWidth, th = st.tip.offsetHeight;
     const below = r.y + r.h + 14, above = r.y - 14 - th;
-    let side = keepSide && st.side ? st.side : (below + th <= vh - 12 ? "below" : above >= 12 ? "above" : "over");
+    let side = keepSide && st.side ? st.side : (below + th <= vh - 12 ? "below" : above >= 12 ? "above" : r.x - tw - 14 >= 16 ? "left" : "over");
     if (side === "below" && below + th > vh - 12 && above >= 12) side = "above";
     if (side === "above" && above < 12 && below + th <= vh - 12) side = "below";
     st.side = side;
-    const top = side === "below" ? below : side === "above" ? above : Math.max(12, Math.min(vh - th - 12, r.y + 20));
-    const left = Math.max(16, Math.min(vw - tw - 16, r.x + r.w / 2 - tw / 2));
+    const top = side === "below" ? below : side === "above" ? above : Math.max(12, Math.min(vh - th - 12, side === "left" ? r.y + r.h / 2 - th / 2 : r.y + 20));
+    const left = side === "left" ? r.x - tw - 14 : Math.max(16, Math.min(vw - tw - 16, r.x + r.w / 2 - tw / 2));
     st.tip.style.top = `${Math.round(top)}px`; st.tip.style.left = `${Math.round(left)}px`;
   }
   function frame(now) {
@@ -92,7 +92,8 @@
     const target = el(step);
     if (target) {
       const r = target.getBoundingClientRect(), vh = innerHeight, room = st.tip.offsetHeight + 40;
-      const fits = r.top >= 16 && r.bottom <= vh - 16 && (r.top >= room || vh - r.bottom >= room);
+      const beside = r.left - st.tip.offsetWidth - 30 >= 16;  // visoka meta (telefon): objašnjenje stane levo
+      const fits = r.top >= 0 && r.bottom <= vh && (r.top >= room || vh - r.bottom >= room || beside);
       if (!fits) {
         const tall = r.height > vh - room - 32;  // ne staje sa objašnjenjem: objašnjenje iznad, meta ispod njega
         const want = tall ? Math.min(room + 8, vh * 0.45) : (vh - r.height) / 2;

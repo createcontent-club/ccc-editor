@@ -1,6 +1,7 @@
 import React from 'react';
 import {interpolate, useCurrentFrame, useVideoConfig} from 'remotion';
 import {TopHalf} from './components/TopHalf';
+import {CustomPair, CustomStage} from './custom';
 import {Captions} from './components/Captions';
 import {fitReport} from './components/appCore';
 import {appBg} from './components/AppUI';
@@ -50,13 +51,13 @@ const isPage4 = (it: TopItem | null) => ['screenshot', 'post', 'news'].includes(
 
 const current = (items: TopItem[], t: number) => items.find((x) => t >= x.start && t < x.end) ?? null;
 
-/** Boja okoline za scenu 4: pozadina same animacije, da element i okolina budu jedna celina (Petar 22.11., s07).
+/** Boja okoline za scenu 4: pozadina same animacije, da element i okolina budu jedna celina (CCC 22.11., s07).
  *  null = naša pozadina (šabloni). */
 const envColor = (it: TopItem | null): string | null => {
   if (!it) return null;
   const d: any = it.data ?? {};
   if (it.kind === 'app') {
-    // iPhone obaveštenja: bez plave podloge zaključanog ekrana (Petar 27.11., forbes 1:09) — kartice na našoj pozadini
+    // iPhone obaveštenja: bez plave podloge zaključanog ekrana (CCC 27.11., forbes 1:09) — kartice na našoj pozadini
     if (d.app === 'iphone') return null;
     if (d.app === 'instagram' && ['story', 'reel'].includes(d.screen)) return '#000000';
     return appBg(d);  // tačna pozadina aplikacije (bež Claude, beo Instagram…), ne uvek bela
@@ -67,15 +68,20 @@ const envColor = (it: TopItem | null): string | null => {
   return null;
 };
 
+/** Slike preko cele gornje polovine: titl na liniji leži na samoj slici, pa ispod njega ide duga senka. Svi ostali šabloni
+ *  stoje IZNAD titla (dno na ~46 px od njega), pa im treba samo kratka senka oko titla: duga je posivela imena i tekst na dnu
+ *  vizuala u svetloj temi (test 0:02, 0:27, 0:58; 22.12.2026). */
+const FULL_BLEED = new Set(['video', 'image', 'photo', 'screenshot', 'post', 'montage', 'spotlight', 'lowerthird', 'breaking', 'map', 'scene', 'compare', 'news']);
+
 /** Gornja polovina splita (Dynamic scena 2 i Split Screen, PLAN §29.3): UI kao cela kartica (fit 'component'); kad je
  *  na ekranu aplikacija, okolina je u boji UI-ja i UI nema okvir (seamless); blaga senka iznad linije da se titl izdvaja.
  *  shade 'env': senka samo preko okoline aplikacije (Split Screen već ima svoju senku u pozadini šablona). */
 export const SplitTop: React.FC<{spec: DynSpec | TopSpec; line: number; t: number; shade: 'always' | 'env'; dyn?: boolean}> = ({spec: spec0, line, t, shade, dyn}) => {
-  // stranica (screenshot): cela u prozoru, istaknuti deo izlazi krupno (Petar 22.11.: "kao Dynamic (lift)", ništa isečeno)
+  // stranica (screenshot): cela u prozoru, istaknuti deo izlazi krupno (CCC 22.11.: "kao Dynamic (lift)", ništa isečeno)
   // Dynamic: prvi moment je na frejmu 0 već stigao (principles.md 82), kao kartica Scene 1
   const spec = {...spec0, items: spec0.items.map((x) => (x.kind === 'screenshot' ? {...x, data: {...x.data, frameOnly: true, liftBig: true}} : x))
     .map((x) => (dyn ? arrived(x) : x))};
-  // Dynamic Scena 2 (Petar 27.11., aazar-trial-2 00:03): vrh ekrana je zona Instagram trake, pa vizual ide što niže,
+  // Dynamic Scena 2 (CCC 27.11., test 00:03): vrh ekrana je zona Instagram trake, pa vizual ide što niže,
   // `splitGap` iznad titla na liniji (dok traje hook: iznad hooka), ne nabijen uz njih; zona počinje na safeTop.
   const GAP = (LAYOUT as any).splitGap ?? 46, SAFE = LAYOUT.safeTop;
   const capTop = line - 50;  // titl je centriran na liniji (kutija ~94 px)
@@ -85,6 +91,7 @@ export const SplitTop: React.FC<{spec: DynSpec | TopSpec; line: number; t: numbe
   const cur = current(spec.items, t);
   const env = envColor(cur);
   const envOn = Boolean(env) && cur?.kind === 'app';
+  const full = Boolean(cur) && FULL_BLEED.has(cur!.kind);
   return (
     <>
       {/* okolina u boji UI-ja (beo Instagram ekran → belo okruženje, ništa ne izgleda isečeno) */}
@@ -93,10 +100,14 @@ export const SplitTop: React.FC<{spec: DynSpec | TopSpec; line: number; t: numbe
           <div style={{position: 'absolute', left: 0, top: 0, width: 1080, height: line, background: env as string}} />
           <TopHalf height={line} spec={spec} bare fit="component" seamless={env as string} />
         </>
-      ) : <TopHalf height={line} spec={spec} fit="component" zoneBox={zone} pads={pads} />}
+      ) : <TopHalf height={line} spec={spec} fit="component" zoneBox={zone} pads={pads} noShade={!full} />}
       {/* Blaga crna senka odozdo naviše iznad linije, preko svakog vizuala (i belog app ekrana): titl na liniji se
-          izdvaja (Petar 22.11., dyn-meta s10). */}
-      {shade === 'always' || envOn ? (
+          izdvaja (CCC 22.11., test s10). */}
+      {!full ? (
+        <div style={{position: 'absolute', left: 0, right: 0, top: line - 150, height: 150,
+          background: 'linear-gradient(180deg, rgba(8,8,10,0) 0%, rgba(8,8,10,0.05) 25%, rgba(8,8,10,0.2) 52%, ' +
+            'rgba(8,8,10,0.42) 80%, rgba(8,8,10,0.52) 100%)'}} />
+      ) : shade === 'always' ? (
         <div style={{position: 'absolute', left: 0, right: 0, top: line - 300, height: 300,
           background: 'linear-gradient(180deg, rgba(8,8,10,0) 0%, rgba(8,8,10,0.05) 35%, rgba(8,8,10,0.17) 62%, ' +
             'rgba(8,8,10,0.32) 84%, rgba(8,8,10,0.42) 100%)'}} />
@@ -157,7 +168,7 @@ const Card: React.FC<{spec: DynSpec; t: number}> = ({spec, t}) => {
         background: `linear-gradient(${spec.card.above ? '180deg' : '0deg'}, rgba(0,0,0,${a}) 0%, rgba(0,0,0,${a * 0.85}) 30%, ` +
           `rgba(0,0,0,${a * 0.5}) 60%, rgba(0,0,0,${a * 0.15}) 85%, rgba(0,0,0,0) 100%)`}} />
       {/* centar zone šablona (540, 540) → centar kartice */}
-      {/* zona šablona počinje odmah ispod titla (Petar 22.11. v6, s08: bez velikog razmaka između titla i kartice) */}
+      {/* zona šablona počinje odmah ispod titla (CCC 22.11. v6, s08: bez velikog razmaka između titla i kartice) */}
       {/* iznad glave (širok kadar): dno zone šablona (840) na dno prostora, kartica stoji uz glavu (reference R04, R05, R06) */}
       <div style={{position: 'absolute', left: 0, top: spec.card.above ? bottom - 840 * s - dyC : top - 240 * s + dyC, width: 1080, height: STAGE,
         transform: `scale(${s})`, transformOrigin: '540px 0px', filter: flash > 0 ? `brightness(${1 + 0.9 * flash})` : undefined}}>
@@ -177,7 +188,25 @@ export const DynamicBody: React.FC<{spec: DynSpec; cropY: number; footage: (zoom
   const t = frame / fps;
   const scene = sceneAt(spec, t, fps);
   // Momenti druge scene se ne crtaju: rez je tvrd, šablon koji izlazi ne prelazi u sledeću scenu.
-  const mine = {...spec, items: spec.items.filter((x) => ((x as any).scene ?? 1) === scene)};
+  const ofScene = spec.items.filter((x) => ((x as any).scene ?? 1) === scene);
+  // šabloni nikad ne dobijaju scenu pisanu za ovaj video (nemaju šta da nacrtaju: prazna slika je rušila ceo render)
+  const mine = {...spec, items: ofScene.filter((x) => x.kind !== 'custom')};
+  // scene pisane za ovaj video (src/custom): isti raspored i titl, sadržaj crta sama scena
+  // na samom rezu kadar može da ispadne iz oba prozora (zaokruživanje): tada važi najbliža scena, do dva kadra
+  const inWin = (x: {start: number; end: number}, m: number) => t >= x.start - m / fps && t < x.end - 0.5 / fps + (m > 0.5 ? m / fps : 0);
+  const cu = ofScene.find((x) => x.kind === 'custom' && inWin(x, 0.5))
+    ?? (mine.items.some((x) => inWin(x, 0.5)) ? undefined : ofScene.find((x) => x.kind === 'custom' && inWin(x, 2)));
+  if (cu && scene === 4) return <CustomStage it={cu} t={t} W={1080} H={1920} acc={spec.accent} />;
+  if (cu && scene === 1) {
+    const a = spec.card.shade * 0.8 * interpolate(t - cu.start, [0, 0.3], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+    return (
+      <>
+        {footage(true)}
+        <div style={{position: 'absolute', left: 0, right: 0, bottom: 0, height: 1920 - spec.card.top + 200, background: `linear-gradient(0deg, rgba(0,0,0,${a}) 0%, rgba(0,0,0,${a * 0.6}) 55%, rgba(0,0,0,0) 100%)`}} />
+        <div style={{position: 'absolute', left: 0, top: spec.card.top + 14}}><CustomStage it={cu} t={t} W={1080} H={1920 - spec.card.top - 14} acc={spec.accent} /></div>
+      </>
+    );
+  }
   if (scene === 1) {
     return (
       <>
@@ -190,7 +219,11 @@ export const DynamicBody: React.FC<{spec: DynSpec; cropY: number; footage: (zoom
     const line = spec.line;
     return (
       <>
-        <SplitTop spec={mine} line={line} t={t} shade="always" dyn />
+        {cu ? (
+          <>
+            <CustomPair it={cu} items={spec.items} blend={(spec as any).blend} t={t} W={1080} H={line} acc={spec.accent} />
+          </>
+        ) : <SplitTop spec={mine} line={line} t={t} shade="always" dyn />}
         <div style={{position: 'absolute', left: 0, top: line, width: 1080, height: 1920 - line, overflow: 'hidden'}}>
           {/* horizontalan izvor: scena 2 ima svoj kadar donje polovine (video-split.mp4, PLAN §29.11) */}
           <div style={{position: 'absolute', left: 0, top: -cropY, width: 1080, height: 1920}}>{footage(false, true)}</div>
@@ -199,12 +232,12 @@ export const DynamicBody: React.FC<{spec: DynSpec; cropY: number; footage: (zoom
     );
   }
   if (scene === 4) {
-    // Scena 4 (PLAN §28, Petar 22.11. v6): NAŠA pozadina; UI samo kao elementi (bez pozadine aplikacije); element i
+    // Scena 4 (PLAN §28, CCC 22.11. v6): NAŠA pozadina; UI samo kao elementi (bez pozadine aplikacije); element i
     // titl su grupa u sredini ekrana (titl odmah ispod elementa, sa crnom providnom podlogom); bez senke.
     const it4 = current(mine.items, t);
     const isApp = it4?.kind === 'app';
     // pravi UI ivica do ivice u svojoj boji (principles.md 77, odluka d10); grafike i stranice na našoj pozadini
-    // stil čitanja (principles.md 96): stranica sa oznakama je ivica do ivice u boji same stranice, bez okvira (ramp-dyn)
+    // stil čitanja (principles.md 96): stranica sa oznakama je ivica do ivice u boji same stranice, bez okvira (test)
     const read4 = it4?.kind === 'screenshot' && Boolean((it4.data as any)?.marks?.length || (it4.data as any)?.highlight);
     const env4 = isApp || read4 ? envColor(it4) : null;
     fitReport.bottom = -1;
@@ -245,7 +278,7 @@ export const DynamicBody: React.FC<{spec: DynSpec; cropY: number; footage: (zoom
       {spec.style === 'light' ? (
         // Light: beli titl na svetloj podlozi → mek tamni oreol samo iza titla (traka preko cele širine je izgledala kao pruga)
         <div style={{position: 'absolute', left: 0, right: 0, top: spec.stage3 + STAGE - 170, height: 340,
-          // Petar 21.11.: oreol ostaje, ali blaži (0.42 → 0.28) i mekši (širi prelaz, bez vidljive ivice)
+          // CCC 21.11.: oreol ostaje, ali blaži (0.42 → 0.28) i mekši (širi prelaz, bez vidljive ivice)
           background: 'radial-gradient(ellipse 500px 160px at 50% 50%, rgba(12,12,16,0.28) 0%, rgba(12,12,16,0.18) 38%, ' +
             'rgba(12,12,16,0.07) 68%, rgba(12,12,16,0) 100%)'}} />
       ) : null}
@@ -253,7 +286,7 @@ export const DynamicBody: React.FC<{spec: DynSpec; cropY: number; footage: (zoom
         {/* scena 3: položen snimak/slika preko cele pozornice (WideFull), ne mala kartica */}
         <TopHalf height={STAGE} spec={{...mine, items: mine.items.map((x) => ({...x, data: {...x.data, wide: true}}))}} bare safeTop={0} />
       </div>
-      {/* Ista blaga senka odozdo naviše kao u sceni 2: titl ispod pozornice se čita i preko belog ekrana (Petar 22.11., s10) */}
+      {/* Ista blaga senka odozdo naviše kao u sceni 2: titl ispod pozornice se čita i preko belog ekrana (CCC 22.11., s10) */}
       <div style={{position: 'absolute', left: 0, right: 0, top: spec.stage3 + STAGE - 300, height: 300,
         background: 'linear-gradient(180deg, rgba(8,8,10,0) 0%, rgba(8,8,10,0.05) 35%, rgba(8,8,10,0.17) 62%, ' +
           'rgba(8,8,10,0.32) 84%, rgba(8,8,10,0.42) 100%)'}} />

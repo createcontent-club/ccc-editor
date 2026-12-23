@@ -1,0 +1,41 @@
+/* CCC Style Menu: zajednički izgled obe strane (PLAN §30.17). Brend: crna, #0066FF, Montserrat 800; tekst Inter. */
+@font-face { font-family: "Montserrat"; src: url("/fonts/Montserrat-Variable.ttf"); font-weight: 100 900; }
+@font-face { font-family: "InterUI"; src: url("/fonts/InterUI-Variable.ttf"); font-weight: 100 900; }
+:root {
+  --bg: #000; --s1: #0A0D14; --s2: #11151F; --s3: #1A2030; --line: rgba(255,255,255,.09); --line2: rgba(255,255,255,.16);
+  --blue: #0066FF; --blue-hi: #5C9DFF; --blue-soft: rgba(0,102,255,.13); --blue-line: rgba(0,102,255,.5);
+  --text: #fff; --soft: #D3DAE8; --muted: #98A2B6; --ok: #41DB8B; --warn: #FFC24D; --bad: #FF6B60;
+  --head: "Montserrat", "InterUI", system-ui, sans-serif; --body: "InterUI", system-ui, sans-serif;
+  --ease: cubic-bezier(.16,1,.3,1);
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); color-scheme: dark; }
+body { margin: 0; min-height: 100vh; color: var(--text); font: 450 15px/1.5 var(--body); -webkit-font-smoothing: antialiased;
+  background: radial-gradient(1000px 420px at 50% -200px, rgba(0,102,255,.30), transparent 70%) no-repeat, var(--bg); }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; padding: 0; text-align: inherit; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--blue-hi); outline-offset: 3px; }
+h1, h2, h3, p { margin: 0; }
+
+.top { position: sticky; top: 0; z-index: 30; height: 68px; display: flex; align-items: center; gap: 20px; padding: 0 28px;
+  background: rgba(0,0,0,.88); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 11px; font: 800 12px/1 var(--head); letter-spacing: .16em; text-transform: uppercase; color: #fff; text-decoration: none; white-space: nowrap; }
+.brand img { width: 26px; height: auto; }
+.sp { flex: 1; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 24px; border-radius: 13px; font: 800 15px/1 var(--head);
+  white-space: nowrap; text-decoration: none; color: #fff; transition: background .15s, box-shadow .2s, opacity .15s, transform .15s; }
+.btn.main { background: var(--blue); box-shadow: 0 6px 26px rgba(0,102,255,.45); }
+.btn.main:hover:not(:disabled) { background: #1A76FF; box-shadow: 0 8px 34px rgba(0,102,255,.62); }
+.btn.main:disabled { background: var(--s3); color: #7C869B; box-shadow: none; cursor: not-allowed; }
+.btn.line { border: 1px solid var(--line2); color: var(--soft); }
+.btn.line:hover { border-color: var(--blue-hi); color: #fff; }
+.btn.text { padding: 0 10px; color: var(--soft); font: 650 14.5px/1 var(--body); }
+.btn.text:hover { color: #fff; }
+.quiet { font: 600 13.5px/1 var(--body); color: var(--muted); padding: 10px 6px; white-space: nowrap; transition: color .15s; }
+.quiet:hover { color: #fff; }
+.tag { display: inline-flex; align-items: center; font: 750 11px/1 var(--body); padding: 4px 7px; border-radius: 6px; background: var(--blue); color: #fff; white-space: nowrap; }
+.tag.dim { background: var(--s3); color: var(--soft); }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+@media (max-width: 640px) { .top { padding: 0 16px; gap: 10px; height: 60px; } .brand span { display: none; } }

@@ -146,7 +146,7 @@ const collect = () => {
       const ell = cs.textOverflow === 'ellipsis' || (cs as any).webkitLineClamp !== 'none' && (cs as any).webkitLineClamp !== undefined && (cs as any).webkitLineClamp !== '';
       const c = clipOf(n.parentElement as Element);
       const hc = holeOf(n, c.box);
-      texts.push({layer, text: (n.textContent ?? '').trim().slice(0, 40), box: tb, clip: hc, by: hc === c.box ? c.by : 'fokus', ellipsis: ell, occ: occOf(n)});
+      texts.push({layer, text: (n.textContent ?? '').trim().slice(0, 40), box: tb, clip: hc, by: hc === c.box ? c.by : 'fokus', ellipsis: ell, occ: occOf(n), edge: !!el.closest('[data-ccc-bleed]')});
     }
     if ((el as HTMLElement).dataset?.cccFade !== undefined) return;  // sam sloj utapanja nije element
     if (!visiblePaint(el, cs)) return;
@@ -163,7 +163,8 @@ const collect = () => {
     // senka je u lokalnim px elementa: pomnoži uvećanjem (transform scale predaka)
     const sc = he.offsetWidth ? (b.r - b.l) / he.offsetWidth : 1;
     const bl = bleedOf(cs);
-    els.push({layer, tag: el.tagName, box: b, clip: c.box, by: c.by, occ: occOf(el),
+    els.push({layer, tag: el.tagName, box: b, clip: c.box, by: c.by, occ: occOf(el), edge: !!el.closest('[data-ccc-bleed]'),
+      mark: (cs.mixBlendMode === 'multiply' || cs.mixBlendMode === 'darken') && w < 1070, // marker na pravoj stranici: obeleženo se čita i kad stranica ide do ivice
       bleed: {l: bl.l * sc, t: bl.t * sc, r: bl.r * sc, b: bl.b * sc, strong: bl.strong}});
   });
   // istaknuta rečenica (stil čitanja, principles.md 96): mora biti cela u sigurnoj zoni i u sredini

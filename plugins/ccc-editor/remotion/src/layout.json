@@ -76,5 +76,6 @@
     ]
   },
   "counter": 1.0,
-  "splitGap": 46
+  "splitGap": 46,
+  "safe": {"_note": "Scene pisane za video: sadrzaj stoji ovde, samo podloga ide do ivice.", "l": 120, "r": 960, "splitTop": 250, "fullTop": 270, "fullBottom": 1500}
 }

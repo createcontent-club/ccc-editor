@@ -49,7 +49,7 @@ def _runs(mask: np.ndarray, value: bool) -> list[tuple[int, int]]:
 #   auto    raspored/kamera: alat to rešava sam; Claude pokrene ispravku, a ako opet padne, rezervni korak. NIKAD podrška.
 #   claude  Claude ispravlja (rez, titl, svoj plan); ista linija pala 2× posle ispravke → podrška (osim svog plana).
 #   client  odluka klijenta: Claude ga pita sa ponuđenim opcijama.
-#   support kvar alata (zvuk, sinhronizacija, render): build još jednom; u 3. krugu se video ipak izvozi (Petar 28.11.).
+#   support kvar alata (zvuk, sinhronizacija, render): build još jednom; u 3. krugu se video ipak izvozi (CCC 28.11.).
 #   info    samo informacija (uvek ✅).
 # (klasa, ispravka, rezervni korak). Tekst je za Claude-a (engleski); release preflight traži klasu za svaki _add.
 CHECKS = {
@@ -69,7 +69,7 @@ CHECKS = {
     "split-teme": ("client", "the face itself does not fit the bottom half (very close to the lens): offer Basic Edit of this video "
                    "(`ccc choices <name> format=basic` + its options) or a take filmed a little further away", None),
     "gornja-polovina": ("claude", "your own plan: fix the moments the line names (`ccc visuals …`); never the support line", None),
-    "dinamika": ("claude", "your own plan: fix the moments the line names (`ccc visuals …`; scene rules in formats/dynamic.md)", None),
+    "dinamika": ("claude", "your own plan: fix the moments the line names (`ccc visuals …`; scenes in formats/dynamic.md, template moments in templates.md section 4)", None),
     "asseti-web": ("claude", "swap the named web visuals in the plan (no source record, or the client turned real visuals off)", None),
     "fajlovi": ("info", "", None),
     "kamera": ("auto", "place the hook again for the zoom: `ccc hook <name> '<same text>'`",
@@ -154,7 +154,7 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
     vm = out_v.mask
     first = int(np.argmax(vm)) * HOP
     # Silero na samom početku fajla nema kontekst i kasni (~40–70 ms na mekom "Th"): meri se na IZVORU — koliko
-    # posle početka prvog segmenta kreće prvi glas (test ai-actor-0: lažno "70 ms" dok je izvor kretao na 10 ms).
+    # posle početka prvog segmenta kreće prvi glas (test test: lažno "70 ms" dok je izvor kretao na 10 ms).
     s0 = segs[0]["srcStart"]
     k0 = int(s0 / HOP)
     while k0 * HOP < segs[0]["srcEnd"] and not src_v.speech(k0):
@@ -181,7 +181,7 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
 
     kept_words = [w for w in p["words"] if w["id"] not in removed]
     # Rupa u kojoj IZVOR ima glas (kratak suglasnik zadržan u reči — 'd' u "doesn't") nije pauza: Silero ga na
-    # isečenom zvuku često ne prepozna jer je kraći od svog prozora (test ai-actor-0).
+    # isečenom zvuku često ne prepozna jer je kraći od svog prozora (test test).
     def src_voiced(t: float, d: float) -> bool:
         k = t
         while k < t + d:
@@ -202,7 +202,7 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
         if out_v.mask.any() and src_v.mask.any() else 0.0
     def bump(t: float, d: float) -> int:
         """Frejmovi iznad +8 dB koji NISU rep prethodne reči (zvuk koji samo opada) ni početak sledeće (zvuk koji
-        samo raste ka reči — 'F' u "Fourth"): dah je zaseban talas između njih (aazar-trial-1: rupa od 60 ms
+        samo raste ka reči — 'F' u "Fourth"): dah je zaseban talas između njih (test: rupa od 60 ms
         između "it." i "Fourth" je ranije bila "uzdah")."""
         r = out_v.rel[int(t / HOP):int((t + d) / HOP)] - gain
         a, b = 0, len(r)
@@ -212,7 +212,15 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
         while b - 1 > a and r[b - 2] < r[b - 1] - 0.5:
             b -= 1
         return int((r[a:b] > 8).sum()) if b - a > 1 else 0
-    breaths = [(t, d) for t, d in gaps if bump(t, d) >= 5 and not in_word(t, d)]
+    def plosive(t: float, d: float) -> bool:
+        """Prasak na početku reči ("P" u "Push", "T", "K") posle tišine: kratak talas na KRAJU rupe, već unutar sledeće reči."""
+        r = out_v.rel[int(t / HOP):int((t + d) / HOP)] - gain
+        loud = [i for i in range(len(r)) if r[i] > 8]
+        if not loud or (len(r) - loud[0]) * HOP > 0.13:
+            return False
+        a, b = out_to_src(t + loud[0] * HOP), out_to_src(t + d - 1e-3)
+        return any(w["start"] - 0.02 <= a and b <= w["end"] and w["text"].lstrip("\"'¿¡(")[:1].lower() in "ptkbdgcq" for w in kept_words)
+    breaths = [(t, d) for t, d in gaps if bump(t, d) >= 5 and not in_word(t, d) and not plosive(t, d)]
     g = np.array([d for _, d in gaps]) * fps if gaps else np.array([0.0])
     _add(res, "rupe", (not long_gaps, f"rupe bez glasa > {limit * 1000:.0f} ms: {len(long_gaps)}"
                 + (" → " + ", ".join(f"{t:.2f}s ({d * 1000:.0f} ms)" for t, d in long_gaps[:6]) if long_gaps else "")
@@ -250,9 +258,9 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
         from .captions import DEFAULT_ACCENT, MIN_ACCENT_LUMINANCE, luminance
         acc = p.get("caption_accent") or DEFAULT_ACCENT
         lum = luminance(acc)
-        _add(res, "boja-naglaska", (lum >= MIN_ACCENT_LUMINANCE,
-                    f"boja naglaska {acc}: osvetljenost {lum:.2f} (≥ {MIN_ACCENT_LUMINANCE}"
-                    + ("" if lum >= MIN_ACCENT_LUMINANCE else " — pretamna, predloži klijentu svetliju nijansu") + ")"))
+        # tamna boja brenda više ne zaustavlja video: titl je sam posvetli (Captions.tsx legible, 22.12.)
+        _add(res, "boja-naglaska", (True, f"boja naglaska {acc}: osvetljenost {lum:.2f}"
+                    + ("" if lum >= MIN_ACCENT_LUMINANCE else " (tamna: na titlu se sama posvetli)")))
 
     # 3c. Hook: staje u kadar i UI zone, ne preklapa se sa titlom i ne prekriva lice.
     hook = p.get("hook")
@@ -349,6 +357,9 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
         names = [n for n in allf if not n.startswith("web-")]
         used = set(re.findall(r'"(?:file|logo|image)": "([^"]+)"', json.dumps([x.get("data") or {} for x in items], ensure_ascii=False)))
         used = {nfc(u) for u in used}
+        if any(x["kind"] == "custom" for x in items):  # scene pisane za video zovu fajl po imenu iz scene_assets.files
+            src_txt = "\n".join(f.read_text(encoding="utf-8", errors="ignore") for f in (job.dir / "scenes").glob("[!.]*.tsx"))
+            used |= {n for n in allf if (q := re.sub(r"[^a-z0-9]+", "-", n.rsplit(".", 1)[0].lower()).strip("-")[:60]) and re.search(rf"['\"]{re.escape(q)}\.", src_txt)}
         if web:  # pravi asseti sa interneta: svaki iskorišćen mora imati zapis porekla (izvor za izveštaj klijentu)
             src = sources(job)
             no_src = [n for n in web if n in used and n not in src]
@@ -387,7 +398,7 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
         if hook and hook.get("position", "").startswith("iznad glave"):
             from .camera import head_limits
             from .hook import place_until
-            clear, allowed = head_limits(p, place_until(hook))  # hook ceo video: mesto po prvim sekundama (Petar 30.11.)
+            clear, allowed = head_limits(p, place_until(hook))  # hook ceo video: mesto po prvim sekundama (CCC 30.11.)
             ok = ok and hook["bottom"] <= allowed + 0.5
             msg += (f", hook dno {hook['bottom']} ≤ {allowed:.0f} (vrh kose {clear:.0f}"
                     + (", pravi obris" if "hair_top" in p["face"] else ", procena") + ")")
@@ -489,8 +500,10 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
                     out_c = src_c = (0, h)
                 else:
                     out_c = src_c = hook_band
-                diffs.append(float(np.abs(_frame(rendered, (out_f + mid + 0.5) / fps, crop=out_c)
-                                          - _frame(src, (s["vFrom"] + mid + 0.5) / fps, zoom, crop=src_c)).mean()))
+                # ffmpeg -ss uzima prvi kadar sa pts ≥ t: četvrtina kadra PRE traženog je jednoznačna i za izvor i za
+                # izvoz na duplom fps-u; sredina kadra je tamo tačno na granici pa je provera poredila susedne kadrove.
+                diffs.append(float(np.abs(_frame(rendered, (out_f + mid - 0.25) / fps, crop=out_c)
+                                          - _frame(src, (s["vFrom"] + mid - 0.25) / fps, zoom, crop=src_c)).mean()))
             out_f += s["vFrames"]
         if diffs:
             _add(res, "frejmovi", (max(diffs) < 8, f"frejmovi odgovaraju izvoru: razlika {', '.join(f'{v:.1f}' for v in diffs)} (< 8)"))
@@ -498,7 +511,7 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
             _add(res, "frejmovi", (True, "frejmovi odgovaraju izvoru: video je kraći od hooka — nema kadra za poređenje"))
 
         # 7. Izvozni fajl se pušta normalno svuda: ≤ 60 fps i trajanje = trajanje zvuka.
-        # (aazar-trial-1: Split Screen 2× od snimka od 60 fps = izvoz od 120 fps → telefoni/QuickTime ga puštaju
+        # (test: Split Screen 2× od snimka od 60 fps = izvoz od 120 fps → telefoni/QuickTime ga puštaju
         # usporeno, pa je 2-minutni video izgledao kao 6 minuta. Nijedna provera to nije uhvatila.)
         from .media import probe
         info = probe(rendered)

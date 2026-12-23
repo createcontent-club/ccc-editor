@@ -13,6 +13,15 @@ export const SERIF_FONT = 'CCC Serif';
 /** Font rekreiranih aplikacija (Claude, ChatGPT, Notion, Sheets) — ne menja se sa klijentovim izborom fonta. */
 export const UI_FONT = 'CCC UI';
 
+/** Fontovi hooka i titlova na kartici (TextCard.tsx); učitavaju se samo kad ih video koristi. */
+export const CARD_FONTS = {serifItalic: 'CCC Serif Italic', instrument: 'CCC Instrument', inter: 'CCC Inter Display', geist: 'CCC Geist'} as const;
+const CARD_FILES: [string, string, FontFaceDescriptors][] = [
+  [CARD_FONTS.serifItalic, 'InstrumentSerif-Italic.ttf', {weight: '400'}],
+  [CARD_FONTS.instrument, 'InstrumentSans-Variable.ttf', {weight: '400 700', stretch: '75% 100%'}],
+  [CARD_FONTS.inter, 'InterUI-Variable.ttf', {weight: '100 900'}],
+  [CARD_FONTS.geist, 'Geist-Variable.ttf', {weight: '100 900'}],
+];
+
 /** Glow + senka iz CCC brifa. */
 export const textGlow = (rgb = '255,255,255') =>
   `0 0 18px rgba(${rgb},0.28), 0 0 60px rgba(${rgb},0.12), 0 3px 10px rgba(0,0,0,0.55)`;
@@ -56,7 +65,7 @@ const loadFace = async (family: string, file: string, descriptors: FontFaceDescr
  * Učitava lokalne fontove (bez interneta) i blokira render dok nisu spremni.
  * Samo javno dostupni fontovi (OFL). Editorial Serif hook je uvek Instrument Serif.
  */
-export const useCccFonts = (spec: FontSpec = DEFAULT_FONT) => {
+export const useCccFonts = (spec: FontSpec = DEFAULT_FONT, cards = false) => {
   const [handle] = useState(() => delayRender('CCC fontovi'));
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -66,10 +75,12 @@ export const useCccFonts = (spec: FontSpec = DEFAULT_FONT) => {
       ),
       loadFace(SERIF_FONT, 'InstrumentSerif-Regular.ttf', {weight: '400'}), // hook Stil 2
       loadFace(UI_FONT, 'PlusJakartaSans-Variable.ttf', {weight: '200 800'}), // app UI kit (AppUI.tsx), uvek isti
+      // fajl koji nedostaje ne sme da zaustavi video: tekst tada ide rezervnim fontom
+      ...(cards ? CARD_FILES.map(([n, f, d]) => loadFace(n, f, d).catch((e) => console.warn(`font ${f}: ${e}`))) : []),
     ]).then(() => {
       setReady(true);
       continueRender(handle);
     });
-  }, [handle, spec.id]);
+  }, [handle, spec.id, cards]);
   return ready;
 };

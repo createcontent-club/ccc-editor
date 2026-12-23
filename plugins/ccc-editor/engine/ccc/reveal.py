@@ -1,4 +1,4 @@
-"""Posle izvoza otvara folder sa videom (Finder / Explorer, video označen), da klijent ne traži fajl (Petar 29.11.).
+"""Posle izvoza otvara folder sa videom (Finder / Explorer, video označen), da klijent ne traži fajl (CCC 29.11.).
 Nikad ne ruši izvoz: ako ne može (CI, server bez ekrana), vraća False i engine štampa FOLDER_NOT_OPENED."""
 from __future__ import annotations
 

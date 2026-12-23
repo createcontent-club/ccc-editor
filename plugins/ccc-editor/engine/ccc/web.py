@@ -139,7 +139,7 @@ def _download(url: str) -> tuple[bytes, str]:
             ctype = (r.headers.get("Content-Type") or "").split(";")[0].strip().lower()
             data = r.read(MAX_BYTES + 1)
     except urllib.error.HTTPError as err:
-        # Wikimedia (24.11., ramp-dyn) vraća 429 svakom HTTP/1.1 klijentu (Python), a HTTP/2 (curl) prolazi;
+        # Wikimedia (24.11., test) vraća 429 svakom HTTP/1.1 klijentu (Python), a HTTP/2 (curl) prolazi;
         # i drugi CDN-ovi ponekad odbiju Python — isti zahtev još jednom preko curl-a (ima ga i Windows 10+)
         if err.code not in (403, 429) or not shutil.which("curl"):
             raise
@@ -191,7 +191,7 @@ def fetch(job, url: str, for_word: str | None, as_name: str | None = None) -> st
         out.write_bytes(data)
     _record(job, out.name, url, "image", for_word)
     if "photo" in out.name and _looks_like_ui(out):
-        # PLAN §29.26 (dyn-actor): "fotografija" iz serije je bila snimak Weibo statistike
+        # PLAN §29.26 (test): "fotografija" iz serije je bila snimak Weibo statistike
         return out.name + "  ⚠ liči na snimak ekrana ili grafiku (velike ravne površine), ne na fotografiju: pogledaj je pre plana"
     return out.name
 
@@ -296,7 +296,7 @@ def _site_logo_urls(domain: str, brand: str = "") -> list[tuple[str, str]]:
         href = (re.search(r'href=["\']([^"\']+)', tag, re.I) or [None, ""])[1]
         if href and ("apple-touch-icon" in rel or "mask-icon" in rel or (rel.strip() in ("icon", "shortcut icon") and ".svg" in href)):
             out.append((urllib.parse.urljoin(base, html.unescape(href)), f"site ({rel})"))
-    # favicon (png ili /favicon.ico) kao poslednji izvor znaka sajta: čip izvora "favicon + domen" (Petar 22.11., dyn-meta v7 s14)
+    # favicon (png ili /favicon.ico) kao poslednji izvor znaka sajta: čip izvora "favicon + domen" (CCC 22.11., test v7 s14)
     for tag in re.findall(r"<link[^>]+>", page, re.I):
         rel = (re.search(r'rel=["\']([^"\']+)', tag, re.I) or [None, ""])[1].lower()
         href = (re.search(r'href=["\']([^"\']+)', tag, re.I) or [None, ""])[1]
@@ -480,7 +480,7 @@ def research_summary(job) -> str:
             lines.append(f"{mark} {e.get('name')} ({e.get('type', '?')}) · reči {', '.join(e.get('words', []))} · "
                          f"želimo: {e.get('want', '?')} · {', '.join(e.get('assets', [])) or st}")
     else:
-        lines.append("(nema research.json — napravi ga po uputstvu u skill-u: entiteti iz transkripta → asseti)")
+        lines.append(f"(nema research.json: napravi ga po uputstvu u skill-u, entiteti iz transkripta → asseti: {job.desk / 'research.json'})")
     if src:
         lines.append("preuzeto:")
         for name, s in src.items():

@@ -22,7 +22,7 @@ PROBE_TIMEOUT = 900  # s: proba celog videa (sporo kod dugih videa; zaglavljen C
 GAP_MAX = 80        # vidljiv razmak element ↔ titl (cilj ~40, principles.md 65)
 CENTER_TOL = 24     # px od sredine ekrana
 CUT_TOL = 4         # px: manje od ovoga je zaokruživanje
-FILL_MIN = 0.12     # deo pozornice koji sadržaj mora da pokrije (Petar 24.11., humanoid-dyn 00:32: sam natpis 4 s = poluprazno)
+FILL_MIN = 0.12     # deo pozornice koji sadržaj mora da pokrije (CCC 24.11., test 00:32: sam natpis 4 s = poluprazno)
 # pun kadar koji proba ne meri kao element (mapa i snimak preko cele širine su "ukras" za probu); app: zum na deo UI-ja
 # sa utapanjem ostatka je namerni fokus (vidljiv je samo deo u rupi), ne prazan kadar
 FILL_SKIP = ("talk", "app", "map", "video", "montage", "spotlight", "image", "photo", "lowerthird", "breaking", "compare")
@@ -96,6 +96,16 @@ def _backdrop(b: dict, c: dict) -> bool:
     return (b["l"] <= c["l"] + 2 and b["r"] >= c["r"] - 2) or (b["t"] <= c["t"] + 2 and b["b"] >= c["b"] - 2)
 
 
+def _ink(x: dict) -> dict:
+    """Vidljiv deo; kod teksta bez praznog dela reda iznad i ispod slova."""
+    v = _visible(x)
+    if "text" in x:
+        pad = 0.18 * (x["box"]["b"] - x["box"]["t"])
+        v = {**v, "t": v["t"] + pad, "b": v["b"] - pad}
+    return v
+
+
+SAFE_TOL = 8  # px: zaokruživanje i nagnut papir
 SMALL_TEXT = 24  # px na 1080×1920
 
 
@@ -109,6 +119,9 @@ def analyze(frame: dict, t: float, it: dict) -> list[tuple[str, str]]:
     seen = set()
 
     def add(sev, msg):
+        # scena pisana za ovaj video: traka, brojač, lupa i maska namerno prelaze ivicu; presuđuje pregled kadrova, ne mera
+        if sev == "must" and it.get("kind") == "custom":
+            sev = "aim"
         if msg not in seen:
             seen.add(msg)
             out.append((sev, f"{tag}: {msg}"))
@@ -117,12 +130,15 @@ def analyze(frame: dict, t: float, it: dict) -> list[tuple[str, str]]:
     vtext = [x for x in texts if x["layer"] == "visual"]
     # Sitan tekst (forbes 26.11.: desktop prozor Gmail-a i lista na punom ekranu staju po širini, a slova su ~20 px —
     # na telefonu se ne čitaju): 3+ vidljiva natpisa niža od SMALL_TEXT px = ceo vizual je sitan.
-    small = [x for x in vtext if 4 < x["box"]["b"] - x["box"]["t"] < SMALL_TEXT and x["box"]["r"] - x["box"]["l"] > 30
+    cust = it.get("kind") == "custom"  # podloga scene pisane za video (novinski stubac, traka, papir) nije tekst za čitanje
+    small = [x for x in vtext if not (cust and x.get("edge")) and 4 < x["box"]["b"] - x["box"]["t"] < SMALL_TEXT and x["box"]["r"] - x["box"]["l"] > 30
              and _area(_inter(x["box"], x["clip"])) > 1]
     if len(small) >= 3:
         add("aim", f"sitan tekst: {len(small)} natpisa niža od {SMALL_TEXT} px (npr. \"{small[0]['text'][:30]}\") — na "
                    "telefonu se ne čita: deo o kome se govori krupno (zum, scena 2) ili mobilni/izvorni oblik (principles.md 69)")
     for e in vis:
+        if cust and e.get("edge"):
+            continue
         shown = _visible(e)
         if _area(shown) < 1:
             continue  # potpuno van svog okvira ili ispod snimka = nevidljivo
@@ -138,7 +154,7 @@ def analyze(frame: dict, t: float, it: dict) -> list[tuple[str, str]]:
                  "r": drawn["r"] - cl["r"] if cl["r"] < 1079 else 0,
                  "b": 0 if cl["b"] >= 1919 or (o and cl["b"] >= o["t"] - 2) else drawn["b"] - cl["b"]}
         # element priljubljen uz ivicu okvira (portret preko cele visine pozornice scene 3): ta strana nastavlja u ivicu,
-        # efekat tu nema šta da pokaže (dyn-actor 22.11., spotlight 146–934 × 480–1440)
+        # efekat tu nema šta da pokaže (test 22.11., spotlight 146–934 × 480–1440)
         sides = {k: (0 if abs(b[k] - cl[k]) <= 2 else v) for k, v in sides.items()}
         if bl.get("strong") and e["by"] != "screen" and _over(b, cl) <= 1 and max(sides.values()) > CUT_TOL:
             add("must", f"isečen glow/senka elementa ({e['tag']}, {max(sides.values()):.0f} px van okvira) — okvir mora "
@@ -154,10 +170,26 @@ def analyze(frame: dict, t: float, it: dict) -> list[tuple[str, str]]:
     vtext = [x for x in vtext if _area(_visible(x)) > 1]  # tekst ispod snimka ili van okvira se ne vidi
     vis = [e for e in vis if _area(_visible(e)) > 1]
     for x in vtext:
-        if _over(x["box"], x["clip"]) > 2 and not x.get("ellipsis"):
+        if cust and x.get("edge"):
+            continue
+        if _over(_ink({**x, "clip": x["box"]}), x["clip"]) > 2 and not x.get("ellipsis") and (not cust or it.get("_settled")):  # maska u pokretu nije sečenje
             add("must", f"isečen tekst \"{x['text']}\" ({x['by']})")
-        if x["box"]["t"] < SAFE_TOP and x["box"]["b"] > 0:
+        if _ink(x)["t"] < SAFE_TOP - (SAFE_TOL if cust else 0) and x["box"]["b"] > 0:
             add("aim", f"tekst \"{x['text']}\" je pod gornjom trakom (y {x['box']['t']:.0f} < {SAFE_TOP}) (principles.md 60)")
+    # Marker nikad preko drugog markera (CCC 23.12., principles.md 120): tamnija pruga između redova
+    bars = [e["box"] for e in els if e.get("mark")]
+    if any(_area(_inter(a, b)) > 0.04 * min(_area(a), _area(b)) for i, a in enumerate(bars) for b in bars[i + 1:] if min(_area(a), _area(b)) > 200):
+        add("aim", "markeri se preklapaju: svaki red ima svoju traku, sa tankim razmakom (<Lines> ili bars() iz ccc-kit) (principles.md 120)")
+    # Scena pisana za video: sav sadržaj u sigurnoj zoni (CCC 22.12.); podloga i ono sa data-ccc-bleed sme do ivice
+    z = (it.get("data") or {}).get("safe")
+    # ulaz (prvih 0.8 s) sme da dođe spolja; SVG platno preko cele scene nije oblik; red teksta ima vazduh iznad slova
+    if z and it.get("kind") == "custom" and (it.get("_settled") or t - float(it.get("start", 0.0)) >= 0.8):
+        off = [(_over(v, z), x.get("text") or x.get("tag")) for x in vtext + [e for e in vis if e["tag"] != "IMG" and not (e["tag"] == "svg" and e["box"]["r"] - e["box"]["l"] > 860)]
+               if (not x.get("edge") or x.get("mark")) for v in [_ink(x)] if _area(v) > 400 and not (v["l"] <= 2 and v["r"] >= 1078)]
+        off = sorted((o for o in off if o[0] > SAFE_TOL), key=lambda o: -o[0])
+        if off:
+            add("aim", f"van sigurne zone: {len(off)} delova, najviše {off[0][0]:.0f} px (\"{off[0][1]}\"); sadržaj ide u <Fit>, "
+                       f"zona {z['l']}…{z['r']} × {z['t']}…{z['b']} (principles.md 116)")
     # titl
     cap_el = [e for e in els if e["layer"] == "caption"]
     cap_tx = [x for x in texts if x["layer"] == "caption"]
@@ -185,10 +217,13 @@ def analyze(frame: dict, t: float, it: dict) -> list[tuple[str, str]]:
                 gap = min(b["t"] for b in below) - cap["b"]
             if gap is not None and gap > GAP_MAX:
                 add("aim", f"razmak element ↔ titl {gap:.0f} px (cilj ~40, najviše {GAP_MAX}) (principles.md 65)")
-    # Nikad poluprazan kadar (Petar 24.11., humanoid-dyn 00:32, principles.md 97): sam natpis ili jedan red teksta na
+    # Nikad poluprazan kadar (CCC 24.11., test 00:32, principles.md 97): sam natpis ili jedan red teksta na
     # celoj pozornici ostavlja gledaoca bez razloga da ostane — glavni deo mora biti na ekranu (proba posle ulaza)
     fr = fill_ratio(frame, scene)
-    if fr is not None and fr < FILL_MIN and it.get("kind") not in FILL_SKIP:
+    low = 0.10 if it.get("kind") == "comment" else FILL_MIN  # polje za komentar je jedan red po odluci (principles.md 80)
+    if cust and (not fr or (it.get("data") or {}).get("clip")):
+        fr = None  # SVG crtež preko cele scene se ne meri po delovima; prazan kadar hvata motion.py na gotovom videu
+    if fr is not None and fr < low and it.get("kind") not in FILL_SKIP:
         add("must", f"poluprazan kadar: sadržaj pokriva {fr:.0%} pozornice (najmanje {FILL_MIN:.0%}) — glavni deo vizuala mora "
                     "biti na ekranu odmah; dok se čeka, ispuni kadar onim o čemu se govori (logoi, slika, kartica) (principles.md 97)")
     # stil čitanja (principles.md 96): istaknuta rečenica cela u sigurnoj zoni i u sredini, kad kamera stigne

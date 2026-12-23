@@ -1,4 +1,4 @@
-"""Jezički paketi (Petar 3.12.: klijent traži italijanski; plugin sam prepoznaje jezik, klijent ništa ne bira).
+"""Jezički paketi (CCC 3.12.: klijent traži italijanski; plugin sam prepoznaje jezik, klijent ništa ne bira).
 
 Sve što zavisi od jezika govora je OVDE: poštapalice, mucanje, ćaskanje oko snimanja, pomoćne reči titla, Whisper
 podsetnici, reči za ideje hooka. Ostatak engine-a (rezovi po zvuku, kamera, raspored, zvuk, render) ne zavisi od jezika.

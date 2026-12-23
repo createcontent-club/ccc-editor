@@ -13,10 +13,22 @@
     "skipLibCheck": true,
     "noUnusedLocals": true,
     "forceConsistentCasingInFileNames": true,
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "paths": {
+      "ccc-kit": [
+        "./src/custom/all.tsx"
+      ],
+      "ccc-job-scenes": [
+        "./src/custom/none.tsx"
+      ]
+    }
   },
   "include": [
     "src",
     "remotion.config.ts"
+  ],
+  "exclude": [
+    "src/custom/jobs",
+    "node_modules"
   ]
 }
