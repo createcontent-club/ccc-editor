@@ -142,7 +142,7 @@ def spec(font_id: str | None) -> dict:
 
 def files() -> list[str]:
     """Svi fajlovi svih setova (za proveru instalacije)."""
-    out = []
+    out = ["Manrope-Variable.ttf", "SpaceGrotesk-Variable.ttf"]  # Visual Explainer (explainer.py)
     for s in SETS.values():
         for src in (s["caption"], s["hook"]):
             if src:

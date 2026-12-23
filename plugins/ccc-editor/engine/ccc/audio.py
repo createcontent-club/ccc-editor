@@ -117,14 +117,14 @@ def plan(prof: dict) -> dict:
 
 
 # ------------------------------------------------------------------ primena
-def _normalize(src: Path, dst: Path, total: float, latency: bool = False) -> dict:
+def _normalize(src: Path, dst: Path, total: float) -> dict:
     """Pojačanje do -14 LUFS + limiter; drugi prolaz ispravlja ostatak posle limitera.
-    latency=True: limiter ne pomera zvuk (miks sa efektima, sfx.py: glas je već jednom prošao limiter)."""
+    latency=1: limiter ne pomera zvuk (inače kasni za svoj attack, 5 ms)."""
     gain = TARGET_LUFS - loudness(src)["lufs"]
     limit = 10 ** (LIMIT_DB / 20)
     for _ in range(2):
         run("ffmpeg", "-hide_banner", "-y", "-i", str(src), "-af",
-            f"volume={gain:.2f}dB,alimiter=limit={limit:.4f}:attack=5:release=50:level=0{':latency=1' if latency else ''},atrim=0:{total:.5f}",
+            f"volume={gain:.2f}dB,alimiter=limit={limit:.4f}:attack=5:release=50:level=0:latency=1,atrim=0:{total:.5f}",
             "-ar", "48000", "-c:a", "pcm_s24le", str(dst))
         m = loudness(dst)
         if abs(m["lufs"] - TARGET_LUFS) <= 0.3:
@@ -138,9 +138,30 @@ def fix_source(job, p: dict, voice_mask: np.ndarray) -> dict:
     prof = profile(src, voice_mask)
     pl = plan(prof)
     # float32: posle pojačanja vrhovi privremeno prelaze 0 dBFS — limiter ih tek na kraju vraća na -1 dBTP.
-    run("ffmpeg", "-hide_banner", "-y", "-i", str(src), "-af", pl["chain"], "-ar", "48000", "-c:a", "pcm_f32le",
-        str(job.dir / "source-audio-fixed.wav"))
-    return {"before": prof, **pl}
+    dst = job.dir / "source-audio-fixed.wav"
+    run("ffmpeg", "-hide_banner", "-y", "-i", str(src), "-af", pl["chain"], "-ar", "48000", "-c:a", "pcm_f32le", str(dst))
+    # Uklanjanje šuma radi u prozorima i kasni (afftdn ~25 ms, arnndn još ~10): do 23.12. je glas u SVIM videima kasnio
+    # 30–40 ms za slikom i rezovima (skraćeni krajevi reči, ostatak udaha na rezu). Izmeri i vrati na mesto.
+    lag = delay(decode_mono(src), decode_mono(dst))
+    if 0.001 < lag < 0.1:
+        tmp = dst.with_name("source-audio-late.wav")
+        dst.replace(tmp)
+        run("ffmpeg", "-hide_banner", "-y", "-i", str(tmp), "-af", f"atrim=start={lag:.5f},asetpts=PTS-STARTPTS,apad=pad_dur={lag:.5f}",
+            "-ar", "48000", "-c:a", "pcm_f32le", str(dst))
+        tmp.unlink(missing_ok=True)
+    return {"before": prof, **pl, "delay_ms": round(lag * 1000, 1)}
+
+
+def delay(a: np.ndarray, b: np.ndarray, rate: int = 16000, most: float = 0.12, seconds: float = 60) -> float:
+    """Koliko sekundi `b` kasni za `a` (isti govor, unakrsna korelacija)."""
+    n = min(len(a), len(b), int(seconds * rate))
+    if n < rate // 2:
+        return 0.0
+    a, b, m = a[:n] - a[:n].mean(), b[:n] - b[:n].mean(), int(most * rate)
+    N = 1 << int(np.ceil(np.log2(2 * n)))
+    c = np.fft.irfft(np.fft.rfft(b, N) * np.conj(np.fft.rfft(a, N)), N)
+    c = np.concatenate([c[-m:], c[:m + 1]])
+    return (int(np.argmax(c)) - m) / rate
 
 
 def finalize_voice(job, p: dict) -> float:

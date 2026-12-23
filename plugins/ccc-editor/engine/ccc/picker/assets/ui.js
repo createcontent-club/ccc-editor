@@ -7,9 +7,12 @@ window.CCC = (function () {
   // skenu Style Menu-a, zajedno sa FAQ-om u help.json.
   const EDIT_TIME = {
     basic: [[90, "10 to 15"], [180, "15 to 25"], [Infinity, "20 to 35"]],
+    explainer: [[60, "15 to 30"], [120, "20 to 40"], [240, "35 to 60"], [Infinity, "50 to 90"]],
     visual: [[60, "30 to 45"], [120, "40 to 65"], [240, "60 to 90"], [Infinity, "75 to 120"]],
   };
-  const editTime = (visual, dur) => !dur ? (visual ? "30 to 65" : "10 to 20") : EDIT_TIME[visual ? "visual" : "basic"].find(([max]) => dur <= max)[1];
+  // kind: raspored formata (full, split, dynamic, explainer) ili true/false (vizuali ili ne)
+  const editTime = (kind, dur) => { const k = kind === "explainer" ? kind : kind && kind !== "full" ? "visual" : "basic";
+    return !dur ? { basic: "10 to 20", visual: "30 to 65", explainer: "15 to 40" }[k] : EDIT_TIME[k].find(([max]) => dur <= max)[1]; };
 
   // Primer (video) koji nije stigao (pao zahtev, CCC 19.11.: crni primeri) → još 3 pokušaja, pa ostaje slika.
   function retryVideo(v, left = 3) {

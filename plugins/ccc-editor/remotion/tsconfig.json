@@ -18,6 +18,12 @@
       "ccc-kit": [
         "./src/custom/all.tsx"
       ],
+      "ccc-explainer-simple": [
+        "./src/explainer/simple/index.ts"
+      ],
+      "ccc-explainer-detailed": [
+        "./src/explainer/detailed/index.ts"
+      ],
       "ccc-job-scenes": [
         "./src/custom/none.tsx"
       ]

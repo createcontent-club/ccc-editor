@@ -208,14 +208,27 @@ def _build(job: Job, name: str) -> None:
     if fmt.get("layout") in ("split", "dynamic"):  # sadržaj gore, govornik dole (crop računa korak Titlovi)
         p["layout"] = {"type": fmt["layout"], "line": SPLIT_LINE, **{k: v for k, v in (p.get("layout") or {}).items()
                                                                     if k == "cropY"}}
+    elif fmt.get("layout") == "explainer":  # Visual Explainer: ceo kadar se crta uz glas (explainer.py)
+        p["layout"] = {"type": "explainer"}
+        p["hook"], p["camera"], p["sfx"] = None, [], None
     else:
         p.pop("layout", None)
-    _speaker_video(job, p)
+    if (p.get("source") or {}).get("audio_only") and fmt.get("layout") != "explainer":
+        raise SystemExit(f"CCC_AUDIO_ONLY: this file is only sound, so it can only become a Visual Explainer (not {fmt['title']}): "
+                         f"`ccc choices {name} format=visual-explainer`, or ask for the video file.")
+    if fmt.get("layout") != "explainer":
+        _speaker_video(job, p)
     job.save(p)
     from .fonts import get as get_font
-    print(f"▶ Format: {fmt['title']} · font: {get_font(p['font'])['name']} · pacing: {p['pacing']}")
+    if fmt.get("layout") == "explainer":
+        from .explainer import STYLES, style_of
+        print(f"▶ Format: {fmt['title']} · stil: {STYLES[style_of(p)]['name']} · pacing: {p['pacing']}")
+    else:
+        print(f"▶ Format: {fmt['title']} · font: {get_font(p['font'])['name']} · pacing: {p['pacing']}")
     print("▶ Rezovi (pacing)"); main(["cut", name])
     print("▶ Slušanje reza (gotov zvuk → zaostali pokušaji, isečen govor, tačna vremena reči)"); main(["verify", name])
+    if fmt.get("layout") == "explainer":
+        return _build_explainer(job, name, rnd)
     if fmt.get("layout") in ("split", "dynamic"):  # svaka scena pisana za video se proba; ona koja ne radi dobija rezervu
         from .scenes import apply, custom as _custom, ensure
         q = job.load()
@@ -266,6 +279,7 @@ def _build(job: Job, name: str) -> None:
             return
         if n_must0:
             print(f"! geometrija: {n_must0} grešaka ostaje za doradu (krug {rnd}/{MAX_ROUNDS}: video se pravi)")
+    _sound_gate(job, name, rnd)
     print("▶ Render"); main(["render", name, "--final"])
 
     p = job.load()
@@ -336,6 +350,79 @@ def _review(job: Job, p: dict, name: str, rnd: int, geo: list | None) -> None:
              f"{name}: video se izvozi, ostatak ide u sledeću verziju" if rnd >= MAX_ROUNDS else ""))
 
 
+SOUND_CHECKS = {"glas-isecen", "glas-tisina", "pocetak", "kraj", "rupe", "uzdasi"}
+
+
+def _sound_gate(job: Job, name: str, rnd: int) -> None:
+    """Rez se proverava na gotovom zvuku PRE rendera: ispravka reza tada ne košta render i pregled (proba klijenta 23.12.:
+    jedan udah = tri rendera, 13 min). U poslednjem krugu se samo ide dalje, video uvek izlazi."""
+    from .check import report, run_checks
+    bad = [x for x in run_checks(job, job.load(), None) if not x[0] and x[2] in SOUND_CHECKS]
+    if bad and rnd < MAX_ROUNDS:
+        print("▶ Provera zvuka (pre rendera)")
+        report(bad)
+        print(f"CCC_CHECK_FAILED: rez nije čist (krug {rnd}/{MAX_ROUNDS}): ispravi pa ponovo ./ccc build. Render nije pokrenut.")
+        sys.exit(EXIT_CHECK)
+
+
+def _build_explainer(job: Job, name: str, rnd: int) -> None:
+    """Visual Explainer posle reza: titl → zvuk → proba crteža → render → provere → pregled (isti krugovi kao ostali formati)."""
+    from . import explainer as ex
+    from .check import report, run_checks
+    p = job.load()
+    print("▶ Titlovi")
+    notes = ex.pages_of(job, p)[1]
+    p["captions"] = ex.captions(job, p)
+    p.pop("explainer_fallback", None)  # nov krug: prvo opet pravi crtež
+    job.save(p)
+    print(f"✓ {len(p['captions'])} stranica titla")
+    for x in notes + [n for n in (ex.font(job, p)[1], ex.color_note(p)) if n]:
+        print(f"! {x}")
+    print("▶ Zvuk"); main(["audio", name])
+    p = job.load()
+    print("▶ Crtež (proba)")
+    r = ex.sheet(job, p, [0.0, ex.seconds(p) / 2, ex.seconds(p) - 0.1])
+    for x in r["notes"]:
+        print(f"! {x}")
+    if r["bad"] and rnd == 1:
+        print(f"✗ Video.tsx ne radi: {r['bad']}\nCCC_SCENE_BROKEN: popravi scenes/Video.tsx (ccc explainer {name} --check), pa ccc build {name}. "
+              f"Render nije pokrenut (krug 1/{MAX_ROUNDS}; od sledećeg kruga se video pravi sa ugrađenim crtežom).")
+        return
+    if r["bad"]:
+        p["explainer_fallback"] = str(r["bad"])[:300]
+        job.save(p)
+        print(f"! rezerva: Video.tsx ne radi ({r['bad']}); crta se ugrađen crtež")
+    _sound_gate(job, name, rnd)
+    print("▶ Render"); main(["render", name, "--final"])
+    p = job.load()
+    print("▶ Provera")
+    res = run_checks(job, p, job.dir / "final.mp4")
+    passed = report(res)
+    p["open_issues"] = [m for ok, m, _ in res if not ok]
+    job.save(p)
+    if not passed and rnd < MAX_ROUNDS:
+        print(f"CCC_CHECK_FAILED: provera nije prošla (krug {rnd}/{MAX_ROUNDS}): ispravi pa ponovo ./ccc build (video NIJE izvezen).")
+        sys.exit(EXIT_CHECK)
+    found = ex.measure(job.dir / "final.mp4", ex.style_of(p), ex.seconds(p))
+    for x in found:
+        print(f"! [{'must' if x[0] == 'titl' else 'aim'}] {ex.describe(x)}")
+    from .review_sheet import make_pages
+    items = ex.moments(job, p)
+    files = make_pages(job, p, items, turns=ex.turns(job.dir / "final.mp4", ex.style_of(p), ex.seconds(p)))
+    pages = [str(f) for f in files["pages"] + files["motion"]]  # trake prelaza se čitaju isto kao stranice
+    crit = ex.packet(job, p, items, found)
+    p["review"] = {"video_mtime": (job.dir / "final.mp4").stat().st_mtime, "pages": pages, "moments": len(items),
+                   "geometry_must": sum(1 for x in found if x[0] == "titl"), "motion": sum(1 for x in found if x[0] == "mirno")}
+    job.save(p)
+    print(f"CCC_CRITIC: {crit}: rubrika za svaki moment; sve prolazi → ccc critic {name} --save <json>")
+    print(f"CCC_REVIEW_NEEDED: {len(pages)} stranica (motion-N = najveći prelazi, kadar po kadar), {len(items)} momenata, krug {rnd}/{MAX_ROUNDS}: pročitaj SVAKU pre izvoza "
+          f"(video još NIJE izvezen):")
+    for f in pages:
+        print(f"  {f}")
+    print(f"sve u redu → ccc export {name}; inače popravi scenes/Video.tsx ili plan.json pa ccc build {name}"
+          + (" . Ovo je poslednji krug: video se izvozi i sa onim što ostaje (upiši u kritiku)" if rnd >= MAX_ROUNDS else ""))
+
+
 def _export(job: Job, p: dict) -> None:
     """Gotov i proveren final.mp4 → pored klijentovog originala (+ izveštaj; u razvoju i storyboard)."""
     from .review import client_report
@@ -364,6 +451,9 @@ def _export(job: Job, p: dict) -> None:
         n_pk = remember_package(job, timeline(p)[0])
         if n_pk:
             print(f"✓ paket klijenta: {n_pk} fajl(ova) zapamćeno za sledeće videe (ccc package <ime>)")
+    if (p.get("layout") or {}).get("type") == "explainer":  # ideja ovog videa: sledeći dobija drugu
+        from .explainer import remember as remember_explainer
+        remember_explainer(job, p)
     if open_now:
         print("! ZA DORADU (u izveštaju klijentu, jednom rečenicom: šta će biti bolje u sledećoj verziji): " + " · ".join(open_now[:8]))
     from .reveal import reveal, sources_file
@@ -454,6 +544,11 @@ def main(argv: list[str]) -> None:
     # Scene pisane za ovaj video (engine/ccc/scenes.py): radni list za svaku scenu; --check = proba, mere i slike
     sz = sub.add_parser("scenes"); sz.add_argument("name"); sz.add_argument("only", nargs="*", help="samo ove scene")
     sz.add_argument("--check", action="store_true")
+    # Visual Explainer (engine/ccc/explainer.py): radni list za dizajnera; --set plan.json; --check = probni kadrovi (cela slika ili sekunde)
+    sxp = sub.add_parser("explainer"); sxp.add_argument("name"); sxp.add_argument("--set", dest="plan")
+    sxp.add_argument("--check", nargs="*", type=float); sxp.add_argument("--logo", nargs="+", default=[])
+    sxp.add_argument("--tiles", nargs=2, metavar=("PNG", "NAMES"))  # snimak ekrana sa N naslovnica jedna pored druge → N slika
+    sxp.add_argument("--files", action="store_true"); sxp.add_argument("--gallery", action="store_true")
     sub.add_parser("idea").add_argument("name")  # stil, karte za ovaj video i šta je klijent već dobio (ideas.py)
     # Materijal za scene pisane za video: papir, isečen govornik, logotipi; --talk w12-w20 = portret koji to izgovara
     sm = sub.add_parser("scene-assets"); sm.add_argument("name"); sm.add_argument("--talk", nargs="+", default=[])
@@ -789,6 +884,9 @@ def main(argv: list[str]) -> None:
             info["size"] = src.stat().st_size
         except OSError:
             pass
+        if info.get("audio_only"):
+            print("! AUDIO_ONLY: fajl je samo glas: jedini format je Visual Explainer (video koji se crta uz glas). "
+                  "Rez radi isto kao za video.")
         if info["width"] >= info["height"]:
             print("! HORIZONTAL_VIDEO: horizontalan/kvadratan snimak: svaki format ga sam pretvara u uspravni kadar "
                   "(kamera prati lice; u Split-u dvoje ljudi ostaju oba u kadru). Klijenta ništa ne pitati.")
@@ -796,7 +894,8 @@ def main(argv: list[str]) -> None:
             print(f"  zvuk: {info['audio_tracks']} audio trake — uzeta traka {info['audio_index'] + 1} (u njoj je govor)")
         if abs(info.get("av_offset") or 0) > 0.01:
             print(f"  zvuk je pomeren {info['av_offset'] * 1000:+.0f} ms u odnosu na sliku — poravnato")
-        print(f"▶ Prijem: {info['width']}×{info['height']}, {info['fps']} fps, {info['duration']:.1f}s, {info['codec']}")
+        print(f"▶ Prijem: samo glas, {info['duration']:.1f}s" if info.get("audio_only") else
+              f"▶ Prijem: {info['width']}×{info['height']}, {info['fps']} fps, {info['duration']:.1f}s, {info['codec']}")
         job.dir.mkdir(parents=True, exist_ok=True)
         norm = normalize(src, info, job.public / "video.mp4", job.dir / "source-audio.wav")
         print(f"  {'re-enkodovano' if norm['reencoded'] else 'video kopiran bez gubitka'} → {norm['fps']} fps"
@@ -826,6 +925,38 @@ def main(argv: list[str]) -> None:
         from .storage import ensure_media
         if ensure_media(job, p):
             p = job.load()
+    if a.cmd == "explainer":
+        from . import explainer as ex
+        cf = job.dir / "choices.json"
+        if cf.exists():
+            p["choices"] = json.loads(cf.read_text())
+        p["layout"] = {"type": "explainer"}
+        if a.plan:
+            for x in ex.save_plan(job, p, job.own(a.plan)):
+                print(f"! {x}")
+            job.save(p)
+            print("✓ plan sačuvan")
+        if a.logo:
+            print("\n".join(ex.add_logos(job, p, a.logo)))
+            job.save(p)
+        if a.tiles:
+            print("\n".join(ex.tiles(job, *a.tiles)))
+        if a.files:
+            print("\n".join(ex.files_ready(job, p)) or "nema slika u assets/")
+        if a.check is not None or a.gallery:
+            q = {**p, "_gallery": True} if a.gallery else p
+            q.pop("explainer_fallback", None)
+            r = ex.sheet(job, q, a.check or None)
+            for x in r["notes"]:
+                print(f"! {x}")
+            print(f"✗ Video.tsx ne radi: {r['bad']}" if r["bad"] else f"✓ Video.tsx se crta ({ex.seconds(p):.1f} s)")
+            for f in r["pages"]:
+                print(f"  {f}")
+            if r["bad"]:
+                sys.exit(EXIT_ERROR)
+        if not (a.plan or a.logo or a.files or a.tiles or a.gallery or a.check is not None):
+            print(ex.brief(job, p))
+        return
     if a.cmd == "reveal":
         from .reveal import reveal
         f = p.get("exported")
@@ -977,12 +1108,25 @@ def main(argv: list[str]) -> None:
             raise SystemExit("Upotreba: ccc cutout <ime> <start> <end> [razlog]  ili  ccc cutout <ime> --undo [s]")
         if not (0 <= a.start < a.end <= p["source"]["duration"] + 0.01):
             raise SystemExit(f"Neispravan raspon {a.start}–{a.end} s (snimak traje {p['source']['duration']:.1f} s)")
-        inside = [w for w in p["words"] if w["start"] < a.end and w["end"] > a.start]
+        from .cut import blocks, resolve
+        gone = resolve(p["words"], p["utterances"], p["decisions"])
+        near = [w for w in p["words"] if w["start"] < a.end and w["end"] > a.start and w.get("text") and w["id"] not in gone]
+        inside = [w for w in near if blocks({"start": a.start, "end": a.end, "cutout": a.reason}, w)]
+        if inside:  # ranije: "✓", a rez se nije promenio (23.12.)
+            raise SystemExit(f"Nije isečeno: u rasponu je reč koja ostaje u videu: " + ", ".join(
+                f"{w['id']} '{w['text']}' {w['start']:.2f}–{w['end']:.2f}" for w in inside[:4])
+                + f". Reč ne treba → ccc remove {a.name} {inside[0]['id']} <razlog>; reč je na drugom mestu → "
+                  f"ccc word {a.name} {inside[0]['id']} --at <s> <s>; inače suzi raspon.")
+        for w in near:  # ivica reči (Whisper je rastegne preko udaha) se povlači do isečka
+            if w["start"] >= a.start:
+                w["start"] = round(a.end, 3)
+            else:
+                w["end"] = round(a.start, 3)
         p["utterances"].append({"id": f"u{len(p['utterances'])}", "start": round(a.start, 3), "end": round(a.end, 3),
                                 "text": "", "from": None, "to": None, "cutout": a.reason})
         p = _recut(job, p)
         print(f"✓ cutout {a.start:.2f}–{a.end:.2f}s ({a.reason}) · trajanje {p['stats']['after']}s"
-              + (f" · u rasponu su i reči {inside[0]['id']}–{inside[-1]['id']} — proveri da nisu isečene" if inside else ""))
+              + (" · pomerena ivica reči: " + ", ".join(f"{w['id']} '{w['text']}'" for w in near) + " (preslušaj: ccc listen)" if near else ""))
     elif a.cmd == "verify":
         # Slušanje gotovog reza (engine/ccc/verify.py): vremena reči iz gotovog zvuka + upozorenja.
         from .verify import cache_key, listen, lost_retakes, unheard_speech

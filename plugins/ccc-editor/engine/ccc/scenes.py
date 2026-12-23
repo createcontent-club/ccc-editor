@@ -47,18 +47,22 @@ def activate(job, p: dict) -> None:
     """Objavi scene projekta u Remotion i kaži bundler-u gde su. Zove se pre SVAKOG rendera (render_props)."""
     os.environ.pop("CCC_SCENES", None)
     fs = files(job)
-    if not fs or not custom((p.get("visuals") or {}).get("items")):
+    exp = (p.get("layout") or {}).get("type") == "explainer"  # Visual Explainer: jedna scena, Video.tsx (explainer.py)
+    if not fs or not (exp or custom((p.get("visuals") or {}).get("items"))):
         return
     out = SRC / job.name
     out.mkdir(parents=True, exist_ok=True)
     skip = set(p.get("scene_skip") or [])
     use = [f for f in fs if f.stem not in skip]
-    keep = {f.name for f in use} | {"index.tsx", "tsconfig.json"}
+    keep = {f.name for f in use} | {"index.tsx", "tsconfig.json"} | ({"voice.ts"} if exp else set())
     for old in out.iterdir():
         if old.name not in keep:
             old.unlink(missing_ok=True)
     for f in use:
         _put(out / f.name, f.read_text())
+    if exp:
+        from .explainer import voice_ts
+        _put(out / "voice.ts", voice_ts(job, p))
     rows = "\n".join(f"import * as m{i} from './{f.stem}';" for i, f in enumerate(use))
     pick = ", ".join(f"...pick('{f.stem}', m{i})" for i, f in enumerate(use))
     _put(out / "index.tsx", f"""// Pravi engine/ccc/scenes.py iz work/{job.name}/scenes: ne menjati ovde.
@@ -66,7 +70,7 @@ def activate(job, p: dict) -> None:
 const pick = (n: string, m: any): Record<string, any> => m.scenes ?? (m.Scene || m.default || m[n] ? {{[n]: m.Scene ?? m.default ?? m[n]}} : {{}});
 export const scenes: Record<string, any> = {{{pick}}};
 """)
-    _put(out / "tsconfig.json", json.dumps({"extends": "../../../../tsconfig.json", "include": ["./*.tsx"], "exclude": [],
+    _put(out / "tsconfig.json", json.dumps({"extends": "../../../../tsconfig.json", "include": ["./*.tsx", "./*.ts"], "exclude": [],
                                             "compilerOptions": {"noUnusedLocals": False}}))
     os.environ["CCC_SCENES"] = str(out / "index.tsx")
 
@@ -333,10 +337,11 @@ def shoot(job, props: Path, frames: list[int], out_dir: Path, scale: float = 0.5
     """Kadrovi gotove kompozicije kroz jedan bundle (probe.mjs); prazan rečnik = pozivalac ide sporijim putem."""
     from .geometry import PROBE_TIMEOUT
     try:
-        subprocess.run(["node", str(REMOTION / "probe.mjs"), str(props), str(job.dir / "stills-probe.json"), *map(str, frames)],
+        r = subprocess.run(["node", str(REMOTION / "probe.mjs"), str(props), str(job.dir / "stills-probe.json"), *map(str, frames)],
                        cwd=REMOTION, capture_output=True, text=True, timeout=PROBE_TIMEOUT,
                        env={**os.environ, "CCC_PROBE_IMAGES": str(out_dir), "CCC_PROBE_SCALE": str(scale),
                             **({"CCC_PROBE_SPEAKER": "1"} if speaker else {})})
+        (job.dir / "probe.log").write_text((r.stdout[-4000:] + "\n" + r.stderr[-8000:]) if r.returncode else "")  # zašto proba nije uspela
     except (subprocess.TimeoutExpired, OSError):
         return {}
     return {f: out_dir / f"f{f}.jpg" for f in frames if (out_dir / f"f{f}.jpg").exists()}

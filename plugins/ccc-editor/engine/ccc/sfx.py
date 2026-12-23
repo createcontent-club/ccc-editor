@@ -178,6 +178,6 @@ def mix(job, p: dict, spec: dict) -> dict:
     args += ["-filter_complex", ";".join(flt), "-map", "[m]", "-ar", "48000", "-c:a", "pcm_f32le", str(tmp)]
     subprocess.run(args, check=True)
     out = job.public / "mix.wav"
-    _normalize(tmp, out, dur, latency=True)
+    _normalize(tmp, out, dur)
     tmp.unlink(missing_ok=True)
     return {"cues": cs, "file": job.public_rel("mix.wav")}

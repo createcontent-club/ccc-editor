@@ -346,6 +346,13 @@ def _quiet_edge(voice: Voice, t: float, pad: float, limit: float, plateau: bool 
     return min(limit, x) if sign > 0 else max(limit, x)
 
 
+def blocks(u: dict, w: dict) -> bool:
+    """Reč je u isečku (ne samo na njegovoj ivici): takav isečak ne važi dok reč ostaje u videu."""
+    if u.get("cutout") == "breath":  # Whisper rastegne reč preko udaha ispred nje: dovoljno je da reči ostane 60 ms
+        return max(u["start"] - w["start"], w["end"] - u["end"]) < 0.06 or w["start"] < u["start"] and w["end"] > u["end"]
+    return u["start"] < (w["start"] + w["end"]) / 2 < u["end"] or w["start"] <= u["start"] and w["end"] >= u["end"]
+
+
 def compute(words: list[dict], utterances: list[dict], removed: dict[str, str], voice: Voice,
             fps: float, cfg: dict) -> tuple[list[dict], list[dict]]:
     duration = voice.duration
@@ -357,8 +364,10 @@ def compute(words: list[dict], utterances: list[dict], removed: dict[str, str], 
         if not uw:  # Whisper nije čuo reči (dah, šum, kašalj)
             # …osim kad u njemu stoje zadržane reči drugog dela (forbes 26.11.: "So you have" je bio "šum", pa
             # vraćen sa `relisten --replace`, a rez ga je i dalje sekao kao šum)
-            if any(w["id"] not in removed and w.get("text") and w["start"] < u["end"] and w["end"] > u["start"]
-                   for w in words):
+            # Isečak zadat rukom (ccc cutout) važi i kad samo dodiruje reč (udah pre "But", proba klijenta 23.12.:
+            # komanda je pisala ✓, a rez se nije promenio); reč čija je sredina u rasponu i dalje ostaje.
+            if any(w["id"] not in removed and w.get("text") and (blocks(u, w) if u.get("cutout") else
+                   w["start"] < u["end"] and w["end"] > u["start"]) for w in words):
                 continue
             holes.append((u["start"], u["end"], "noise"))
             continue

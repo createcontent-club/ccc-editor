@@ -1,3 +1,4 @@
+import type {ExplainerSpec} from './explainer/Body';
 import type {TopSpec} from './components/TopHalf';
 import type {DynSpec} from './Dynamic';
 import type {FontSpec} from './style';
@@ -82,4 +83,6 @@ export type EditProps = {
   lang?: string;
   /** Split Screen: gornja polovina — stil, akcenat i momenti. */
   top?: TopSpec | DynSpec | null;
+  /** Visual Explainer: ceo kadar je crtež (engine/ccc/explainer.py); bez njega običan video. */
+  explainer?: ExplainerSpec | null;
 };

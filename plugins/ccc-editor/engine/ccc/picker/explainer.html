@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visual Explainer · CCC</title>
+<link rel="icon" href="/logo.png">
+<link rel="stylesheet" href="/assets/ui.css">
+<link rel="stylesheet" href="/assets/studio.css">
+<style>
+  /* Visual Explainer (PLAN §31): isti raspored kao format.html, svoji koraci */
+  @font-face { font-family: "Manrope"; src: url("/fonts/Manrope-Variable.ttf"); font-weight: 200 800; }
+  @font-face { font-family: "Space Grotesk"; src: url("/fonts/SpaceGrotesk-Variable.ttf"); font-weight: 300 700; }
+  .phone video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .35s; } .phone video.on { opacity: 1; }
+  .endcard { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 6%; padding: 0 9%; text-align: center; container-type: inline-size; opacity: 0; pointer-events: none; transition: opacity .35s; background: var(--ebg); color: var(--etx); }
+  .endcard.on { opacity: 1; }
+  .endcard .btnx { font-size: 9.4cqw; font-weight: 700; line-height: 1; letter-spacing: -.02em; padding: .62em 1.05em; border-radius: 99px; background: var(--ec); color: var(--eon); max-width: 78cqw; overflow-wrap: anywhere; }
+  .endcard .typed { width: 74cqw; display: flex; align-items: center; justify-content: space-between; gap: 3cqw; font-size: 7.6cqw; font-weight: 600; line-height: 1.1; padding: .8em .9em; border-radius: 6cqw; background: var(--efi); box-shadow: inset 0 0 0 .5cqw var(--eln); overflow-wrap: anywhere; text-align: left; }
+  .endcard .typed i { flex: none; width: 1.5em; height: 1.5em; border-radius: 9em; background: var(--ec); display: grid; place-items: center; } .endcard .typed svg { width: 56%; stroke: var(--eon); stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .endcard p { font-size: 6.4cqw; font-weight: 650; line-height: 1.25; } .endcard p b { color: var(--ec); font-weight: inherit; }
+  .tiles.duo { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tiles.duo .tile .pic { aspect-ratio: 4 / 3; } .tiles.duo .tile .pic > video { object-position: 50% 53%; } .tiles.duo .tile .pic > video[src*="simple"] { object-position: 50% 27%; }
+  .fontrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .fontrow button { padding: 13px 17px; border-radius: 12px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--line); font-size: 17px; line-height: 1; font-weight: 650; transition: background .15s, box-shadow .15s; }
+  .fontrow button:hover { background: var(--s2); } .fontrow button[aria-pressed="true"] { background: #0C1322; box-shadow: inset 0 0 0 2px var(--blue), 0 0 24px rgba(0,102,255,.28); }
+  .short { max-width: 420px; } .field.big { min-height: 130px; } .inrow { margin-top: 14px; } .inrow label { display: block; color: var(--soft); font-weight: 600; font-size: 14px; margin-bottom: 7px; }
+  @media (max-width: 640px) { .tiles.duo { grid-template-columns: 1fr; } .tiles.duo .tile .pic { height: auto; aspect-ratio: 16 / 9; } }
+</style>
+<script src="/assets/ui.js"></script>
+<script src="/assets/tour.js"></script>
+<script src="/assets/faq.js"></script>
+</head>
+<body>
+<header class="top" id="top">
+  <div class="topl"><a class="brand" href="/" aria-label="All formats"><img src="/logo.png" alt=""></a><a class="quiet" href="/" style="text-decoration:none">← All formats</a></div>
+  <nav class="steps" id="steps" aria-label="Steps"></nav><div class="stepmini" id="stepmini"></div>
+  <div class="topr"><button type="button" class="quiet" id="howBtn">How it works</button><button type="button" class="quiet" id="faqBtn">Questions</button></div>
+</header>
+
+<main class="work" id="app">
+  <div id="panel">
+    <div class="last" id="last" hidden><span class="sp">This is <b>your look from last time</b>. You're ready to go, or change anything.</span><button type="button" class="lk" id="fresh">Start fresh</button></div>
+
+    <div class="step" data-step="look" hidden>
+      <h1>Choose the look</h1><p class="lead">Your voice stays, everything on screen is drawn to it. No camera needed.</p>
+      <section class="grp" id="x-style"><h2>Style</h2><p class="hint">Both are made from scratch for your words. Captions are built in.</p><div class="body tiles duo" id="styleGrid"></div></section>
+      <section class="grp" id="x-tone"><h2>Light or dark</h2><div class="body tiles two rows" id="toneOpts"></div></section>
+      <section class="grp" id="x-color"><h2>Brand color</h2><p class="hint">The one color that points at what matters. Everything else stays neutral.</p><div class="body colors" id="colors"></div><p class="note" id="colorNote"></p></section>
+      <section class="grp" id="x-font"><h2>Font</h2><p class="hint">For the captions and every word in the drawing.</p>
+        <div class="body"><div class="fontrow" id="fontRow" style="margin-top:0"></div>
+          <div class="inrow short"><label for="gfont">Your brand font is not here?</label><input class="field" type="text" id="gfont" maxlength="40" spellcheck="false" autocomplete="off" placeholder="Any Google font, for example Montserrat"></div><p class="note" id="fontNote"></p></div></section>
+    </div>
+
+    <div class="step" data-step="ending" hidden>
+      <h1>How should it end?</h1><p class="lead">The last thing people see. Pick what you say at the end of your recording.</p>
+      <section class="grp" id="x-ending"><h2>Last screen</h2><div class="body tiles two rows" id="endOpts"></div>
+        <div class="inrow short" id="wordBox" hidden><label for="endWord" id="wordLabel"></label><input class="field" type="text" id="endWord" maxlength="24" spellcheck="false" autocomplete="off"></div></section>
+    </div>
+
+    <div class="step" data-step="words" hidden>
+      <h1>Anything we should know?</h1><p class="lead">All optional. You can skip this step.</p>
+      <section class="grp" id="x-script"><h2>Your script <span class="opt0">optional</span></h2><p class="hint">Read from a script? Paste it and names, brands and numbers in your captions are spelled your way.</p>
+        <div class="body"><textarea class="field big" id="script" maxlength="12000" aria-label="Your script" placeholder="Paste the text you read"></textarea></div></section>
+      <section class="grp" id="x-wishes"><h2>Special wishes <span class="opt0">optional</span></h2><p class="hint">Something that must be shown, or something to avoid.</p>
+        <div class="body"><textarea class="field" id="wishes" maxlength="1500" aria-label="Special wishes" placeholder="For example: my client is a dentist, please don't show gyms"></textarea></div></section>
+    </div>
+
+    <div class="step" data-step="pictures" hidden>
+      <h1>Your pictures</h1><p class="lead">All optional. Detailed can show real things next to the drawings.</p>
+      <section class="grp" id="x-files"><h2>Pictures and screenshots</h2><p class="hint">Your covers, a result, your product, a screenshot. We place each one where you talk about it.</p>
+        <div class="body"><label class="drop" id="drop"><input type="file" id="fileIn" multiple accept="image/*,.heic,.heif" style="position:absolute;opacity:0;width:1px;height:1px">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><span><b>Drop pictures here or click to choose</b><small>PNG, JPG, WEBP or HEIC. They stay on your computer.</small></span></label>
+          <div id="fileList"></div><p class="note bad" id="fileWarn" role="alert"></p></div></section>
+      <section class="grp" id="x-handle"><h2>Your Instagram <span class="opt0">optional</span></h2><p class="hint">Your name can appear on the drawn profile. If Claude can open a browser, it can also use your own public covers.</p>
+        <div class="body short"><input class="field" type="text" id="handle" maxlength="80" spellcheck="false" autocomplete="off" placeholder="@yourname" aria-label="Instagram name"><p class="note bad" id="handleWarn" role="alert"></p></div></section>
+    </div>
+
+    <div class="step" data-step="finish" hidden>
+      <h1>Ready?</h1><p class="lead">We cut out mistakes, repeated takes and pauses first. Then we draw.</p>
+      <section class="grp"><h2>Your video</h2><div class="body"><dl class="sum" id="sum" style="margin:0"></dl><p class="eta" id="eta"></p></div></section>
+    </div>
+  </div>
+
+  <aside class="side" id="side" aria-label="Preview of your choices">
+    <div class="phone" id="phone"><div class="endcard" id="endcard"></div></div>
+    <p class="pnote" id="pNote"></p>
+    <button type="button" class="btn line closep" id="closeP">Close preview</button>
+  </aside>
+</main>
+
+<div class="bar" id="bar"><div class="in">
+  <button type="button" class="btn text" id="prev">Back</button>
+  <div class="state" id="summary" aria-live="polite"></div>
+  <button type="button" class="btn line" id="prevBtn">Preview</button>
+  <button type="button" class="btn text" id="skip" hidden>Skip to the end</button>
+  <button type="button" class="btn main" id="go">Continue</button>
+</div></div>
+
+<script>
+const $ = (id) => document.getElementById(id), esc = CCC.esc, FID = "visual-explainer";
+const DEF = { style: "simple", tone: "light", color: null, font: "", ending: "follow", word: "", script: "", wishes: "", handle: "" };
+const S = { ...DEF }, FILES = []; let CFG = {}, HELP = {}, STEPS = [], step = 0, uploading = 0, notes = {};
+const STYLES = [
+  { id: "simple", name: "Simple", desc: "One line turns into every scene and simple figures act out your idea. For stories, habits and ideas.", color: "#FB5421", font: "Manrope" },
+  { id: "detailed", name: "Detailed", desc: "Cards, charts, lists, logos and your own pictures. For steps, strategies, tools and numbers.", color: "#0A7CFF", font: "Space Grotesk" },
+];
+const ENDS = [
+  { id: "follow", name: "Follow", desc: "They tap Follow", pic: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>' },
+  { id: "comment", name: "Comment a word", desc: "They comment your word and get something", pic: '<path d="M4 5h16v11H10l-4.5 4V16H4z"/>' },
+  { id: "link", name: "Visit a link", desc: "They open your site or the link in your bio", pic: '<path d="M10 14a4 4 0 0 0 5.7 0l3.1-3.1a4 4 0 0 0-5.7-5.7L11.8 6.5M14 10a4 4 0 0 0-5.7 0l-3.1 3.1a4 4 0 0 0 5.7 5.7l1.3-1.3"/>' },
+  { id: "none", name: "Nothing", desc: "The video ends on your last idea", pic: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12h7"/>' },
+];
+const st = () => STYLES.find(x => x.id === S.style), color = () => S.color || st().color, font = () => S.font || st().font;
+const lum = (hex) => { const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const hexOk = (v) => /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v.trim()), normHex = (v) => { let h = v.trim().replace("#", ""); if (h.length === 3) h = h.split("").map(c => c + c).join(""); return "#" + h.toUpperCase(); };
+const press = (sel, on) => document.querySelectorAll(sel).forEach(e => e.setAttribute("aria-pressed", String(!!on(e))));
+const CHK = `<span class="chk" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2 6.4 4.8 9 10 3.4"/></svg></span>`;
+const cleanHandle = () => S.handle.trim().replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, "").replace(/^@/, "").split(/[/?]/)[0];
+const badHandle = () => !!cleanHandle() && !/^[A-Za-z0-9._]{1,30}$/.test(cleanHandle());
+const badFont = () => !!S.font && !/^[A-Za-z0-9 .&'-]{2,40}$/.test(S.font);
+const demo = (s, t) => `/assets/stage/explainer-${s}-${t}`;
+
+function tile(box, it, pic, cls, pick) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "tile " + (cls || ""); b.dataset.id = it.id;
+  b.innerHTML = `<span class="pic" aria-hidden="true">${pic || ""}</span><span class="lab"><b><span class="nm">${esc(it.name)}</span></b><small>${esc(it.desc)}</small></span>${CHK}`;
+  b.onclick = () => { pick(it.id); render(); };
+  $(box).appendChild(b); return b;
+}
+
+/* ---- koraci ---- */
+function makeSteps() {
+  const seen = STEPS.filter(s => s.seen).map(s => s.id), cur = STEPS[step]?.id;
+  STEPS = [["look", "Look"], ["ending", "Ending"], ["words", "Your words"], ...(S.style === "detailed" ? [["pictures", "Pictures"]] : []), ["finish", "Finish"]].map(([id, name]) => ({ id, name, seen: seen.includes(id) }));
+  const i = STEPS.findIndex(s => s.id === cur); if (i >= 0) step = i;
+}
+function show(i, focus = true) {
+  step = Math.max(0, Math.min(STEPS.length - 1, i));
+  document.querySelectorAll(".step").forEach(e => { e.hidden = e.dataset.step !== STEPS[step].id; });
+  closePop(); $("side").classList.remove("open"); scrollTo({ top: 0 }); render();
+  if (focus) { const h = document.querySelector(".step:not([hidden]) h1"); h.tabIndex = -1; h.style.outline = "none"; h.focus({ preventScroll: true }); }
+}
+function missing() {
+  const m = [];
+  if (badFont()) m.push(["check the font name", "look", "x-font", "gfont"]);
+  if (S.ending === "comment" && !S.word.trim()) m.push(["the word people comment", "ending", "x-ending", "endWord"]);
+  if (S.style === "detailed" && uploading) m.push(["pictures still uploading", "pictures", "x-files"]);
+  if (S.style === "detailed" && badHandle()) m.push(["check your Instagram name", "pictures", "x-handle", "handle"]);
+  return m;
+}
+function goTo([, s, sec, field]) {
+  const i = STEPS.findIndex(x => x.id === s); if (i !== step) show(i, false);
+  const e = $(sec); e.scrollIntoView({ behavior: CCC.reduced() ? "auto" : "smooth", block: "center" });
+  e.classList.remove("pulse"); void e.offsetWidth; e.classList.add("pulse"); if (field) setTimeout(() => $(field).focus({ preventScroll: true }), 60);
+}
+
+/* ---- telefon: pravi primer u izabranom stilu i tonu; na koraku „Ending" završni ekran uživo ---- */
+function drawPhone() {
+  const key = demo(S.style, S.tone), box = $("phone"); let v = box.querySelector(`video[data-k="${key}"]`);
+  if (!v) {
+    v = document.createElement("video"); v.dataset.k = key; v.muted = v.loop = v.playsInline = true; v.poster = key + ".jpg"; v.src = key + ".mp4";
+    if (!CCC.reduced()) v.autoplay = true; CCC.retryVideo(v); box.prepend(v);
+  }
+  box.querySelectorAll("video").forEach(x => { const on = x === v; if (on && !x.classList.contains("on") && !CCC.reduced()) x.play().catch(() => {}); if (!on) x.pause(); x.classList.toggle("on", on); });
+  const c = $("endcard"), dark = S.tone === "dark", C = color(), on = STEPS[step]?.id === "ending" && S.ending !== "none", w = S.word.trim();
+  const V = { "--ebg": S.style === "simple" ? (dark ? "#0E0E10" : "#FAF9F7") : (dark ? "#0B0D12" : "#F4F5F7"), "--etx": dark ? "#F4F4F2" : "#141416", "--efi": dark ? "#1B1D24" : "#fff", "--eln": dark ? "rgba(255,255,255,.16)" : "rgba(0,0,0,.12)", "--ec": C, "--eon": lum(C) > .42 ? "#111" : "#fff" };
+  Object.entries(V).forEach(([k, x]) => c.style.setProperty(k, x)); c.style.fontFamily = `"${font()}", "InterUI", sans-serif`;
+  const SEND = '<i><svg viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></i>';
+  c.innerHTML = S.ending === "comment" ? `<p>Comment</p><div class="typed"><span>${esc(w || "YOUR WORD")}</span>${SEND}</div>` : S.ending === "link" ? `<p>Get it here</p><div class="btnx">${esc(w || "Link in bio")}</div>` : `<div class="btnx">Follow</div>`;
+  c.classList.toggle("on", on);
+  $("pNote").textContent = on ? "A sketch of your last screen, in your color and font. Yours is animated in the style you picked." : `Example video. Yours is drawn for your words${C.toUpperCase() !== st().color ? ", in your color" : ""}${S.font ? (C.toUpperCase() !== st().color ? " and font" : ", in your font") : ""}.`;
+}
+
+/* ---- font: spisak iz plugina + bilo koji Google font (pregled preko Google Fonts, kao i sam editor) ---- */
+let fontTimer = null, fontSeq = 0;
+function checkFont() {
+  clearTimeout(fontTimer); const n = S.font, own = !n || Object.values(CFG.fonts || {}).some(f => f.name === n), mine = ++fontSeq;
+  $("fontNote").className = "note"; $("fontNote").textContent = badFont() ? "Type just the name, the way Google Fonts writes it." : "";
+  if (own || badFont()) return;
+  fontTimer = setTimeout(() => {
+    const id = "gf-" + n.replace(/\W+/g, "-").toLowerCase(); let l = $(id);
+    const say = (ok) => { if (mine !== fontSeq) return; $("fontNote").className = "note" + (ok ? "" : " bad"); $("fontNote").textContent = ok ? `Found ${n} on Google Fonts.` : `We couldn't find “${n}” on Google Fonts. Check the spelling, or we use ${st().font} instead.`; drawPhone(); };
+    if (l) return say(l.dataset.ok === "1");
+    l = document.createElement("link"); l.id = id; l.rel = "stylesheet"; l.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(n).replace(/%20/g, "+")}&display=swap`;
+    l.onload = () => { l.dataset.ok = "1"; say(true); }; l.onerror = () => { l.dataset.ok = "0"; say(false); }; document.head.appendChild(l);
+  }, 600);
+}
+
+/* ---- crtanje stanja ---- */
+function render() {
+  makeSteps(); const C = color().toUpperCase(); document.documentElement.style.setProperty("--acc", C);
+  [["#styleGrid", S.style], ["#toneOpts", S.tone], ["#endOpts", S.ending]].forEach(([b, v]) => press(`${b} > .tile`, e => e.dataset.id === v));
+  press("#fontRow button", e => e.dataset.id === S.font); press(".sw", e => e.dataset.c === C);
+  $("ownFont").innerHTML = `${esc(st().font)} <span style="color:var(--muted);font:500 13px/1 var(--body)">${st().name}'s own</span>`; $("ownFont").style.fontFamily = `"${st().font}"`;
+  if (document.activeElement !== $("hex")) $("hex").value = [...document.querySelectorAll(".sw")].some(e => e.dataset.c === C) ? "" : C;
+  $("pick").value = C.toLowerCase();
+  $("colorNote").textContent = S.tone === "light" && lum(C) > .5 ? "This color is very light on a light background. We may deepen it a little so it stays readable." : S.tone === "dark" && lum(C) < .06 ? "This color is very dark on a dark background. We may brighten it a little so it stays readable." : "";
+  $("wordBox").hidden = !["comment", "link"].includes(S.ending);
+  $("wordLabel").textContent = S.ending === "link" ? "What should the button say? (optional)" : "Which word do they comment?"; $("endWord").placeholder = S.ending === "link" ? "Link in bio" : "For example: GUIDE";
+  $("handleWarn").textContent = badHandle() ? "Type it like @yourname." : "";
+  drawPhone();
+  const miss = missing(), last = step === STEPS.length - 1; $("steps").innerHTML = "";
+  STEPS.forEach((s, i) => { const b = document.createElement("button"), bad = miss.some(m => m[1] === s.id), ok = i !== step && s.seen && !bad; if (i === step) { s.seen = true; b.setAttribute("aria-current", "step"); }
+    b.type = "button"; b.className = (i === step ? "on" : "") + (ok ? " ok" : ""); b.innerHTML = `<i>${ok ? "✓" : i + 1}</i>${s.name}`; b.onclick = () => show(i); $("steps").appendChild(b); });
+  $("stepmini").textContent = `${step + 1} of ${STEPS.length} · ${STEPS[step].name}`;
+  $("prev").style.visibility = step ? "" : "hidden"; $("go").textContent = last ? "Start editing" : "Continue"; $("go").disabled = last && miss.length > 0;
+  $("skip").hidden = last || miss.length > 0 || step === STEPS.length - 2;
+  const sum = $("summary"); sum.textContent = ""; const now = miss.filter(m => last || STEPS.findIndex(x => x.id === m[1]) <= step);
+  if (now.length) { sum.append("Still needed: "); now.forEach((m, i) => { if (i) sum.append(", "); const b = document.createElement("button"); b.type = "button"; b.className = "need"; b.textContent = m[0]; b.onclick = () => goTo(m); sum.append(b); }); }
+  else if (!miss.length) sum.textContent = last ? "Everything is set." : "You have everything we need.";
+  if (last) drawSummary(); save();
+}
+function drawSummary() {
+  const e = ENDS.find(x => x.id === S.ending), w = S.word.trim(), n = FILES.filter(f => f.done).length;
+  const L = [["Style", `${st().name}, ${S.tone}`, "look"], ["Brand color", color().toUpperCase(), "look", "", color()], ["Font", font(), "look"],
+    ["Last screen", S.ending === "comment" ? (w ? `Comment “${w}”` : "") : S.ending === "link" ? `Link: “${w || "Link in bio"}”` : e.name, "ending", "Type the word they comment"],
+    ["Your words", [S.script.trim() ? "script added" : "", S.wishes.trim() ? "special wishes added" : ""].filter(Boolean).join(", ").replace(/^./, c => c.toUpperCase()) || "Nothing added", "words"],
+    ...(S.style === "detailed" ? [["Pictures", [n ? `${n} picture${n > 1 ? "s" : ""}` : "", cleanHandle() ? "@" + cleanHandle() : ""].filter(Boolean).join(", ") || "Everything drawn", "pictures"]] : [])];
+  $("sum").innerHTML = L.map(([a, b, , alt, c], i) => `<div><dt>${a}</dt><dd class="${b ? "" : "miss"}">${c ? `<i style="background:${c}"></i>` : ""}${esc(b || alt)}</dd><button type="button" class="lk" data-i="${i}" aria-label="Edit ${a.toLowerCase()}">Edit</button></div>`).join("");
+  $("sum").querySelectorAll("button").forEach(b => { b.onclick = () => show(STEPS.findIndex(s => s.id === L[b.dataset.i][2])); });
+  $("eta").innerHTML = `Usually <b>${CCC.editTime("explainer", CFG.duration)} minutes</b>${CFG.duration ? " for a recording this long" : ""}. You can close this page after you start.`;
+}
+
+/* ---- pomoć uz naslove (help.json) ---- */
+let pop = null;
+function closePop(back) { if (!pop) return; pop.el.remove(); pop.btn.setAttribute("aria-expanded", "false"); if (back) pop.btn.focus(); pop = null; }
+function setupHelp() {
+  Object.entries(HELP.sections || {}).forEach(([sid, h]) => {
+    const sec = sid.startsWith("x-") && $(sid), rec = h.recommended; if (!sec) return;
+    const el = rec && document.querySelector(`#${rec.box} [data-id="${rec.id}"]`);
+    if (el) { const t = document.createElement("span"); t.className = "tag rec"; t.textContent = "Recommended"; (el.querySelector("b") || el).appendChild(t); }
+    const b = document.createElement("button"); b.type = "button"; b.className = "q"; b.textContent = "?"; b.setAttribute("aria-label", `Help: ${h.title}`); b.setAttribute("aria-expanded", "false");
+    b.onclick = (e) => { e.stopPropagation(); const same = pop && pop.btn === b; closePop(); if (same) return;
+      const p = document.createElement("div"); p.className = "pop"; p.setAttribute("role", "dialog"); p.setAttribute("aria-label", h.title); const rn = el && el.querySelector(".nm")?.textContent;
+      p.innerHTML = `<button type="button" class="x" aria-label="Close help">✕</button><h3>${esc(h.title)}</h3><p>${esc(h.what)}</p>${(h.options || []).length ? `<ul>${h.options.map(o => `<li><b>${esc(o.name)}</b>: ${esc(o.when)}</li>`).join("")}</ul>` : ""}${rn ? `<p>Not sure? Pick <b style="color:#fff">${esc(rn)}</b>. ${esc(rec.why)}</p>` : ""}${h.tip ? `<p>${esc(h.tip)}</p>` : ""}`;
+      p.onclick = (e) => e.stopPropagation(); p.querySelector(".x").onclick = () => closePop(true); sec.appendChild(p); b.setAttribute("aria-expanded", "true"); pop = { el: p, btn: b }; p.querySelector(".x").focus({ preventScroll: true }); };
+    sec.querySelector("h2").appendChild(b);
+  });
+  document.addEventListener("click", () => closePop());
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closePop(true); $("side").classList.remove("open"); } });
+}
+
+/* ---- slike (ostaju na računaru, work/<ime>/assets/) ---- */
+const IMG = /\.(png|jpe?g|webp|gif|heic|heif)$/i, SEE = /\.(png|jpe?g|webp|gif)$/i;
+function drawFiles() {
+  $("fileList").innerHTML = "";
+  FILES.forEach(f => {
+    const row = document.createElement("div"); row.className = "file";
+    row.innerHTML = `<div class="th">${f.done && SEE.test(f.file) ? "" : "IMAGE"}</div><div><div class="nm">${esc(f.name)} <span class="sz">${f.done ? "" : Math.round(f.pct || 0) + "%"}</span></div>${f.done ? `<input class="field" type="text" maxlength="200" aria-label="What is ${esc(f.name)}?" placeholder="What is it and when should it show? e.g. my best reel, 40K views" value="${esc(f.note || "")}">` : `<div class="up"><i style="width:${f.pct || 0}%"></i></div>`}</div><button type="button" class="rm" aria-label="Remove ${esc(f.name)}">✕</button>`;
+    if (f.done && SEE.test(f.file)) row.querySelector(".th").style.backgroundImage = `url("/asset/${encodeURIComponent(f.file)}")`;
+    const inp = row.querySelector("input"); if (inp) inp.oninput = (e) => { f.note = notes[f.file] = e.target.value; save(); };
+    row.querySelector(".rm").onclick = async () => { if (f.xhr) f.xhr.abort(); else await fetch("/upload/delete", { method: "POST", body: JSON.stringify({ file: f.file }) }).catch(() => {}); const i = FILES.indexOf(f); if (i >= 0) FILES.splice(i, 1); drawFiles(); render(); };
+    f.row = row; $("fileList").appendChild(row);
+  });
+}
+function upload(file) {
+  if (!IMG.test(file.name)) { $("fileWarn").textContent = `${file.name}: only pictures here (PNG, JPG, WEBP, HEIC).`; return; }
+  const f = { name: file.name, pct: 0, done: false, note: "" }, x = f.xhr = new XMLHttpRequest(); FILES.push(f); uploading++; drawFiles(); render();
+  x.open("POST", "/upload?name=" + encodeURIComponent(file.name));
+  x.upload.onprogress = (e) => { if (!e.lengthComputable) return; f.pct = 100 * e.loaded / e.total; const b = f.row?.querySelector(".up i"); if (b) { b.style.width = f.pct + "%"; f.row.querySelector(".sz").textContent = Math.round(f.pct) + "%"; } };
+  const end = (err) => { uploading--; f.xhr = null; let r = {}; try { r = JSON.parse(x.responseText); } catch (e) { r = { ok: false, error: `${file.name}: upload failed. Please try again.` }; }
+    if (r.ok) { f.done = true; f.file = r.file; } else { const i = FILES.indexOf(f); if (i >= 0) FILES.splice(i, 1); if (err !== "abort") $("fileWarn").textContent = r.error; } drawFiles(); render(); };
+  x.onload = () => end(); x.onerror = () => end(); x.onabort = () => end("abort"); x.send(file);
+}
+function initFiles() {
+  let depth = 0; const files = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+  addEventListener("dragenter", (e) => { if (files(e)) { depth++; document.body.classList.add("over"); } });
+  addEventListener("dragleave", (e) => { if (files(e) && --depth <= 0) { depth = 0; document.body.classList.remove("over"); } });
+  addEventListener("dragover", (e) => { if (files(e)) e.preventDefault(); });
+  addEventListener("drop", (e) => { if (!files(e)) return; e.preventDefault(); depth = 0; document.body.classList.remove("over"); if (S.style !== "detailed" || window.cccSent) return;
+    const i = STEPS.findIndex(s => s.id === "pictures"); if (step !== i) show(i); $("fileWarn").textContent = ""; [...e.dataTransfer.files].forEach(upload); });
+  $("fileIn").onchange = (e) => { $("fileWarn").textContent = ""; [...e.target.files].forEach(upload); e.target.value = ""; };
+  fetch("/api/assets").then(r => r.json()).then(r => { (r.files || []).filter(x => IMG.test(x.file)).forEach(x => FILES.push({ name: x.file, file: x.file, done: true, note: notes[x.file] ?? x.note ?? "" })); drawFiles(); render(); }).catch(() => {});
+}
+
+/* ---- pamćenje: nacrt dok je meni otvoren + izgled iz prošlog videa ---- */
+const DRAFT = `ccc-draft-${FID}`;
+function save() { try { sessionStorage.setItem(DRAFT, JSON.stringify({ S, notes, step })); } catch (e) {} }
+function restore() {
+  let d = null; try { d = JSON.parse(sessionStorage.getItem(DRAFT)); } catch (e) {}
+  if (d && d.S) { Object.assign(S, d.S); notes = d.notes || {}; return d.step || 0; }
+  const l = CFG.last;
+  if (l) {
+    if (STYLES.some(x => x.id === l.explainer_style)) S.style = l.explainer_style;
+    if (["light", "dark"].includes(l.top_style)) S.tone = l.top_style;
+    if (/^#[0-9a-f]{6}$/i.test(l.color || "")) S.color = l.color.toUpperCase();
+    if (ENDS.some(x => x.id === l.ending)) { S.ending = l.ending; S.word = l.ending_word || ""; }
+    S.font = l.explainer_font || ""; S.handle = l.handle ? "@" + l.handle : ""; $("last").hidden = false;
+  }
+  return 0;
+}
+function fill() { $("endWord").value = S.word; $("script").value = S.script; $("wishes").value = S.wishes; $("handle").value = S.handle; $("gfont").value = Object.values(CFG.fonts || {}).some(f => f.name === S.font) ? "" : S.font; checkFont(); }
+
+async function init() {
+  try { const r = await fetch("/api/format/" + FID); if (!r.ok) throw 0; CFG = await r.json(); } catch (e) { location.href = "/"; return; }
+  try { const r = await fetch("/assets/help.json"); if (r.ok) HELP = await r.json(); } catch (e) {}
+  const back = restore();
+  STYLES.forEach(it => { const b = tile("styleGrid", it, `<video src="${demo(it.id, "light")}.mp4" poster="${demo(it.id, "light")}.jpg" muted loop playsinline ${CCC.reduced() ? "" : "autoplay"}></video>`, "big", (id) => { S.style = id; }); CCC.retryVideo(b.querySelector("video")); });
+  const tone = (bg, fg) => `<span class="d" style="background:${bg === "#fff" ? "#D9DEE8" : "#05070B"}"><span class="d-tone" style="background:${bg};color:${fg}"><i></i><i></i></span></span>`;
+  [{ id: "light", name: "Light", desc: "Bright, easy to read on a phone", pic: tone("#fff", "#10131A") }, { id: "dark", name: "Dark", desc: "Deep background, moodier", pic: tone("#1B2130", "#fff") }].forEach(it => tile("toneOpts", it, it.pic, "row", (id) => { S.tone = id; }));
+  ENDS.forEach(it => tile("endOpts", it, `<span class="d d-ic"><svg viewBox="0 0 24 24">${it.pic}</svg></span>`, "row", (id) => { if (S.ending !== id && $("endWord").value) { S.word = ""; $("endWord").value = ""; } S.ending = id; if (id === "comment") setTimeout(() => $("endWord").focus(), 0); }));
+  const box = $("colors"), cs = { ...(CFG.palette || {}) }; if (!Object.values(cs).some(c => c.toUpperCase() === "#FB5421")) box.dataset.x = "1";
+  [...(box.dataset.x ? [["Simple orange", "#FB5421"]] : []), ...(Object.values(cs).some(c => c.toUpperCase() === "#0A7CFF") ? [] : [["Detailed blue", "#0A7CFF"]]), ...Object.entries(cs)].forEach(([n, c]) => { const b = document.createElement("button"); b.type = "button"; b.className = "sw"; b.dataset.c = c.toUpperCase(); b.style.setProperty("--c", c); b.title = n; b.setAttribute("aria-label", `${n} ${c}`); b.onclick = () => { S.color = c.toUpperCase(); render(); }; box.appendChild(b); });
+  const hx = document.createElement("label"); hx.className = "hex"; hx.innerHTML = `<input type="color" id="pick" aria-label="Pick any color"><input type="text" id="hex" maxlength="7" spellcheck="false" placeholder="Your hex code" aria-label="Hex code">`; box.appendChild(hx);
+  $("pick").oninput = (e) => { S.color = e.target.value.toUpperCase(); render(); }; $("hex").oninput = (e) => { if (hexOk(e.target.value)) { S.color = normHex(e.target.value); render(); } };
+  const fr = $("fontRow"), fb = (id, html, fam) => { const b = document.createElement("button"); b.type = "button"; b.dataset.id = id; b.innerHTML = html; b.style.fontFamily = `"${fam}"`; b.onclick = () => { S.font = id; $("gfont").value = ""; checkFont(); render(); }; fr.appendChild(b); return b; };
+  fb("", "", "Manrope").id = "ownFont";
+  Object.entries(CFG.fonts || {}).filter(([id]) => id !== "ccc").forEach(([, f]) => {
+    const faces = f.spec?.faces || []; if (!faces.length) return;
+    const ff = document.createElement("style"); ff.textContent = faces.map(x => `@font-face{font-family:"${f.name}";src:url("/fonts/${encodeURIComponent(x.file)}");font-weight:${x.weight || "100 900"}}`).join(""); document.head.appendChild(ff); fb(f.name, esc(f.name), f.name);
+  });
+  setupHelp(); initFiles(); fill();
+  $("gfont").oninput = (e) => { S.font = e.target.value.replace(/\s+/g, " ").trim(); checkFont(); render(); };
+  $("endWord").oninput = (e) => { S.word = e.target.value; render(); }; $("script").oninput = (e) => { S.script = e.target.value; save(); }; $("wishes").oninput = (e) => { S.wishes = e.target.value; save(); };
+  $("handle").oninput = (e) => { S.handle = e.target.value; render(); };
+  $("fresh").onclick = () => { Object.assign(S, DEF, { script: S.script, wishes: S.wishes }); $("last").hidden = true; fill(); show(0); };
+  $("prev").onclick = () => show(step - 1); $("skip").onclick = () => show(STEPS.length - 1); $("go").onclick = () => step === STEPS.length - 1 ? submit() : show(step + 1);
+  $("prevBtn").onclick = () => $("side").classList.add("open"); $("closeP").onclick = () => { $("side").classList.remove("open"); $("prevBtn").focus(); };
+  makeSteps(); STEPS.forEach((s, i) => { s.seen = i < back; }); show(Math.min(back, STEPS.length - 1), false);
+  const steps = [
+    { el: "#styleGrid", title: "Two ways to explain", text: "Simple acts out one idea. Detailed shows cards, charts and real things." },
+    { el: "#phone", title: "See it before we make it", text: "The example follows your style. On the Ending step you see your own last screen." },
+    { el: "#go", title: "Then start", text: "We cut your recording, draw every scene to your voice and add the captions." },
+  ];
+  const tour = (f) => window.CCCTour && (f ? CCCTour.start("tour_explainer", steps, { returnFocus: $("howBtn") }) : CCCTour.auto("tour_explainer", steps));
+  $("howBtn").onclick = () => { show(0, false); tour(true); }; $("faqBtn").onclick = (e) => window.CCCFaq && CCCFaq.show(e.currentTarget); tour(false);
+}
+function nextScreen() {
+  const li = ["We cut out mistakes, repeated takes, filler words and long pauses.", "We find one idea that carries your whole video and draw every scene to your voice.", "We add the captions, render the video and check it from start to finish."];
+  return `<div class="done"><div class="big"><svg viewBox="0 0 24 24"><path d="M5 12.6 10 17.4 19 7.4"/></svg></div><h1>We're drawing your video</h1><p>You can close this page now. Claude tells you in the chat when it's ready.</p>
+    <div class="next"><section><h2>What happens now</h2><ol>${li.map(x => `<li><span>${x}</span></li>`).join("")}</ol></section>
+      <section><h2>How long it takes</h2><p>Usually ${CCC.editTime("explainer", CFG.duration)} minutes${CFG.duration ? " for a recording this long" : ""}. Keep your computer on and awake.</p></section>
+      <section><h2>Where to find it</h2><p>Next to your original recording, with <b>-CCC-edit</b> at the end of the name. The folder opens by itself.</p></section>
+      <section><h2>Want changes after?</h2><p style="margin-bottom:12px">Tell Claude in the same chat, in plain words:</p><div class="chips">${["make it dark", "the part at 0:12 is too busy", "cut the sentence at 0:22"].map(x => `<span class="chip">${x}</span>`).join("")}</div></section></div></div>`;
+}
+async function submit() {
+  if (window.cccSent || missing().length) return;
+  window.cccSent = true; $("go").disabled = true; $("go").textContent = "Starting…"; const D = S.style === "detailed";
+  const body = { format: FID, explainer_style: S.style, top_style: S.tone, color: S.color, explainer_font: S.font, ending: S.ending, ending_word: ["comment", "link"].includes(S.ending) ? S.word.trim() : "", script: S.script, wishes: S.wishes,
+    handle: D ? cleanHandle() : "", assets: D ? FILES.filter(f => f.done).map(f => ({ file: f.file, note: f.note || "" })) : [] };
+  let res; try { res = await (await fetch("/submit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json(); } catch (e) { window.cccSent = false; CCC.closed(); return; }
+  if (!res.ok) { window.cccSent = false; render(); $("summary").textContent = res.error; return; }
+  CCC.finish(); try { sessionStorage.clear(); } catch (e) {} if (res.duration) CFG.duration = res.duration; window.CCCTour && CCCTour.finish(); $("top").remove(); $("bar").remove();
+  const d = document.createElement("main"); d.innerHTML = nextScreen(); $("app").replaceWith(d); scrollTo(0, 0);
+}
+init();
+</script>
+</body>
+</html>

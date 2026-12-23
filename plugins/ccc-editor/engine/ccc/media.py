@@ -57,7 +57,9 @@ def probe(path: Path) -> dict:
             and not (s.get("disposition") or {}).get("attached_pic")]
     auds = [s for s in info["streams"] if s.get("codec_type") == "audio"]
     if not vids:
-        raise SystemExit("CCC_NO_VIDEO: this file has no video picture (only sound or a cover image).")
+        if not auds:
+            raise SystemExit("CCC_NO_VIDEO: this file has no video picture and no sound.")
+        return _probe_audio(path, info, auds)  # samo glas: Visual Explainer (PLAN §31)
     v = vids[0]
     r_fps = _frac(v.get("r_frame_rate")) or _frac(v.get("avg_frame_rate")) or 30.0
     avg_fps = _frac(v.get("avg_frame_rate")) or r_fps
@@ -108,6 +110,22 @@ def probe(path: Path) -> dict:
     }
 
 
+def _probe_audio(path: Path, info: dict, auds: list[dict]) -> dict:
+    """Snimak glasa bez slike: vremenska osa od 30 fps, slika se crta (Visual Explainer)."""
+    idx = max(range(len(auds)), key=lambda i: _mean_volume(path, i)) if len(auds) > 1 else 0
+    dur = _num((info.get("format") or {}).get("duration")) or max(_num(s.get("duration")) for s in auds)
+    if dur <= 0:  # sirov AAC/ADTS i neki snimači ne upisuju trajanje
+        r = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(path), "-map", "0:a:0", "-f", "null", "-"], capture_output=True, text=True)
+        for line in r.stderr.splitlines()[::-1]:
+            if "time=" in line:
+                hh, mm, ss = line.split("time=")[1].split()[0].split(":")
+                dur = int(hh) * 3600 + int(mm) * 60 + float(ss)
+                break
+    return {"codec": "none", "width": 1080, "height": 1920, "fps": 30.0, "vfr": False, "rotation": 0, "duration": dur, "has_audio": True,
+            "audio_channels": int(auds[idx].get("channels") or 0), "audio_index": idx, "audio_tracks": len(auds), "av_offset": 0.0,
+            "hdr": False, "bit_depth": 8, "audio_only": True}
+
+
 def nearest_standard_fps(fps: float) -> float:
     return min(STANDARD_FPS, key=lambda s: abs(s - fps))
 
@@ -117,6 +135,12 @@ def normalize(src: Path, info: dict, video_out: Path, audio_out: Path) -> dict:
     video_out.parent.mkdir(parents=True, exist_ok=True)
     audio_out.parent.mkdir(parents=True, exist_ok=True)
     fps = info["fps"]
+    if info.get("audio_only"):  # samo glas: prazna slika iste dužine, da rez, provere i vraćanje iz originala rade isto
+        run("ffmpeg", "-hide_banner", "-y", "-f", "lavfi", "-i", f"color=c=black:s=270x480:r=30:d={info['duration'] + 0.2:.3f}",
+            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(video_out))
+        args = ["ffmpeg", "-hide_banner", "-y", "-i", str(src), "-map", f"0:a:{info.get('audio_index', 0)}", "-vn"]
+        run(*args, *(["-ac", "2"] if int(info.get("audio_channels") or 0) > 2 else []), "-ar", "48000", "-c:a", "pcm_s24le", str(audio_out))
+        return {"fps": 30.0, "reencoded": True, "portrait_fit": False, "hdr_to_sdr": False}
     w, h = info["width"], info["height"]
     # Uspravan snimak koji nije tačno 9:16 (Android 9:20, 3:4, 4:5…) → tačno 1080×1920 (cover): lice, titlovi i
     # hook se računaju u tom kadru. Bez ovoga Basic je crtao sliku uvećanu/odsečenu (QA 0.8.0, P0).

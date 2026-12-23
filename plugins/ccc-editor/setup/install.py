@@ -48,6 +48,11 @@ FONTS = {  # all OFL / freely redistributable (Google Fonts, rsms/inter): name â
                                     "b24f1812584816958afcf22e22d08e44318c5e51651e25d2438efdde389b33b1"),
     "Geist-Variable.ttf": (f"{GF}/geist/Geist%5Bwght%5D.ttf",
                            "73894e0448cae90a92b6c2f8732b7bb9acb7b94c418bff559dad4a18e1de9659"),
+    # Visual Explainer: the fonts its two styles are drawn with (engine/ccc/explainer.py)
+    "Manrope-Variable.ttf": (f"{GF}/manrope/Manrope%5Bwght%5D.ttf",
+                             "3ae11c49db0455a3cc33e37d380f20fdb8c7f8b41dc07625c177e3d87a9d6ae6"),
+    "SpaceGrotesk-Variable.ttf": (f"{GF}/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf",
+                                  "acad6de1fc93436f5c0f1f4137751ef04f1aea3063e7036535970ffcfbd79f72"),
     # Font choices for captions + hook (engine/ccc/fonts.py)
     "Poppins-Light.ttf": (f"{GF}/poppins/Poppins-Light.ttf", "650ba57fa99d12ec40c31ccfb680be656be4497fbe14164617d67e32ffe9cd46"),
     "Poppins-SemiBold.ttf": (f"{GF}/poppins/Poppins-SemiBold.ttf", "d3bf1bdaf0550e83da9ac0b1d1d9fe6db086835a83aa28578e609a394b9a0286"),
@@ -328,7 +333,7 @@ def install_fonts(home: Path) -> None:
     for f in fonts.glob("*.ttf"):  # render copy follows the verified font (updated font â†’ updated copy)
         if not (pub / f.name).exists() or (pub / f.name).stat().st_size != f.stat().st_size:
             shutil.copy2(f, pub / f.name)
-    ok("fonts (Inter, TikTok Sans, Instrument Serif, Montserrat, Poppins, Plus Jakarta Sans, Bricolage Grotesque, Geist, Instrument Sans)")
+    ok("fonts (Inter, TikTok Sans, Instrument Serif, Montserrat, Poppins, Plus Jakarta Sans, Bricolage Grotesque, Geist, Instrument Sans, Manrope, Space Grotesk)")
 
 
 def whisper_ok(target: Path) -> bool:

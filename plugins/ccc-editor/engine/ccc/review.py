@@ -122,7 +122,11 @@ def client_report(p: dict, exported: str | None, sources=None) -> str:
     if notable:
         lines.append("Cut moments (original video time):")
         lines += notable
-    if hook:
+    drawn = (p.get("layout") or {}).get("type") == "explainer"  # Visual Explainer: nema hook, titl i kameru da se bira
+    if drawn:
+        from .explainer import describe_look
+        lines.append(describe_look(p))
+    elif hook:
         pos = hook.get("position", "")
         style = HOOK_NAMES.get(hook['style'], hook['style'])
         if (p.get("layout") or {}).get("type") == "dynamic":
@@ -136,9 +140,10 @@ def client_report(p: dict, exported: str | None, sources=None) -> str:
     else:
         lines.append("Text hook: none")
     cs = p.get("caption_style", "clean")
-    lines.append(f"Captions: {CAPTION_NAMES.get(cs, cs)}"
-                 + (f" with your color {p.get('caption_accent')}" if cs == "karaoke" and p.get("caption_accent") else ""))
-    lines.append("Camera: " + ("zoom on jump cuts" if p.get("camera") else "static"))
+    if not drawn:
+        lines.append(f"Captions: {CAPTION_NAMES.get(cs, cs)}"
+                     + (f" with your color {p.get('caption_accent')}" if cs == "karaoke" and p.get("caption_accent") else ""))
+        lines.append("Camera: " + ("zoom on jump cuts" if p.get("camera") else "static"))
     if p.get("audio"):
         lines.append(f"Audio: cleaned and leveled to {p['audio']['after']['lufs']} LUFS (Instagram/TikTok standard)")
     # svaki format sa gornjim delom (Split, Dynamic): izvori pravih vizuala uvek u izveštaju (SKILL.md, pravilo 7;
@@ -157,6 +162,6 @@ def client_report(p: dict, exported: str | None, sources=None) -> str:
             lines.append("Real visuals used (with sources, so you can check you're OK showing them):")
             lines += rv
     other = "Karaoke" if p.get("caption_style", "clean") == "clean" else "Clean"  # primer nikad nije stil koji već ima
-    lines.append("Want changes? Just tell me, e.g. \"bring back the part at 0:22\", \"make the hook shorter\", "
-                 f"\"switch captions to {other}\".")
+    lines.append("Want changes? Just tell me, e.g. \"bring back the part at 0:22\", "
+                 + ("\"make it dark\", \"the part at 0:12 is too busy\"." if drawn else f"\"make the hook shorter\", \"switch captions to {other}\"."))
     return "\n".join(lines)

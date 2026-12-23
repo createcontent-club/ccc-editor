@@ -26,12 +26,13 @@ from .project import FONTS, HOME
 # Šta je klijent već video na stranicama (vodič) — port je svaki put drugi, pa pregledač ne može da zapamti;
 # pamti editor na računaru klijenta (PLAN §14, faza 3).
 UI_STATE = HOME / "ui-state.json"
-UI_KEYS = {"tour_menu", "tour_format", "tour_studio"}
+UI_KEYS = {"tour_menu", "tour_format", "tour_studio", "tour_explainer"}
 # Izgled iz klijentovog poslednjeg videa, po formatu (PLAN §30.17): meni ga ponudi popunjenog, pa klijent menja samo hook.
 # Tekst hooka, fajlovi i linkovi se NE pamte, oni pripadaju jednom videu.
 LAST_LOOK = HOME / "last-look.json"
 LOOK_KEYS = ("hook_style", "hook_position", "hook_duration", "caption_style", "font", "color", "camera", "pacing",
-             "visual_style", "visual_motion", "top_style", "web", "sfx")
+             "visual_style", "visual_motion", "top_style", "web", "sfx",
+             "explainer_style", "explainer_font", "ending", "ending_word", "handle")
 
 
 def last_look() -> dict:
@@ -160,6 +161,13 @@ def run(job, p: dict, timeout: float = 1800, open_browser: bool = True,
             except (OSError, ValueError, KeyError, TypeError):
                 return (p.get("source") or {}).get("duration")
 
+        def _audio_only(self):
+            """Klijent je poslao samo glas: ostali formati traže sliku, pa ih glavni meni prikazuje kao nedostupne."""
+            try:
+                return bool(json.loads((job.dir / "project.json").read_text())["source"].get("audio_only"))
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                return bool((p.get("source") or {}).get("audio_only"))
+
         def _trusted(self, post: bool) -> bool:
             """Samo naša stranica (revizija 24.11.): Host mora biti naša lokalna adresa (DNS rebinding: tuđi domen koji
             pokazuje na 127.0.0.1), a POST sme samo sa naše stranice (Origin/Sec-Fetch-Site: CSRF sa otvorene tuđe
@@ -206,14 +214,15 @@ def run(job, p: dict, timeout: float = 1800, open_browser: bool = True,
                 f = formats.BY_ID.get(fid)
                 if not f or (f["status"] != "ready" and not formats.DEV):
                     return self._send(302, b"", "text/plain", {"Location": "/"})
-                return self._page("format.html")
+                return self._page("explainer.html" if f["layout"] == "explainer" else "format.html")
             if path == "/logo.png":
                 return self._send(200, (PAGE_DIR / "logo.png").read_bytes(), "image/png")
             if path == "/api/hook-ideas":  # ideje za hook iz transkripta (prepare ga puni u pozadini)
                 from .hook_ideas import for_job
                 return self._json(for_job(job.dir))
             if path == "/api/menu":
-                return self._json({"formats": formats.menu(), "video": p["name"], "last": last_look().get("_last"), "duration": self._duration()})
+                return self._json({"formats": formats.menu(), "video": p["name"], "last": last_look().get("_last"), "duration": self._duration(),
+                                   "audio_only": self._audio_only()})
             if path == "/api/hook-looks":  # živi pregled: isti hook u svim stilovima, prelom iz hook.py
                 from .hook import looks
                 q = {k: v[0] for k, v in urllib.parse.parse_qs(self.path.partition("?")[2]).items()}
@@ -299,7 +308,7 @@ def run(job, p: dict, timeout: float = 1800, open_browser: bool = True,
             try:
                 data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
                 result.update(formats.validate(data))
-                if formats.get(data.get("format"))["layout"] in formats.VISUAL_LAYOUTS:  # fajlovi + napomene klijenta
+                if formats.get(data.get("format"))["layout"] in (*formats.VISUAL_LAYOUTS, "explainer"):  # fajlovi + napomene klijenta
                     d = job.dir / "assets"
                     result["assets"] = [{"file": Path(str(x.get("file", ""))).name, "note": str(x.get("note") or "")[:300]}
                                         for x in data.get("assets") or [] if (d / Path(str(x.get("file", ""))).name).is_file()]

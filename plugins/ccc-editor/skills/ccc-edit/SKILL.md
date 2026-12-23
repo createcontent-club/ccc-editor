@@ -1,7 +1,7 @@
 ---
 name: ccc-edit
-description: Create Content Club (CCC) video editor: edits a client's raw talking-head video into a finished vertical reel (tight cuts, text hook, captions, fonts, pacing, camera zooms, clean -14 LUFS audio) after the CCC Editing Style Menu. ALWAYS use this skill (never improvise with other tools) whenever the user types /ccc-edit, gives or drags in a video file (.mov, .mp4, .m4v), says a video is ready, or asks to edit, cut or caption a video or reel, or asks for changes to a video this skill edited.
-when_to_use: Trigger phrases: "/ccc-edit", "my new video is ready", "new video", "edit my video", "edit this video", "edit my reel", "make a reel", "cut this video", "add captions", "ccc", "ccc edit", "basic edit", a pasted or dragged path ending in .mov/.mp4/.m4v, "bring back the part at 0:22", "make the hook shorter", "switch captions", "change the font", "make it more chill".
+description: Create Content Club (CCC) video editor: edits a client's raw talking-head video into a finished vertical reel (tight cuts, text hook, captions, fonts, pacing, camera zooms, clean -14 LUFS audio), or draws a whole animated video to a voice recording (Visual Explainer), after the CCC Editing Style Menu. ALWAYS use this skill (never improvise with other tools) whenever the user types /ccc-edit, gives or drags in a video file (.mov, .mp4, .m4v) or a voice recording (.m4a, .mp3, .wav) for a video, says a video is ready, asks to edit, cut or caption a video or reel, asks for a faceless, animated or explainer video from their voice, or asks for changes to a video this skill edited.
+when_to_use: Trigger phrases: "/ccc-edit", "my new video is ready", "new video", "edit my video", "edit this video", "edit my reel", "make a reel", "cut this video", "add captions", "ccc", "ccc edit", "basic edit", "visual explainer", "faceless video", "animate my voiceover", a pasted or dragged path ending in .mov/.mp4/.m4v/.m4a/.mp3/.wav, "bring back the part at 0:22", "make the hook shorter", "switch captions", "change the font", "make it more chill".
 argument-hint: "[drag your video here]"
 ---
 
@@ -55,7 +55,7 @@ CCC_HOME="${CLAUDE_PLUGIN_DATA}" bash "${CLAUDE_PLUGIN_ROOT}/ccc"
 | 1 | a `CCC_<CODE>: …` stop or a wrong input, the message says why | act on the message (tables in Steps 2 and 5) |
 | 2 | Style Menu: no choice (`CCC_PICKER_TIMEOUT`) or the browser never opened it (`CCC_PICKER_NOT_OPENED`) | ask the questions in Claude Code (Step 2 fallback) |
 | 3 | `CCC_NOT_INSTALLED` | Step 0 |
-| 4 | `CCC_CHECK_FAILED`: the finished video failed a check in round 1 or 2, **nothing was exported yet** | fix the ❌ lines (Step 5 table), build again; in round 3 it goes on to the review and export |
+| 4 | `CCC_CHECK_FAILED`: the finished video failed a check in round 1 or 2, **nothing was exported yet** (a cut problem shows up before the render) | fix the ❌ lines (Step 5 table), build again; in round 3 it goes on to the review and export |
 | 5 | `CCC_CRASH`: a bug in the engine (details in the log file it names) | don't retry in a loop: once more at most, then the support line + the log path |
 
 **Support line.** When something crashed and you can't fix it (setup keeps failing, the video can't be processed), run `ccc support-info` and tell the client: *"Something went wrong that I can't fix on my own. Please message us in your 1-on-1 chat on Discord and paste the block below, we'll help."* Add one short sentence about what failed, then show the block it printed (versions, system, install state, last error, no personal data; it is also saved as `support-info.txt` in the editor's data folder if they prefer to send a file).
@@ -69,6 +69,7 @@ All files are in `${CLAUDE_PLUGIN_ROOT}/skills/ccc-edit/`:
 | File | Read it |
 |---|---|
 | `formats/<format>.md` | always, once the format is known (Step 2). It wins over this file where they differ |
+| `explainer/simple.md`, `explainer/detailed.md` | Visual Explainer, only when you draw or change the video yourself. The `scene-designer` agent reads it on its own |
 | `research.md` | Split and Dynamic, before looking for material (Step 4) |
 | `principles.md` | Split and Dynamic, before the review (Step 5). How CCC judges a visual |
 | `design.md` | only when you draw or change a scene yourself. The `scene-designer` agent reads it on its own |
@@ -137,6 +138,7 @@ When `picker` ends with exit code 0, the choices (including `format`) are in its
 | prepare says | Do |
 |---|---|
 | `CCC_LANGUAGE_NOT_SUPPORTED:<lang>` (older versions: `CCC_NOT_ENGLISH`) | *"Right now the editor works with English and Italian speech. This video is in <language>. Send an English or Italian take and I'll edit it right away."* |
+| `CCC_AUDIO_ONLY` | *"This is a voice recording, so I can turn it into a Visual Explainer: the whole video is drawn to your voice. Or send me the video file for the other formats."* |
 | `CCC_NO_SOUND` / `CCC_NO_SPEECH` | *"I can't hear any speech in this file (no sound / only music). Send the recording with your voice."* |
 | `CCC_PROJECT_EXISTS` | this exact video was already prepared, keep using that project (go to Step 6 for changes). Only if the client clearly wants to start over: `ccc prepare "<video>" --force` (deletes the old edit). |
 | `CCC_NAME_TAKEN` | you passed a `--name` that belongs to another video, run `ccc name` again and use what it prints |
@@ -152,7 +154,7 @@ ccc choices <name> format=basic hook_text='…' hook_style=stack hook_position=b
 ```
 (It prints the saved choices, check that `hook_text` came through exactly as the client wrote it.)
 
-Values: `format` an id from `ccc formats` · `hook_style` card|paper|noir (Glass Serif)|glass|box|serif|color|stack · `hook_key` the key phrase to highlight on a Card, Paper or Glass Serif hook, copied from the hook text (without it one is picked automatically) · `hook_position` below|above · `hook_duration` start|full (Basic only: `full` keeps the hook on screen the whole video) · `caption_style` card|paper|glass|clean|karaoke|box|minimal · `font` ccc|poppins|jakarta|bricolage|geist|instrument · `pacing` fast|chill · `color` hex or yellow|green|blue|orange|pink|red|purple|cyan · `camera` zoom|static · empty `hook_text=` means no hook · Split and Dynamic: `visual_style` editorial|interface|classic · `visual_motion` calm|punchy · `top_style` dark|light · `web` on|off · `links="url url"` · Dynamic only: `sfx` on|off.
+Values: `format` an id from `ccc formats` · `hook_style` card|paper|noir (Glass Serif)|glass|box|serif|color|stack · `hook_key` the key phrase to highlight on a Card, Paper or Glass Serif hook, copied from the hook text (without it one is picked automatically) · `hook_position` below|above · `hook_duration` start|full (Basic only: `full` keeps the hook on screen the whole video) · `caption_style` card|paper|glass|clean|karaoke|box|minimal · `font` ccc|poppins|jakarta|bricolage|geist|instrument · `pacing` fast|chill · `color` hex or yellow|green|blue|orange|pink|red|purple|cyan · `camera` zoom|static · empty `hook_text=` means no hook · Split and Dynamic: `visual_style` editorial|interface|classic · `visual_motion` calm|punchy · `top_style` dark|light · `web` on|off · `links="url url"` · Dynamic only: `sfx` on|off · Visual Explainer only: `explainer_style` simple|detailed · `top_style` dark|light · `explainer_font='Google Font name'` · `ending` follow|comment|link|none · `ending_word=GUIDE` · `handle` · `script='the exact spoken text'` · `wishes='…'`.
 
 ## Step 3. Editorial pass (your judgment, once `prepare` is done)
 
@@ -182,7 +184,7 @@ Each line is one spoken chunk with its first–last word id. For a cut **inside*
 
 ## Step 4. Material and design
 
-**Basic:** only the "Judgment" items of its format file, then Step 5.
+**Basic:** only the "Judgment" items of its format file, then Step 5. **Visual Explainer:** Step 4 of its format file.
 
 **Split Screen and Dynamic Edit,** in this order:
 

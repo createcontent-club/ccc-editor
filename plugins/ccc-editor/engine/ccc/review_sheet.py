@@ -87,8 +87,9 @@ def _pages(rows: list[tuple[int, list[tuple]]], cols: int, out_dir: Path, stem: 
     return out
 
 
-def make_pages(job, p: dict, items: list[dict], motion: dict[int, dict] | None = None) -> dict:
-    """{"pages": [...], "motion": [...]}: stranice kadrova i trake pokreta. items imaju vremena iz rendera."""
+def make_pages(job, p: dict, items: list[dict], motion: dict[int, dict] | None = None, turns: list[float] | None = None) -> dict:
+    """{"pages": [...], "motion": [...]}: stranice kadrova i trake pokreta. items imaju vremena iz rendera.
+    turns = počeci najvećih promena (Visual Explainer: jedan crtež, bez scena): po jedna traka od 0,9 s za svaku."""
     video, out_dir = job.dir / "final.mp4", job.dir / "review"
     out_dir.mkdir(exist_ok=True)
     for f in [*out_dir.glob("page-*.jpg"), *out_dir.glob("motion-*.jpg"), out_dir / "sheet.jpg"]:
@@ -108,7 +109,7 @@ def make_pages(job, p: dict, items: list[dict], motion: dict[int, dict] | None =
 
     flagged, enters, seen, own = [], [], set(), 0
     for n, it in enumerate(items, 1):
-        if it["kind"] in ("hook", "section"):
+        if it["kind"] in ("hook", "section") or (it["kind"] == "explainer" and turns is not None):
             continue
         s, e, y = float(it["start"]), float(it["end"]), view(p, it)
         m = (motion or {}).get(n) or {}
@@ -124,6 +125,10 @@ def make_pages(job, p: dict, items: list[dict], motion: dict[int, dict] | None =
             row = [(f"{n} ulaz {s + d:.2f}s", min(s + d, e - 0.05), y) for d in ENTER_AT]
             (flagged if m.get("blank") else enters).append(row)
         seen.add(key)
+    y = view(p, items[0]) if items else (0, 1920)
+    for t in turns or []:
+        enters.append([(f"{t + .9 * i / (STRIP - 1):.2f}s", t + .9 * i / (STRIP - 1), y) for i in range(STRIP)])
+        own += 1
     strips = (flagged + enters)[:STRIP_ROWS + own]
     if strips:
         sw = (MAX_W - PAD * (STRIP + 1)) // STRIP

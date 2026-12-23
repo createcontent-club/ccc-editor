@@ -50,6 +50,8 @@ try {
   serveUrl = await bundle({entryPoint: path.join(here, 'src', 'index.ts'), publicDir: pub, onSymlinkDetected: () => {},
     webpackOverride: (c) => ({...c, resolve: {...c.resolve, alias: {...c.resolve?.alias,
       'ccc-kit': path.join(here, 'src', 'custom', 'all.tsx'),
+  'ccc-explainer-simple': path.join(here, 'src', 'explainer', 'simple', 'index.ts'),
+  'ccc-explainer-detailed': path.join(here, 'src', 'explainer', 'detailed', 'index.ts'),
       'ccc-job-scenes': process.env.CCC_SCENES || path.join(here, 'src', 'custom', 'none.tsx')}}})});
   const composition = await selectComposition({serveUrl, id: 'CccEdit', inputProps});
   browser = await openBrowser('chrome');

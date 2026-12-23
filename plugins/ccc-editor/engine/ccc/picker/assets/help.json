@@ -342,6 +342,81 @@
    "title": "Which words should stand out?",
    "what": "The highlighted words catch the eye first. Pick the result or the surprise, not the filler words.",
    "tip": "Tap a word to start again from it, or tap the word next to the highlight to make it longer."
+  },
+  "x-style": {
+   "title": "Simple or Detailed?",
+   "what": "Two ways to draw your voice. Both are made from scratch for every video.",
+   "options": [
+    {
+     "name": "Simple",
+     "when": "One idea, a story, a habit, psychology. Calm, very little on screen, easy to follow."
+    },
+    {
+     "name": "Detailed",
+     "when": "Steps, strategies, tools, numbers. More on screen: cards, charts, lists, logos and your own pictures."
+    }
+   ],
+   "recommended": {
+    "box": "styleGrid",
+    "id": "simple",
+    "why": "It fits almost any topic."
+   }
+  },
+  "x-tone": {
+   "title": "Light or dark?",
+   "what": "The background of the whole video. Your color is the accent in both.",
+   "recommended": {
+    "box": "toneOpts",
+    "id": "light",
+    "why": "It is the easiest to read on a phone."
+   }
+  },
+  "x-color": {
+   "title": "Where is my color used?",
+   "what": "On the one thing that matters in each scene, on key words in the captions and on the last button.",
+   "tip": "Pick a bright, saturated color. If it is hard to read on your background we adjust it a little and tell you."
+  },
+  "x-font": {
+   "title": "Which font?",
+   "what": "One font for the whole video. Each style comes with its own, and you can use any font from Google Fonts.",
+   "tip": "Bold, simple fonts read best on a phone."
+  },
+  "x-ending": {
+   "title": "What should people do at the end?",
+   "what": "The last screen should match the last thing you say.",
+   "options": [
+    {
+     "name": "Follow",
+     "when": "You ask people to follow you."
+    },
+    {
+     "name": "Comment a word",
+     "when": "You promise something to people who comment."
+    },
+    {
+     "name": "Visit a link",
+     "when": "You send people to your site or bio."
+    },
+    {
+     "name": "Nothing",
+     "when": "You end on the idea itself."
+    }
+   ],
+   "tip": "Say something else in the recording? We go with your voice and tell you."
+  },
+  "x-script": {
+   "title": "Why add my script?",
+   "what": "We listen to your recording either way. The script helps with names, brands and numbers that are easy to mishear.",
+   "tip": "It doesn't need to match word for word."
+  },
+  "x-files": {
+   "title": "Do I need pictures?",
+   "what": "No. Without them everything is drawn. Add only things that are really yours: covers, results, your product.",
+   "tip": "Write what each picture is, so it lands on the right sentence."
+  },
+  "x-handle": {
+   "title": "Why my Instagram name?",
+   "what": "So a drawn profile can carry your real name. We only ever look at your own public profile, and never log in."
   }
  },
  "examples": {
@@ -397,7 +472,7 @@
  "faq": [
   {
    "q": "How long does it take?",
-   "a": "Usually 10 to 20 minutes for Basic Edit and 30 to 65 minutes for Split Screen and Dynamic Edit, because every scene is designed for your video (a long one can take over an hour and a half). Claude tells you in the chat when it's ready."
+   "a": "Usually 10 to 20 minutes for Basic Edit and 15 to 40 minutes for Visual Explainer and 30 to 65 minutes for Split Screen and Dynamic Edit, because every scene is designed for your video (a long one can take over an hour and a half). Claude tells you in the chat when it's ready."
   },
   {
    "q": "Does my video leave my computer?",
@@ -410,6 +485,10 @@
   {
    "q": "Do I have to pick everything again next time?",
    "a": "No. The menu remembers the look of your last video: style, color, font, hook and captions. You only write a new hook. Click Start fresh to go back to our recommended picks."
+  },
+  {
+   "q": "Can I send only my voice?",
+   "a": "Yes. Send a voice memo or any audio file and choose Visual Explainer: the whole video is drawn to your voice. We still cut out mistakes, repeated takes and pauses."
   },
   {
    "q": "I filmed horizontally. Can I still use it?",
@@ -436,6 +515,13 @@
   "title": "Which format is right for me?",
   "questions": [
    {
+    "id": "voice",
+    "q": "Is this only your voice, or a video where you'd rather not be on screen?",
+    "hint": "A voice memo, a voiceover, a script you read out loud.",
+    "yes": "visual-explainer",
+    "no": "q:show"
+   },
+   {
     "id": "show",
     "q": "Do you talk about things you could show on screen?",
     "hint": "An app, a brand, a website, a news story, a result or a number.",
@@ -460,7 +546,8 @@
   "results": {
    "split-screen": "Split Screen. You stay in the bottom half and what you talk about is shown above you: animated visuals, real logos and headlines, or your own files.",
    "basic": "Basic Edit. Just you, edited the CCC way: tight cuts, a hook, captions and zooms. Perfect when the video is all about what you say.",
-   "dynamic": "Dynamic Edit. You stay the star of the video and it keeps moving: cards with real proof under your captions, split scenes and short full-screen visuals, with sound effects on the changes."
+   "dynamic": "Dynamic Edit. You stay the star of the video and it keeps moving: cards with real proof under your captions, split scenes and short full-screen visuals, with sound effects on the changes.",
+   "visual-explainer": "Visual Explainer. We draw the whole video to your voice, so nobody has to be on camera. Pick Simple for one idea or Detailed for steps and numbers."
   }
  }
 }

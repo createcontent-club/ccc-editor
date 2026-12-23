@@ -14,4 +14,6 @@ Config.setDelayRenderTimeoutInMilliseconds(90_000);
 // Isto pravilo je u probe.mjs.
 Config.overrideWebpackConfig((c) => ({...c, resolve: {...c.resolve, alias: {...(c.resolve?.alias as object),
   'ccc-kit': path.join(process.cwd(), 'src', 'custom', 'all.tsx'),
+  'ccc-explainer-simple': path.join(process.cwd(), 'src', 'explainer', 'simple', 'index.ts'),
+  'ccc-explainer-detailed': path.join(process.cwd(), 'src', 'explainer', 'detailed', 'index.ts'),
   'ccc-job-scenes': process.env.CCC_SCENES || path.join(process.cwd(), 'src', 'custom', 'none.tsx')}}}));

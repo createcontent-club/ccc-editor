@@ -50,7 +50,7 @@ MAX_FPS = 60.5  # izvoz nikad iznad 60 fps (Instagram/TikTok/telefoni)
 
 def fps_mult(p: dict) -> int:
     """Koliko puta više frejmova od izvora renderujemo: Split Screen 2× (25 → 50, 30 → 60), ali nikad preko 60 fps."""
-    if (p.get("layout") or {}).get("type") not in ("split", "dynamic"):
+    if (p.get("layout") or {}).get("type") not in ("split", "dynamic", "explainer"):
         return 1
     return max(1, min(2, int(MAX_FPS // float(p["fps"]))))
 
@@ -58,7 +58,9 @@ def fps_mult(p: dict) -> int:
 def render_props(job: Job, p: dict) -> Path:
     from .scenes import activate
     activate(job, p)  # scene pisane za ovaj video (work/<ime>/scenes) → bundler
-    top, start = top_spec(job, p), captions_from(p)
+    from .explainer import is_explainer, spec as explainer_spec
+    exp = is_explainer(p)
+    top, start = (None, 0.0) if exp else (top_spec(job, p), captions_from(p))
     cut = hook_cut(p, top, start or p["hook"]["end"]) if p.get("hook") else None
     props = {
         "video": p["media"]["video"],
@@ -66,12 +68,13 @@ def render_props(job: Job, p: dict) -> Path:
         "audio": (p.get("sfx") or {}).get("file") or p["media"]["voice"],
         "fps": p["fps"],
         "segments": p["segments"],
-        "captions": p.get("captions", []),
+        "captions": [] if exp else p.get("captions", []),  # Visual Explainer crta titl u svom stilu
+        **({"explainer": explainer_spec(job, p)} if exp else {}),
         "captionY": p.get("captionY", 1180),
         "captionStyle": p.get("caption_style") or "clean",
         "captionAccent": p.get("caption_accent") or "#FFE600",
         # Uvek eksplicitno: Remotion inače popuni nedostajuća polja podrazumevanim (probnim) vrednostima.
-        "hook": {**p["hook"], "end": cut or start or p["hook"]["end"], **({"cut": True} if cut else {})} if p.get("hook") else None,
+        "hook": {**p["hook"], "end": cut or start or p["hook"]["end"], **({"cut": True} if cut else {})} if p.get("hook") and not exp else None,
         "camera": p.get("camera") or [],
         "font": font_spec(p.get("font")),  # set fontova za titlove + hook (engine/ccc/fonts.py)
         "layout": p.get("layout"),          # None = ceo kadar; {"type": "split", "line", "cropY"} = Split Screen
@@ -95,6 +98,13 @@ def render(job: Job, p: dict, preview: bool) -> tuple[Path, float]:
         try:
             return _render(job, p, preview)
         except RenderFailed as err:
+            if (p.get("layout") or {}).get("type") == "explainer" and not p.get("explainer_fallback"):
+                from .scenes import errors_in
+                why = next(iter(errors_in(err.full).values()), str(err).splitlines()[-1][:200])
+                p["explainer_fallback"] = why  # klijent uvek dobija video: rezervni crtež, pa popravka
+                job.save(p)
+                print(f"! rezerva: Video.tsx je pukao u renderu ({why}); crta se ugrađen crtež")
+                continue
             lines = on_render_error(job, p, err.full) if left else []
             if not lines:
                 raise SystemExit(str(err))

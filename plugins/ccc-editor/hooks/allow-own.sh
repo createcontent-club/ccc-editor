@@ -24,7 +24,7 @@ allow() {
 refuse_agent() {  # the designer agent: everything else; the main session: only looking at the editor's own files with the shell
   case "$(field agent_type)" in *scene-designer) ;; *) refuse_look; return 0 ;; esac
   printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' \
-    "Only the ccc commands from design.md run here, one per call, without pipes, redirects or cd. To look at a file use Read with the full path a ccc command printed (ccc scene-assets lists the material, ccc idea the files folder). To change plan.json or a scene use Read, then Edit or Write."
+    "Only the ccc commands from your guide run here, one per call, without pipes, redirects or cd. To look at a file use Read with the full path a ccc command printed (ccc scene-assets lists the material, ccc idea the files folder). To change plan.json or a scene use Read, then Edit or Write."
   exit 0
 }
 # `cat`/`ls` on the editor's files also asks the client (23.12., second trial): Read does not, so point Claude there.
@@ -32,9 +32,9 @@ refuse_look() {
   local c
   c="$(field command | sed 's/\\"/"/g')"
   case "$c" in cat\ * | head\ * | tail\ * | ls\ * | jq\ * | grep\ * | find\ * | python\ * | python3\ *) ;; *) return 0 ;; esac
-  case "$c" in *"$DATA"/work/* | *"$HOME"/.ccc-editor/* | *"$ROOT"/skills/*) ;; *) return 0 ;; esac
+  case "$c" in *"$DATA"/work/* | *"$HOME"/.ccc-editor/* | *"$ROOT"*) ;; *) return 0 ;; esac
   printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' \
-    "Look at the editor files with Read (full path), not with the shell: Read needs no approval from the client. Change them with Edit or Write, or with a ccc command."
+    "Look at the editor files with Read (full path), not with the shell: Read needs no approval from the client. Guides are in skills/ccc-edit (formats, explainer, examples); what a command can do is in SKILL.md and the format file. Change them with Edit or Write, or with a ccc command."
   exit 0
 }
 unesc() {  # only \" and \\ are expected; any other escape (\n, \t, \u…) → not approved

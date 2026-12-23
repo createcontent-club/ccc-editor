@@ -32,7 +32,7 @@ KIND = {"flow": "Flow", "image": "Slika", "screenshot": "Screenshot", "headline"
         "versus": "Versus", "photo": "Fotografija", "filter": "Filter", "chart": "Grafikon", "stat": "Broj", "post": "Objava",
         "news": "Vest", "mediatext": "Medij + tekst", "posts": "Objave", "logo": "Logo", "video": "Snimak", "key": "Poziv",
         "spotlight": "Hook (spotlight)", "steps": "Koraci", "week": "Nedelja", "chat": "Chat", "notify": "Notifikacije",
-        "comment": "Komentar", "speech": "Govor"}
+        "comment": "Komentar", "speech": "Govor", "explainer": "Crtež"}
 
 
 def available() -> bool:
@@ -78,6 +78,8 @@ def summary(k: str, d: dict) -> str:
         return ((d.get("file") or "") + (f" · {d.get('name')}" if d.get("name") else "")
                 + (" · oznake: " + ", ".join(m["text"] + (" (blur)" if m.get("blur") else "") for m in d.get("marks", []))
                    if d.get("marks") else ""))
+    if k == "explainer":
+        return "crtež uz ovu rečenicu"
     if k == "speech":
         return "govornik (bez gornje polovine)"
     return json.dumps(d, ensure_ascii=False)[:110]
@@ -111,7 +113,8 @@ def _scenes(p: dict, job=None) -> list[dict]:
                 cur = []
         if cur:
             raw.append(cur)
-        raw = [{"kind": "speech", "start": ws[0]["o"], "end": 0, "data": {}, "why": "", "from": ws[0]["id"]} for ws in raw]
+        kind = "explainer" if (p.get("layout") or {}).get("type") == "explainer" else "speech"
+        raw = [{"kind": kind, "start": ws[0]["o"], "end": 0, "data": {}, "why": "", "from": ws[0]["id"]} for ws in raw]
         for a, b in zip(raw, raw[1:]):
             a["end"] = b["start"]
         if raw:

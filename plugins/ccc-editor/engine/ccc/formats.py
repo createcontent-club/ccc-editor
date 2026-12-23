@@ -44,6 +44,7 @@ FORMAT_ONLY = {"hook.positions": ["line", "auto"]}  # vrednosti koje Basic ne nu
 DEV = bool(os.environ.get("CCC_DEV"))       # razvoj: "soon" formati se mogu editovati (klijenti ne)
 CAPTION_STYLES = ["clean", "karaoke", "box", "minimal", "paper", "glass", "card"]
 CAMERA_MODES = ["zoom", "static"]
+EXPLAINER_STYLES = ("simple", "detailed")  # Visual Explainer (explainer.py)
 VISUAL_LAYOUTS = ("split", "dynamic")  # formati sa planom vizuala (visuals.py)
 PACING_MODES = ["fast", "chill"]
 
@@ -128,6 +129,15 @@ FORMATS: list[dict] = [
         own=["three scenes: you + card, split, full screen", "visuals filled automatically (or with your files)"],
         includes=["Scene changes", "Animated visuals", "Real logos & headlines", "Your screenshots", "Captions"],
         status="ready", layout="dynamic"),  # CCC 27.11.: dostupan klijentima od 0.25.0
+    # Visual Explainer (PLAN §31, CCC 23.12.): video bez snimka, crta se uz glas. Prihvata i snimak samo glasa. Rez kao
+    # svuda; hook, titl i kameru nema da bira (svaki stil ima svoj titl). Izbore proverava _validate_explainer.
+    fmt("visual-explainer", "Visual Explainer",
+        "Just your voice: we draw the whole video. Nobody on camera.",
+        best="ideas, stories, how-to",
+        from_basic={"hook": False, "captions": False, "camera": False, "font": False},
+        own=["the whole picture is drawn to your voice", "captions built into the style"],
+        includes=["Voice only", "Drawn for your words", "Simple or Detailed", "Light or dark", "Captions built in"],
+        status="ready", layout="explainer"),
     # Sledeći formati: dok se grade stoje kao "soon" (kartica Coming soon); kad su gotovi → status="ready".
     fmt("tier-list", "Tier List",
         "Rank anything from S to F on screen while you talk. The format people can't help commenting on."),
@@ -160,7 +170,8 @@ def menu() -> list[dict]:
 
 
 CHOICE_KEYS = ("format", "hook_text", "hook_key", "hook_style", "hook_position", "hook_duration", "caption_style", "font", "color", "camera",
-               "pacing", "visual_style", "visual_motion", "top_style", "web", "links", "assets", "sfx")
+               "pacing", "visual_style", "visual_motion", "top_style", "web", "links", "assets", "sfx",
+               "explainer_style", "explainer_font", "ending", "ending_word", "handle", "script", "wishes")
 
 
 def carry_over(cur: dict, new_format: str) -> dict:
@@ -171,7 +182,7 @@ def carry_over(cur: dict, new_format: str) -> dict:
     allowed = {
         "hook_style": (el.get("hook") or {}).get("styles", []), "hook_position": (el.get("hook") or {}).get("positions", []),
         "hook_duration": (el.get("hook") or {}).get("durations", []),
-        "caption_style": el["captions"]["styles"], "camera": (el.get("camera") or {}).get("modes", []),
+        "caption_style": (el.get("captions") or {}).get("styles", []), "camera": (el.get("camera") or {}).get("modes", []),
         "pacing": (el.get("pacing") or {}).get("modes", []), "font": (el.get("font") or {}).get("choices", []),
     }
     out = {"format": f["id"]}
@@ -181,7 +192,13 @@ def carry_over(cur: dict, new_format: str) -> dict:
         if k in allowed:
             if v in allowed[k]:
                 out[k] = v
-        elif k in ("visual_style", "visual_motion", "top_style", "web", "links", "assets"):
+        elif k in ("top_style", "assets"):
+            if f.get("layout") in (*VISUAL_LAYOUTS, "explainer"):
+                out[k] = v
+        elif k in ("explainer_style", "explainer_font", "ending", "ending_word", "handle", "script", "wishes"):
+            if f.get("layout") == "explainer":
+                out[k] = v
+        elif k in ("visual_style", "visual_motion", "web", "links"):
             if f.get("layout") in VISUAL_LAYOUTS:
                 out[k] = v
         elif k == "sfx":
@@ -192,6 +209,45 @@ def carry_over(cur: dict, new_format: str) -> dict:
     return out
 
 
+def _validate_explainer(f: dict, d: dict) -> dict:
+    """Visual Explainer: stil, svetlo/tamno, boja, font, tekst koji izgovara, kraj, nalog i želje. Sve ima podrazumevano."""
+    from .captions import parse_color
+    st = str(d.get("explainer_style") or "simple").lower()
+    if st not in EXPLAINER_STYLES:
+        raise ValueError("The style must be Simple or Detailed.")
+    mode = d.get("top_style") or "light"
+    if mode not in ("dark", "light"):
+        raise ValueError("The look must be Light or Dark.")
+    pacing = d.get("pacing") or "fast"
+    if pacing not in PACING_MODES:
+        raise ValueError("Pacing must be fast or chill.")
+    end = str(d.get("ending") or "follow").lower()
+    if end not in ("follow", "comment", "link", "none"):
+        raise ValueError("The ending must be Follow, Comment, Link or None.")
+    word = re.sub(r"\s+", " ", str(d.get("ending_word") or "")).strip().strip("\"'“”")
+    if end == "comment" and not word:
+        raise ValueError("Type the word people should comment.")
+    if len(word) > 24:
+        raise ValueError("That's too long for the last screen: keep it under 24 characters.")
+    color = None
+    if d.get("color"):
+        try:
+            color = parse_color(d["color"])
+        except ValueError:
+            raise ValueError("That color isn't valid. Use a hex like #FF5A1F.")
+    font = re.sub(r"\s+", " ", str(d.get("explainer_font") or "")).strip()
+    if font and not re.fullmatch(r"[A-Za-z0-9 .&'-]{2,40}", font):
+        raise ValueError("Type just the font's name, the way Google Fonts writes it.")
+    handle = str(d.get("handle") or "").strip()
+    handle = re.sub(r"^(https?://)?(www\.)?instagram\.com/", "", handle, flags=re.I).strip("@/ ").split("/")[0].split("?")[0]
+    if handle and not re.fullmatch(r"[A-Za-z0-9._]{1,30}", handle):
+        raise ValueError("That Instagram name doesn't look right. Type it like @yourname.")
+    out = {"format": f["id"], "explainer_style": st, "top_style": mode, "color": color, "pacing": pacing, "ending": end,
+           "ending_word": word if end in ("comment", "link") else "", "hook_text": "", "caption_style": "clean", "font": "ccc", "camera": "static"}
+    script, wishes = str(d.get("script") or "").strip()[:12000], str(d.get("wishes") or "").strip()[:1500]
+    return {**out, **{k: v for k, v in (("explainer_font", font), ("handle", handle), ("script", script), ("wishes", wishes)) if v}}
+
+
 def validate(d: dict) -> dict:
     """Izbori sa stranice (ili iz `ccc choices`) → čisti izbori za engine, po pravilima formata.
     ValueError sa porukom za klijenta (engleski)."""
@@ -199,6 +255,8 @@ def validate(d: dict) -> dict:
     f = get(d.get("format"))
     if f["status"] != "ready" and not DEV:
         raise ValueError(f"{f['title']} isn't available yet — it's coming soon.")
+    if f.get("layout") == "explainer":
+        return _validate_explainer(f, d)
     el = f["elements"]
     title = f["title"]
 

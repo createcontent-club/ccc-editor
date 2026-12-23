@@ -11,6 +11,7 @@ import type {DynSpec} from './Dynamic';
 import {DEFAULT_FONT, FontCtx, useCccFonts} from './style';
 import {GeomProbe, Tag} from './components/GeomProbe';
 import {setLang} from './i18n';
+import {ExplainerBody} from './explainer/Body';
 
 export const segmentFrames = (s: Segment, fps: number) => s.vFrames ?? Math.round((s.srcEnd - s.srcStart) * fps);
 const segmentFrom = (s: Segment, fps: number) => s.vFrom ?? Math.round(s.srcStart * fps);
@@ -71,7 +72,7 @@ const SplitTopNow: React.FC<{spec: any; line: number}> = ({spec, line}) => {
 };
 
 /** Slojevi (dole → gore): snimak (sa zumom) → hook → titlovi; tekst se ne zumira. */
-export const CccEdit: React.FC<EditProps> = ({video, audio, segments, captions, hook, captionY, captionStyle, captionAccent, camera, font, layout, captionsFrom, top, fps, probe, lang}) => {
+export const CccEdit: React.FC<EditProps> = ({video, audio, segments, captions, hook, captionY, captionStyle, captionAccent, camera, font, layout, captionsFrom, top, fps, probe, lang, explainer}) => {
   setLang(lang); // pre dece: šabloni čitaju jezik dok se crtaju (i18n.ts)
   const spec = font ?? DEFAULT_FONT;
   const fontsReady = useCccFonts(spec, isCardHook(hook?.style) || isCardCaption(captionStyle));
@@ -80,7 +81,10 @@ export const CccEdit: React.FC<EditProps> = ({video, audio, segments, captions, 
   return (
     <FontCtx.Provider value={spec}>
     <AbsoluteFill style={{background: '#000'}} data-ccc-root="">
-      {layout?.type === 'dynamic' && top ? (
+      {explainer ? (
+        // Visual Explainer: ceo kadar je crtež, snimak se ne prikazuje; titlovi su deo stila
+        <ExplainerBody spec={explainer} />
+      ) : layout?.type === 'dynamic' && top ? (
         // Dynamic Edit: tri scene, hard cut; zum samo u sceni 1 (Dynamic.tsx)
         <DynamicBody spec={top as DynSpec} cropY={layout.cropY ?? 0}
           caps={fontsReady ? {captions: captions.filter((c) => c.y != null && c.y < 0), y: captionY, style: captionStyle ?? 'clean', accent: captionAccent,
@@ -106,7 +110,7 @@ export const CccEdit: React.FC<EditProps> = ({video, audio, segments, captions, 
       {audio ? <Audio src={staticFile(audio)} /> : null}
       {hook && !join ? hookEl : null}
       {/* Hook i titlovi su na ekranu istovremeno; engine postavlja hook ispod titla ili iznad glave. */}
-      {fontsReady ? <Tag k="caption"><Captions captions={captions} y={captionY} style={captionStyle ?? 'clean'} accent={captionAccent} from={captionsFrom ?? 0} srcFps={fps} hook={hook} /></Tag> : null}
+      {fontsReady && !explainer ? <Tag k="caption"><Captions captions={captions} y={captionY} style={captionStyle ?? 'clean'} accent={captionAccent} from={captionsFrom ?? 0} srcFps={fps} hook={hook} /></Tag> : null}
       {/* kartica koja prelazi u titl: njen tekst nestaje IZNAD podloge titla */}
       {hook && join ? hookEl : null}
       {/* geometrijska proba (engine/ccc/geometry.py): samo u probnom renderu */}

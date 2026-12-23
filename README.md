@@ -1,6 +1,6 @@
 # CCC Editor for Claude Code
 
-**Create Content Club's video editor.** Give it a raw talking-head video and get back a finished vertical reel:
+**Create Content Club's video editor.** Give it a raw talking-head video, or just your voice, and get back a finished vertical reel:
 
 - tight cuts: pauses, breaths, filler words, repeated takes and off-camera talk removed
 - a text hook in the first seconds
@@ -8,11 +8,12 @@
 - camera zooms on jump cuts (optional)
 - clean, loud-enough audio for Instagram / TikTok / Shorts
 
-Three formats so far:
+Four formats so far:
 
 - **Basic Edit**: your talking-head video, edited the CCC way.
 - **Split Screen**: you in the bottom half, and above you what you're talking about. Visuals designed for your video, real logos, headlines, screenshots and posts, or your own screenshots and screen recordings.
 - **Dynamic Edit**: your video keeps moving. You on camera with real proof under your captions, split scenes and short full-screen visuals, with subtle sound effects on the changes.
+- **Visual Explainer**: just your voice. Send a voice memo and the whole video is drawn to it, so nobody has to be on camera. Simple (one idea, simple figures) or Detailed (cards, charts, lists and your own pictures).
 
 You pick a format and style on a simple page, and the rest happens automatically.
 
@@ -72,7 +73,7 @@ Then **close and reopen Claude Code** (desktop app or terminal) so it picks up t
 ## Step 4: Edit your first video
 
 1. Open Claude Code and start a **new** chat/session.
-2. Type **`/ccc-edit`**, then **drag your video file into the chat** and press Enter:
+2. Type **`/ccc-edit`**, then **drag your video file (or voice memo) into the chat** and press Enter:
 
    > /ccc-edit *(your video file)*
 
@@ -93,10 +94,11 @@ Then **close and reopen Claude Code** (desktop app or terminal) so it picks up t
      - **Real visuals**: find real logos, headlines, screenshots, posts and photos online, or animated visuals only
      - **Links you mention**: articles, products or posts you talk about, one per line. They're used first
    - **Finish**: **pacing**, **camera** and **sound effects** where the format has them, and a summary of everything you picked
+   - **Visual Explainer** has its own short steps: **Simple** or **Detailed**, light or dark, your color and font (any Google font works), what people should do at the end, and optionally your script, special wishes and pictures
    - click **Start editing**
 
    Next time, the menu remembers your look, so you only write a new hook.
-5. Claude edits your video and tells you in the chat how it's going. **Basic Edit** takes about 10 to 20 minutes. **Split Screen** and **Dynamic Edit** take about 30 to 65 minutes, because the visuals are designed from scratch for your video. Keep your computer on and awake.
+5. Claude edits your video and tells you in the chat how it's going. **Basic Edit** takes about 10 to 20 minutes. **Visual Explainer** takes about 15 to 40 minutes, **Split Screen** and **Dynamic Edit** about 30 to 65 minutes, because the visuals are designed from scratch for your video. Keep your computer on and awake.
 6. The finished video is saved **next to your original**, named `<your file>-CCC-edit.mp4`, and its folder opens by itself.
 
 > **Stacked hook tip:** use `|` to split it into a main line and a smaller second line, e.g.
@@ -115,6 +117,7 @@ Just say it in plain words in the same chat, for example:
 - "use the Poppins font"
 - "the word at 0:15 should be **Notion**, not *notion*"
 - Split Screen and Dynamic Edit: "make the visuals Classic", "show my screenshot when I talk about the audit" (drop the file in the chat), "make the visuals dark", "no internet stuff, only animations", "use a different photo of him", "use my logo instead", "here's the link to the article I mention: …"
+- Visual Explainer: "make it dark", "the part at 0:12 is too busy", "end with: comment GUIDE"
 
 Claude updates the video and saves it again in the same place.
 

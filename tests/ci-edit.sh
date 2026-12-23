@@ -91,6 +91,33 @@ test -s "$WORKDIR/CI split video-CCC-edit.mp4" || { echo "split export missing";
 NAME="$BASIC"
 echo "::endgroup::"
 
+# Visual Explainer (0.28): only a voice recording; a drawing written for the video, then a broken one (built-in drawing instead).
+echo "::group::visual explainer: voice only"
+VOICE="$WORKDIR/CI voice memo.m4a"
+cp "$ROOT/tests/fixtures/ci-voice.m4a" "$VOICE"
+ccc prepare "$VOICE"
+ccc name "$VOICE" | tr -d '\r' > "$WORKDIR/voice-name.txt"
+NAME="$(head -1 "$WORKDIR/voice-name.txt")"
+FILES="$(sed -n 's/^files: //p' "$WORKDIR/voice-name.txt")"
+ccc choices "$NAME" format=visual-explainer explainer_style=simple top_style=dark color=#0066FF pacing=fast ending=follow
+ccc explainer "$NAME"
+mkdir -p "$FILES/scenes"
+cp "$ROOT/tests/fixtures/explainer/good/Video.tsx" "$FILES/scenes/Video.tsx"
+ccc explainer "$NAME" --check
+ccc build "$NAME" | tee "$WORKDIR/voice-build.txt"
+if grep -q 'rezerva\|CCC_SCENE_BROKEN' "$WORKDIR/voice-build.txt"; then echo "the good drawing was not used"; exit 1; fi
+review_and_export
+test -s "$WORKDIR/CI voice memo-CCC-edit.mp4" || { echo "explainer export missing"; exit 1; }
+cp "$ROOT/tests/fixtures/explainer/broken/Video.tsx" "$FILES/scenes/Video.tsx"
+ccc build "$NAME" | tee "$WORKDIR/voice-broken-1.txt"
+grep -q 'CCC_SCENE_BROKEN' "$WORKDIR/voice-broken-1.txt" || { echo "the broken drawing was not noticed"; exit 1; }
+ccc build "$NAME" | tee "$WORKDIR/voice-broken-2.txt"
+grep -q 'rezerva' "$WORKDIR/voice-broken-2.txt" || { echo "the broken drawing did not fall back"; exit 1; }
+review_and_export
+test -s "$WORKDIR/CI voice memo-CCC-edit-v2.mp4" || { echo "explainer v2 export missing"; exit 1; }
+NAME="$BASIC"
+echo "::endgroup::"
+
 echo "::group::clean + restore"
 ccc clean "$NAME"
 ccc cut "$NAME"        # restores the cleaned media from the original by itself

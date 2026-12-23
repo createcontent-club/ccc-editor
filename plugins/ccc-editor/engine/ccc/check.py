@@ -58,7 +58,7 @@ CHECKS = {
     "pocetak": ("claude", "`ccc verify <name>` (re-times the first words to the voice), fix its ! lines", None),
     "kraj": ("claude", "`ccc verify <name>` (re-times the last words to the voice), fix its ! lines", None),
     "rupe": ("claude", "`ccc verify <name>`, fix its ! lines (a pause or a leftover take stayed in)", None),
-    "uzdasi": ("claude", "`ccc verify <name>`, fix its ! lines (a breath stayed at a cut)", None),
+    "uzdasi": ("claude", "for each spot, with its two original times: `ccc listen <name> <a> <b>`. No word there → `ccc cutout <name> <a> <b> breath`. A quiet word (\"a\", \"to\") → it is not a breath: `ccc word <name> wID --at <a> <b>`. Then `ccc verify <name>`", None),
     "glas-bez-titla": ("claude", "`ccc verify <name>` (re-times the words to the voice), fix its ! lines", None),
     "poslednji-titl": ("claude", "`ccc verify <name>` (re-times the words to the voice), fix its ! lines", None),
     "boja-naglaska": ("client", "the color is too dark to read: suggest a lighter shade or one from the palette, then `ccc choices <name> color=…`", None),
@@ -225,8 +225,24 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
     _add(res, "rupe", (not long_gaps, f"rupe bez glasa > {limit * 1000:.0f} ms: {len(long_gaps)}"
                 + (" → " + ", ".join(f"{t:.2f}s ({d * 1000:.0f} ms)" for t, d in long_gaps[:6]) if long_gaps else "")
                 + f" · sve rupe: prosek {g.mean():.2f}, max {g.max():.2f} frejma"))
+    def spot(t: float, d: float) -> str:
+        """Gde je dah u SNIMKU, od-do (proba klijenta 23.12.: samo "10.35s" → tri rendera dok ga nije našao).
+        Rupa je bez glasa, pa se seče cela, uz 10 ms rezerve sa obe strane; preko reza se uzima glasnija strana."""
+        n = max(1, int(d / HOP))
+        src = [out_to_src(t + k * HOP) for k in range(n)]
+        parts, cur = [], [0]
+        for k in range(1, n):
+            if abs(src[k] - src[k - 1] - HOP) < 1e-3:
+                cur.append(k)
+            else:
+                parts.append(cur); cur = [k]
+        parts.append(cur)
+        i0 = int(t / HOP)
+        best = max(parts, key=lambda c: float(sum(max(0.0, out_v.rel[i0 + k] - gain - 8) for k in c if i0 + k < len(out_v.rel))))
+        a, b = src[best[0]] + 0.01, src[best[-1]] + HOP - 0.01
+        return f"{t:.2f}s = original {a:.2f} {b:.2f}" if b - a >= 0.03 else f"{t:.2f}s"
     _add(res, "uzdasi", (not breaths, f"uzdasi/dah u gotovom zvuku: {len(breaths)}"
-                + (" → " + ", ".join(f"{t:.2f}s" for t, _ in breaths[:6]) if breaths else "")))
+                + (" → " + ", ".join(spot(t, d) for t, d in breaths[:6]) if breaths else "")))
 
     # 3b. Titlovi: nijedan trenutak glasa bez titla, poslednji titl traje do kraja videa.
     caps = p.get("captions") or []
@@ -451,11 +467,23 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
         worst_sync = max(worst_sync, abs(s["vFrom"] / fps - audio_src_at_cut))
         acc += s["srcEnd"] - s["srcStart"]
         prev_f += s["vFrames"]
+    # …i stvarno: koliko gotov glas kasni za izvorom (račun je bio tačan, a glas je do 23.12. kasnio 30–40 ms zbog filtera).
+    from .audio import delay
+    from .media import decode_mono as _mono
+    raw, cutv, at_s, lags = _mono(job.dir / "source-audio.wav"), _mono(job.public / "voice.wav"), 0.0, []
+    for s in segs:
+        d_s = s["srcEnd"] - s["srcStart"]
+        if d_s >= 1.0:
+            lags.append(delay(raw[int(s["srcStart"] * 16000):int(s["srcEnd"] * 16000)], cutv[int(at_s * 16000):int((at_s + d_s) * 16000)]))
+        at_s += d_s
+    late = float(np.median(lags)) if lags else 0.0
+    _add(res, "sync", (abs(late) <= frame / 2, f"glas je na svom mestu: pomeraj {late * 1000:.0f} ms (≤ pola frejma)"))
     _add(res, "sync", (worst_sync <= frame / 2 + 1e-3 and abs(total - p["stats"]["voice"]) < 1e-3,
                 f"sinhronizacija: najveće odstupanje slike od zvuka {worst_sync * 1000:.0f} ms (≤ {frame * 500:.0f} ms), "
                 f"slika {total:.3f}s / zvuk {p['stats']['voice']:.3f}s"))
 
     # 6. Pravi frejmovi na pravom mestu (render vs. izvor, sredina 3 segmenta).
+    drawn = (p.get("layout") or {}).get("type") == "explainer"  # Visual Explainer: slika je crtež, nema izvora za poređenje
     if rendered and rendered.exists():
         src = job.public / "video.mp4"
         diffs, out_f = [], 0
@@ -472,7 +500,7 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
         for s_ in segs:
             starts.append(ff / fps)
             ff += s_["vFrames"]
-        cand = [k for k, s_ in enumerate(segs) if s_["vFrames"] >= 2 and starts[k] >= hook_end + 0.1]
+        cand = [] if drawn else [k for k, s_ in enumerate(segs) if s_["vFrames"] >= 2 and starts[k] >= hook_end + 0.1]
         picks = {cand[len(cand) // 4], cand[len(cand) // 2], cand[-1]} if cand else set()
         for k, s in enumerate(segs):
             if k in picks and s["vFrames"] >= 2:
@@ -507,7 +535,7 @@ def run_checks(job, p: dict, rendered: Path | None) -> list[tuple[bool, str, str
             out_f += s["vFrames"]
         if diffs:
             _add(res, "frejmovi", (max(diffs) < 8, f"frejmovi odgovaraju izvoru: razlika {', '.join(f'{v:.1f}' for v in diffs)} (< 8)"))
-        else:
+        elif not drawn:
             _add(res, "frejmovi", (True, "frejmovi odgovaraju izvoru: video je kraći od hooka — nema kadra za poređenje"))
 
         # 7. Izvozni fajl se pušta normalno svuda: ≤ 60 fps i trajanje = trajanje zvuka.
